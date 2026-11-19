@@ -35,6 +35,7 @@ import { Reveal } from "@/components/landing/reveal"
 import { SiteFooter } from "@/components/landing/site-footer"
 import { EverydayChapters } from "@/components/landing/everyday-chapters"
 import { DiscoveryRail } from "@/components/landing/discovery-rail"
+import { WelcomeWoof } from "@/components/landing/welcome-woof"
 import { ARTICLES, FAQS } from "@/lib/landing-content"
 
 /* ------------------------------------------------------------------ */
@@ -46,6 +47,19 @@ const VALUES = [
   { icon: FileText, label: "Their details, together" },
   { icon: Users, label: "A closer building community" },
   { icon: ShoppingBag, label: "Local shopping, coming soon" },
+]
+
+const HERO_POINTS = [
+  { icon: Heart, title: "Everyday care", sub: "Little routines", href: "#pet-owners" },
+  { icon: Users, title: "Community", sub: "More friends", href: "#community" },
+  { icon: ShoppingBag, title: "Shop local", sub: "Coming soon", href: "#shop" },
+]
+
+const AUDIENCES = [
+  { label: "Pet owners", title: "Your pets", href: "#pet-owners" },
+  { label: "Buildings", title: "Your building", href: "#buildings" },
+  { label: "Businesses", title: "Your services", href: "/businessaccess" },
+  { label: "Vet clinics", title: "Your clinic", href: "/clinic" },
 ]
 
 /** What the chapters above don't already show, so the app's reach is visible. */
@@ -176,32 +190,104 @@ export default function LandingPage() {
   return (
     <div className="min-h-dvh bg-card text-foreground">
       <LandingNav />
+      <WelcomeWoof />
 
       {/* ===================== Hero =====================
-          Three pets with their paws over three cards. The scene's top padding
-          is the room the pets stand in; it scales with them. The section clips
-          sideways only, so paws can still overlap the card tops. */}
-      <section className="overflow-x-clip px-5 pt-28 sm:px-8 md:pt-40 lg:pt-32">
+          The playtime photo takes the right three quarters of the screen. Its
+          left edge fades into the page, so the words start on white and run
+          on into the photo. The three little links sit centred along the
+          photo's bottom edge; the "who's it for" bar follows, and below it
+          the three pets hang their paws over the three cards. */}
+      <section className="overflow-x-clip px-3 pt-24 sm:px-6 sm:pt-28">
         <div className="mx-auto max-w-7xl">
-          <Reveal immediate className="relative z-10 text-center">
-            <span className="inline-flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground sm:text-caption">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-soft">
-                <PawPrint className="h-3.5 w-3.5 text-primary" />
-              </span>
-              A little care. A whole lot of love.
-            </span>
-            <h1 className="mx-auto mt-5 text-[46px] font-bold leading-[0.96] tracking-[-0.055em] sm:text-[72px] lg:text-[100px]">
-              Their whole world.
-              <br />
-              <span className="text-muted-foreground">A little closer.</span>
-            </h1>
-            <p className="mx-auto mt-6 max-w-xl text-[15px] leading-relaxed text-muted-foreground sm:text-[17px]">
-              Everyday care, friendly neighbours, and a building that knows them.
-              <br className="hidden sm:block" /> A happier little world for pets — and their people.
-            </p>
-          </Reveal>
+          <div className="relative lg:min-h-[640px]">
+            <div className="relative isolate h-[420px] overflow-hidden rounded-[28px] sm:h-[520px] sm:rounded-[40px] lg:absolute lg:inset-y-0 lg:right-0 lg:h-auto lg:w-3/4 lg:rounded-l-none">
+              <Image
+                src="/landing/playtime.webp"
+                alt="A woman laughing on the living-room rug, playing with her golden retriever and fluffy cat"
+                fill
+                priority
+                sizes="(max-width: 1024px) 100vw, 960px"
+                className="-z-10 object-cover object-[60%_center]"
+              />
+              {/* Fades the photo's left edge into the page so the words read on it. */}
+              <span aria-hidden className="absolute inset-0 -z-10 hidden bg-card lg:block lg:mask-r-from-8% lg:mask-r-to-50%" />
 
-          <div className="relative mt-2 pt-[195px] sm:pt-[255px] md:pt-[305px] lg:pt-[365px]">
+              <ul className="absolute inset-x-3 bottom-4 flex flex-wrap justify-center gap-2 sm:bottom-6 sm:gap-3">
+                {HERO_POINTS.map((p) => (
+                  <li key={p.title}>
+                    <a href={p.href} className="group flex items-center gap-3 rounded-full bg-card/85 py-1.5 pl-1.5 pr-4 backdrop-blur-md transition-colors hover:bg-card">
+                      <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-primary-soft">
+                        <p.icon className="h-4.5 w-4.5 text-primary" />
+                      </span>
+                      <span className="leading-tight">
+                        <span className="block text-[14px] font-semibold">{p.title}</span>
+                        <span className="block text-[12px] text-muted-foreground">{p.sub}</span>
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <Reveal immediate className="relative z-10 max-w-2xl px-3 pt-10 sm:px-6 lg:pb-32 lg:pl-4 lg:pr-0 lg:pt-20">
+              <span className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground sm:text-caption">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-soft">
+                  <PawPrint className="h-3.5 w-3.5 text-primary" />
+                </span>
+                A little care. A whole lot of love.
+              </span>
+              <h1 className="mt-5 text-[46px] font-extrabold leading-[0.95] tracking-[-0.055em] sm:text-[68px] lg:text-[88px]">
+                Their whole world.
+                <br />
+                <span className="text-muted-foreground">A little closer.</span>
+              </h1>
+              <p className="mt-6 max-w-md text-[16px] font-medium leading-relaxed sm:text-[18px]">
+                Everyday care, friendly neighbours, and a building that knows them. A happier little world for pets — and
+                their people.
+              </p>
+              <div className="mt-9 flex flex-wrap items-center gap-5">
+                <Button asChild size="lg" className={`${PILL_PRIMARY} min-h-12 px-6 font-semibold`}>
+                  <Link href="/login?mode=signup">
+                    Get started free
+                    <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                  </Link>
+                </Button>
+                <span className="text-meta font-medium">
+                  Free to start ·{" "}
+                  <Link href="/login" className="underline underline-offset-4">
+                    Sign in
+                  </Link>
+                </span>
+              </div>
+            </Reveal>
+          </div>
+
+          {/* Who it's for. */}
+          <div className="relative z-30 mx-3 mt-10 grid grid-cols-2 gap-2 rounded-2xl border border-border bg-card p-3 shadow-float sm:mx-8 sm:p-4 md:grid-cols-[repeat(4,1fr)_auto] md:items-center lg:mx-16">
+            {AUDIENCES.map((a) => (
+              <a key={a.label} href={a.href} className="group rounded-xl px-3 py-2.5 transition-colors hover:bg-cream">
+                <span className="block text-[10px] font-medium uppercase tracking-[0.1em] text-muted-foreground">{a.label}</span>
+                <span className="mt-1 flex items-center justify-between gap-2 text-[14px] font-medium">
+                  {a.title}
+                  <ArrowUpRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                </span>
+              </a>
+            ))}
+            <Button asChild size="lg" className={`${PILL_PRIMARY} col-span-2 min-h-12 px-6 md:col-span-1`}>
+              <Link href="/login?mode=signup">
+                Find your fit
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              </Link>
+            </Button>
+          </div>
+
+          {/* Three pets with their paws over three cards. The scene's top
+              padding is the room the pets stand in; it scales with them. Each
+              pet is lifted by the share of its image above its body's cut-off
+              line, so that line sits on the card's top edge and the paws hang
+              down over the card face. */}
+          <div className="relative mt-10 pt-[200px] sm:pt-[290px] md:pt-[360px] lg:pt-[440px]">
             {/* Floating notes. Hidden on phones, where the pets fill the width. */}
             <a
               href="#shop"
@@ -237,20 +323,20 @@ export default function LandingPage() {
                 href="#pet-owners"
                 tone="bg-primary-soft"
                 pet={{
-                  src: "/landing/peek-dachshund.webp",
-                  alt: "A dachshund resting its paws over the care card",
-                  className: "w-[150px] bottom-[calc(100%-31px)] sm:w-[210px] sm:bottom-[calc(100%-45px)] md:w-[260px] lg:w-[310px] lg:bottom-[calc(100%-65px)]",
+                  src: "/landing/peek-ginger.webp",
+                  alt: "A ginger cat with one paw over the care card and the other raised in a wave",
+                  className: "w-[175px] -translate-y-[83.7%] sm:w-[250px] md:w-[300px] lg:w-[360px]",
                 }}
                 kicker="01 / Everyday care"
                 title={<>Little routines.<br />Lots of love.</>}
                 link="Meet your daily companion"
               />
 
-              <div className="group relative flex min-w-0 flex-col items-center rounded-2xl bg-primary px-2 pb-5 pt-10 text-center sm:rounded-[22px] sm:px-4 sm:pb-7 sm:pt-14 lg:px-6 lg:pb-8 lg:pt-[70px]">
+              <div className="group relative flex min-w-0 flex-col items-center rounded-2xl bg-primary px-2 pb-5 pt-12 text-center sm:rounded-[22px] sm:px-4 sm:pb-7 sm:pt-16 lg:px-6 lg:pb-8 lg:pt-[84px]">
                 <HeroPet
-                  src="/landing/peek-golden.webp"
-                  alt="A golden puppy peeking over the orange Pet10x card"
-                  className="w-[245px] bottom-[calc(100%-30px)] sm:w-[310px] sm:bottom-[calc(100%-40px)] md:w-[360px] lg:w-[420px] lg:bottom-[calc(100%-51px)]"
+                  src="/landing/peek-husky.webp"
+                  alt="A smiling husky with both paws hanging over the orange Pet10x card"
+                  className="w-[260px] -translate-y-[88.5%] sm:w-[340px] md:w-[400px] lg:w-[480px]"
                 />
                 <span className="text-[8px] font-medium uppercase tracking-[0.1em] sm:text-[10px]">Made for you two</span>
                 <h2 className="mt-2.5 text-[17px] font-medium leading-[1.08] tracking-[-0.045em] sm:mt-3 sm:text-[24px] md:text-[28px] lg:text-[32px]">
@@ -274,9 +360,9 @@ export default function LandingPage() {
                 href="#buildings"
                 tone="bg-cream"
                 pet={{
-                  src: "/landing/peek-cat.webp",
-                  alt: "A curious kitten peeking over the community card",
-                  className: "w-[150px] bottom-[calc(100%-22px)] sm:w-[210px] sm:bottom-[calc(100%-28px)] md:w-[250px] lg:w-[290px] lg:bottom-[calc(100%-37px)]",
+                  src: "/landing/peek-dachshund.webp",
+                  alt: "A dachshund resting its paws over the community card",
+                  className: "w-[165px] -translate-y-[71%] sm:w-[235px] md:w-[285px] lg:w-[340px]",
                 }}
                 kicker="02 / A little connection"
                 title={<>More neighbours.<br />More friends.</>}
@@ -335,11 +421,11 @@ export default function LandingPage() {
             <Reveal>
               <div className="group relative isolate h-[390px] overflow-hidden rounded-3xl bg-cream sm:h-[490px]">
                 <Image
-                  src="/landing/community.webp"
-                  alt="A couple and their dog enjoying a neighbourhood walk"
+                  src="/landing/sunlit-stroll.webp"
+                  alt="A couple walking their golden retriever and doodle through a sunlit courtyard"
                   fill
                   sizes="(max-width: 768px) 100vw, 680px"
-                  className="object-cover object-[center_65%] transition-transform duration-700 group-hover:scale-[1.035] motion-reduce:transition-none"
+                  className="object-cover object-[center_70%] transition-transform duration-700 group-hover:scale-[1.035] motion-reduce:transition-none"
                 />
                 <div aria-hidden className="absolute inset-x-0 top-0 h-3/5 bg-gradient-to-b from-card to-transparent" />
                 <div className="absolute inset-x-6 top-6 sm:inset-x-8 sm:top-8">
@@ -663,15 +749,28 @@ export default function LandingPage() {
               <Reveal key={a.slug} delay={i * 80}>
                 <Link href={`/journal/${a.slug}`} className="group block">
                   <div className={`relative aspect-[4/3] overflow-hidden rounded-3xl ${a.contain ? "bg-primary-soft" : "bg-cream"}`}>
-                    <Image
-                      src={a.image}
-                      alt=""
-                      fill
-                      sizes="(max-width: 768px) 100vw, 420px"
-                      className={`transition-transform duration-700 group-hover:scale-[1.04] motion-reduce:transition-none ${
-                        a.contain ? "object-contain object-bottom pt-6" : "object-cover"
-                      }`}
-                    />
+                    {a.video ? (
+                      <video
+                        src={a.video}
+                        autoPlay
+                        muted
+                        loop
+                        playsInline
+                        preload="metadata"
+                        aria-hidden
+                        className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04] motion-reduce:transition-none"
+                      />
+                    ) : (
+                      <Image
+                        src={a.image}
+                        alt=""
+                        fill
+                        sizes="(max-width: 768px) 100vw, 420px"
+                        className={`transition-transform duration-700 group-hover:scale-[1.04] motion-reduce:transition-none ${
+                          a.contain ? "object-contain object-bottom pt-6" : "object-cover"
+                        }`}
+                      />
+                    )}
                     <span className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-card">
                       <ArrowUpRight className="h-4 w-4" />
                     </span>
@@ -724,36 +823,46 @@ export default function LandingPage() {
       </section>
 
       {/* ===================== Closing invitation =====================
-          The dachshund and kitten peek over the top edge of the orange panel;
-          the top margin is the room they stand in. */}
-      <section className="px-5 pb-20 pt-36 sm:px-8 sm:pb-24 sm:pt-48">
+          No visible panel: the words sit on the page itself. The garden photo,
+          lightened, fills the right three quarters like the hero and its left
+          edge fades fully into the page, so no seam shows. */}
+      <section className="px-5 pb-20 pt-10 sm:px-8 sm:pb-24 sm:pt-14">
         <Reveal className="relative mx-auto max-w-7xl">
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-[150px] z-10 h-[200px] sm:-top-[210px] sm:h-[280px]">
-            <Image src="/landing/peek-dachshund.webp" alt="" width={1254} height={1254} sizes="280px" className="absolute bottom-0 left-[2%] h-full w-auto -rotate-[5deg] object-contain" />
-            <Image src="/landing/peek-cat.webp" alt="" width={1254} height={1254} sizes="240px" className="absolute bottom-0 right-[3%] h-[85%] w-auto rotate-[6deg] object-contain" />
-          </div>
-          <div className="relative isolate overflow-hidden rounded-3xl bg-primary px-6 py-14 text-center sm:px-10 sm:py-16">
-            <PawPrint aria-hidden className="absolute -bottom-14 -right-10 -z-10 h-60 w-60 -rotate-[20deg] text-peach opacity-60" />
-            <p className="flex items-center justify-center gap-2.5 text-caption font-medium uppercase tracking-[0.12em]">
-              <span className="h-1.5 w-1.5 rounded-full bg-foreground" />
-              One little app. So much to love.
-            </p>
-            <h2 className="mx-auto mt-5 max-w-3xl text-balance text-[40px] font-medium leading-[1.02] tracking-[-0.05em] sm:text-[58px] lg:text-[67px]">
-              Their happy place. And yours.
-            </h2>
-            <p className="mx-auto mt-5 max-w-md text-[16px] leading-relaxed">
-              Start free as a resident, or book a demo to bring Pet10x to your whole building.
-            </p>
-            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Button asChild size="lg" className={PILL_WHITE}>
-                <Link href="/login?mode=signup">
-                  Come on in
-                  <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                </Link>
-              </Button>
-              <Button asChild variant="quiet" size="lg" className={`${PILL} hover:bg-white/15`}>
-                <Link href="/help#contact">Book a demo</Link>
-              </Button>
+          <div className="relative isolate flex flex-col overflow-hidden rounded-3xl bg-card text-center lg:block lg:min-h-[600px] lg:text-left">
+            <PawPrint aria-hidden className="absolute -bottom-14 -right-10 z-10 h-60 w-60 -rotate-[20deg] text-peach opacity-60" />
+            <div className="relative order-last h-[300px] sm:h-[420px] lg:absolute lg:inset-y-0 lg:right-0 lg:h-auto lg:w-3/4">
+              <Image
+                src="/landing/garden-playtime.webp"
+                alt="A woman laughing on a picnic blanket in the garden with her golden retriever and fluffy cat"
+                fill
+                sizes="(max-width: 1024px) 100vw, 960px"
+                className="object-cover object-[60%_center] brightness-[1.06] contrast-[0.92] saturate-[0.75]"
+              />
+              <span aria-hidden className="absolute inset-0 bg-white/15" />
+              <span aria-hidden className="absolute inset-0 bg-card mask-b-from-0% mask-b-to-30% lg:mask-b-from-100% lg:mask-b-to-100% lg:mask-r-from-8% lg:mask-r-to-40%" />
+            </div>
+            <div className="relative z-10 px-6 pb-10 pt-14 sm:px-10 sm:pt-16 lg:max-w-[600px] lg:pb-16 lg:pl-14 lg:pr-0 lg:pt-20">
+              <p className="flex items-center justify-center gap-2.5 text-caption font-semibold uppercase tracking-[0.12em] lg:justify-start">
+                <span className="h-1.5 w-1.5 rounded-full bg-foreground" />
+                One little app. So much to love.
+              </p>
+              <h2 className="mx-auto mt-5 max-w-3xl text-balance lg:mx-0 text-[40px] font-bold leading-[1.02] tracking-[-0.05em] sm:text-[58px] lg:text-[67px]">
+                Their happy place. And yours.
+              </h2>
+              <p className="mx-auto mt-5 max-w-md text-[16px] font-medium leading-relaxed lg:mx-0">
+                Start free as a resident, or book a demo to bring Pet10x to your whole building.
+              </p>
+              <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row lg:justify-start">
+                <Button asChild size="lg" className={PILL_PRIMARY}>
+                  <Link href="/login?mode=signup">
+                    Come on in
+                    <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                  </Link>
+                </Button>
+                <Button asChild variant="quiet" size="lg" className={`${PILL} hover:bg-primary-soft`}>
+                  <Link href="/help#contact">Book a demo</Link>
+                </Button>
+              </div>
             </div>
           </div>
         </Reveal>
@@ -812,8 +921,8 @@ function HeroPet({ src, alt, className }: { src: string; alt: string; className:
       height={1254}
       loading="eager"
       fetchPriority="high"
-      sizes="(max-width: 640px) 245px, (max-width: 1024px) 360px, 420px"
-      className={`pointer-events-none absolute left-1/2 z-10 aspect-square h-auto max-w-none -translate-x-1/2 object-contain transition-transform duration-500 group-hover:-translate-y-2 motion-reduce:transition-none ${className}`}
+      sizes="(max-width: 640px) 260px, (max-width: 1024px) 400px, 480px"
+      className={`pointer-events-none absolute left-1/2 top-0 z-10 aspect-square h-auto max-w-none -translate-x-1/2 origin-[50%_85%] object-contain drop-shadow-xl transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none ${className}`}
     />
   )
 }
@@ -836,7 +945,7 @@ function HeroCard({
   return (
     <a
       href={href}
-      className={`group relative flex min-w-0 flex-col items-center rounded-2xl px-2 pb-5 pt-10 text-center sm:rounded-[22px] sm:px-4 sm:pb-7 sm:pt-14 lg:px-6 lg:pb-8 lg:pt-[70px] ${tone}`}
+      className={`group relative flex min-w-0 flex-col items-center rounded-2xl px-2 pb-5 pt-12 text-center sm:rounded-[22px] sm:px-4 sm:pb-7 sm:pt-16 lg:px-6 lg:pb-8 lg:pt-[84px] ${tone}`}
     >
       <HeroPet {...pet} />
       <span className="text-[8px] font-medium uppercase tracking-[0.1em] text-muted-foreground sm:text-[10px]">{kicker}</span>

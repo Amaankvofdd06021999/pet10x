@@ -30,15 +30,28 @@ export default function JournalPage() {
             {ARTICLES.map((a) => (
               <Link key={a.slug} href={`/journal/${a.slug}`} className="group block">
                 <div className={`relative aspect-[4/3] overflow-hidden rounded-3xl ${a.contain ? "bg-primary-soft" : "bg-cream"}`}>
-                  <Image
-                    src={a.image}
-                    alt=""
-                    fill
-                    sizes="(max-width: 768px) 100vw, 420px"
-                    className={`transition-transform duration-700 group-hover:scale-[1.04] motion-reduce:transition-none ${
-                      a.contain ? "object-contain object-bottom pt-6" : "object-cover"
-                    }`}
-                  />
+                  {a.video ? (
+                    <video
+                      src={a.video}
+                      autoPlay
+                      muted
+                      loop
+                      playsInline
+                      preload="metadata"
+                      aria-hidden
+                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04] motion-reduce:transition-none"
+                    />
+                  ) : (
+                    <Image
+                      src={a.image}
+                      alt=""
+                      fill
+                      sizes="(max-width: 768px) 100vw, 420px"
+                      className={`transition-transform duration-700 group-hover:scale-[1.04] motion-reduce:transition-none ${
+                        a.contain ? "object-contain object-bottom pt-6" : "object-cover"
+                      }`}
+                    />
+                  )}
                   <span className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-card">
                     <ArrowUpRight className="h-4 w-4" />
                   </span>

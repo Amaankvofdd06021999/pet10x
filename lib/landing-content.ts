@@ -20,26 +20,13 @@ export type Article = {
   image: string
   /** Portrait art (the cat) sits contained on a warm ground rather than cropped. */
   contain?: boolean
+  /** A short looping clip shown on the article's card in place of the image. */
+  video?: string
   read: string
   sections: [heading: string, body: string][]
 }
 
 export const ARTICLES: Article[] = [
-  {
-    slug: "a-place-for-the-little-things",
-    category: "Everyday care",
-    title: "A place for all the little things.",
-    summary: "A simpler way to organise the everyday details of life with your pet.",
-    image: "/landing/cat.webp",
-    contain: true,
-    read: "3 min read",
-    sections: [
-      ["Start with one home for the essentials", "A pet’s life comes with a surprising amount of information: a favourite routine, a vaccination record, an emergency contact, and the details that make them them. Keep those everyday essentials together so the next person helping with care knows where to look."],
-      ["Make the routine visible", "Write down the practical things you want to keep track of, such as meals, walks, or an existing care schedule. A shared checklist helps a household see what has already been done. Always follow your veterinary team’s instructions for health-related care."],
-      ["Keep records easy to find", "Save a clear copy of each document and name it in a way you will recognise later. Record the date shown on the document and set a reminder for any renewal. Keep your original documents as well."],
-      ["Give it a regular refresh", "When something changes, update the information in the same place. A new contact number or a changed routine is much easier to remember when it is part of a small, repeatable habit."],
-    ],
-  },
   {
     slug: "a-more-pet-friendly-building",
     category: "Neighbourhood life",
@@ -52,6 +39,22 @@ export const ARTICLES: Article[] = [
       ["Know where to find building information", "Keep the building’s current pet information and management contact in a place you can access. Ask your building manager if you are unsure how registration or shared-space arrangements work."],
       ["Make shared spaces a shared responsibility", "Pay attention to the people around you in corridors, lifts, and entrances. Give others room, clean up after your pet, and ask before approaching another person or animal."],
       ["Connect beyond the corridor", "A community feed can be a place for a walking group, a helpful local recommendation, or a lost-and-found notice. Keep personal details private and meet new neighbours thoughtfully."],
+    ],
+  },
+  {
+    slug: "a-place-for-the-little-things",
+    category: "Everyday care",
+    title: "A place for all the little things.",
+    summary: "A simpler way to organise the everyday details of life with your pet.",
+    image: "/landing/cat.webp",
+    contain: true,
+    video: "/SingleDog.mp4",
+    read: "3 min read",
+    sections: [
+      ["Start with one home for the essentials", "A pet’s life comes with a surprising amount of information: a favourite routine, a vaccination record, an emergency contact, and the details that make them them. Keep those everyday essentials together so the next person helping with care knows where to look."],
+      ["Make the routine visible", "Write down the practical things you want to keep track of, such as meals, walks, or an existing care schedule. A shared checklist helps a household see what has already been done. Always follow your veterinary team’s instructions for health-related care."],
+      ["Keep records easy to find", "Save a clear copy of each document and name it in a way you will recognise later. Record the date shown on the document and set a reminder for any renewal. Keep your original documents as well."],
+      ["Give it a regular refresh", "When something changes, update the information in the same place. A new contact number or a changed routine is much easier to remember when it is part of a small, repeatable habit."],
     ],
   },
   {
