@@ -91,7 +91,6 @@ export function PortfolioOverviewScreen({
       id: item.key,
       label: item.title,
       detail: `${nameFor(item.buildingId)} · ${item.ageLabel}`,
-      state: item.urgency === "high" ? "at-risk" : "needs-review",
       action: first
         ? { label: first.label, onClick: () => void runAction(item, first) }
         : { label: "Review", onClick: () => onOpenTab("queue") },
