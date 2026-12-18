@@ -31,7 +31,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body: typeof data.body === "string" ? data.body : "",
-      icon: "/icon.svg",
+      icon: "/icon-192.png",
       badge: "/icon.svg",
       tag: typeof data.tag === "string" ? data.tag : undefined,
       data: { url: typeof data.url === "string" ? data.url : "/app" },

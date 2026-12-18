@@ -39,20 +39,12 @@ export const metadata: Metadata = {
   formatDetection: {
     telephone: false,
   },
+  /* The Pet10x app icon from the brand book (Figma, Branding › Icons and app
+     icon): the blue dog on Zoomie mint. One mark for light and dark tabs. */
   icons: {
     icon: [
-      {
-        url: '/icon-light-32x32.png',
-        media: '(prefers-color-scheme: light)',
-      },
-      {
-        url: '/icon-dark-32x32.png',
-        media: '(prefers-color-scheme: dark)',
-      },
-      {
-        url: '/icon.svg',
-        type: 'image/svg+xml',
-      },
+      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/icon-64.png', type: 'image/png', sizes: '64x64' },
     ],
     apple: '/apple-icon.png',
   },
