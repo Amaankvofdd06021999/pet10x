@@ -32,7 +32,8 @@ import { ErrorText } from "@/components/ui/error-text"
 const ACTION_LABEL: Record<InvoiceAction, string> = {
   send: "Send",
   record_payment: "Record payment",
-  settle: "Mark settled",
+  // A $0 bill: taking a payment of nothing closes it as paid.
+  settle: "Take payment",
   convert: "Convert to invoice",
   void: "Void",
 }
@@ -69,6 +70,8 @@ export function ClinicBillingScreen({
   const [paying, setPaying] = useState<Invoice | null>(null)
   const [reviewing, setReviewing] = useState<{ bill: Invoice; amountCents: number; method: PaymentMethodCode } | null>(null)
   const [voiding, setVoiding] = useState<Invoice | null>(null)
+  // Sending reaches the owner, so it is asked first.
+  const [sending, setSending] = useState<Invoice | null>(null)
   // The draft a Convert to invoice just made, and the approved estimate's
   // total to compare it with before it is sent.
   const [converted, setConverted] = useState<{ invoiceId: string; estimateTotalCents: number } | null>(null)
@@ -115,9 +118,10 @@ export function ClinicBillingScreen({
   async function run(bill: Invoice, action: InvoiceAction) {
     // One dialog at a time: the invoice sheet closes before payment or
     // voiding asks anything, so the question is never stacked over it.
-    if (action === "record_payment" || action === "void") setOpenId(null)
+    if (action === "record_payment" || action === "void" || action === "send") setOpenId(null)
     if (action === "record_payment") return setPaying(bill)
     if (action === "void") return setVoiding(bill)
+    if (action === "send") return setSending(bill)
     setBusy(bill.id)
     if (action === "settle") {
       // Nothing is owed (a $0 bill): a payment of 0 is the RPC's one way to
@@ -125,16 +129,9 @@ export function ClinicBillingScreen({
       const res = await recordPayment(bill.id, 0, "other", bill.currency)
       setBusy(null)
       if (res.error) return toast.error(res.error)
-      toast.success("Invoice settled")
+      toast.success("Marked paid. Nothing was owed.")
       refetchMoney()
       return
-    }
-    if (action === "send") {
-      const res = await setInvoiceStatus(bill.id, "sent")
-      setBusy(null)
-      if (res.error) return toast.error(res.error)
-      toast.success(`${bill.kind === "estimate" ? "Estimate" : "Invoice"} sent to ${bill.customerName}`)
-      return invoices.refetch()
     }
     // convert: the approved estimate's visit becomes an invoice draft.
     const res = await invoiceFromVisit(bill.visitId as string, "invoice")
@@ -374,6 +371,29 @@ export function ClinicBillingScreen({
           refetchMoney()
           if (res.error) return { error: res.error }
           toast.success(res.status === "paid" ? "Payment recorded. The invoice is paid." : "Payment recorded")
+          return { error: null }
+        }}
+      />
+
+      <ConfirmDialog
+        open={sending !== null}
+        onOpenChange={(open) => {
+          if (!open) setSending(null)
+        }}
+        title={`Send this ${sending?.kind === "estimate" ? "estimate" : "invoice"} to ${sending?.customerName ?? "the owner"}?`}
+        description={
+          sending
+            ? `${formatMoney(sending.totalCents, sending.currency)}. The owner gets it in their app.`
+            : ""
+        }
+        confirmLabel="Send"
+        onConfirm={async () => {
+          const bill = sending
+          if (!bill) return { error: null }
+          const res = await setInvoiceStatus(bill.id, "sent")
+          if (res.error) return res
+          toast.success(`${bill.kind === "estimate" ? "Estimate" : "Invoice"} sent to ${bill.customerName}`)
+          invoices.refetch()
           return { error: null }
         }}
       />

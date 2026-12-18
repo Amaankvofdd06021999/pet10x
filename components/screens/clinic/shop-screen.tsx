@@ -86,8 +86,8 @@ export function ClinicShopScreen({
             <SectionCard title="Get listed">
               <p className="text-meta text-muted-foreground">
                 {clinic.tier === "registered"
-                  ? "Your storefront is private until Pet10x lists the practice. Listed practices appear in owner search and take online bookings; verified practices can also receive and hand back records."
-                  : "You're listed in owner search. Verification also lets you receive and hand back records."}{" "}
+                  ? "Your storefront is private until Pet10x lists the practice. Listed practices appear in owner search and take online bookings; verified practices can also receive shared records and share visit records with owners."
+                  : "You're listed in owner search. Verification also lets you receive shared records and share visit records with owners."}{" "}
                 Request verification from the banner on Today.
               </p>
             </SectionCard>

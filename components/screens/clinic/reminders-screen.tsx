@@ -24,6 +24,8 @@ import { SegmentedTabs } from "@/components/ui/segmented-tabs"
 import { Toolbar } from "@/components/ui/toolbar"
 import { StatStrip, StatTile } from "@/components/ui/stat-tile"
 import { LinkedBadge } from "@/components/screens/clinic/linked-badge"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { undoable } from "@/components/undoable"
 
 type View = "due" | "sent" | "rules"
 
@@ -53,7 +55,12 @@ export function ClinicRemindersScreen({ clinic }: { clinic: ClinicMembership }) 
   const [busy, setBusy] = useState<string | null>(null)
   const [generating, setGenerating] = useState(false)
   const [ruleOpen, setRuleOpen] = useState(false)
+  // Suppressed rows an Undo can still bring back.
+  const [suppressed, setSuppressed] = useState<string[]>([])
+  // A call just dialled: asked whether it got through before it is logged.
+  const [calling, setCalling] = useState<ReminderItem | null>(null)
   const caps = capabilities(clinic.role, clinic.tier, clinic.isOwner)
+  const rows = queue.data.filter((r) => !suppressed.includes(r.id))
 
   const overdue = queue.data.filter((r) => (daysUntil(r.dueOn) ?? 0) < 0).length
   const linked = queue.data.filter((r) => r.isLinked).length
@@ -64,6 +71,18 @@ export function ClinicRemindersScreen({ clinic }: { clinic: ClinicMembership }) 
     setBusy(null)
     if (res.error) toast.error(res.error)
     else queue.refetch()
+  }
+
+  function suppress(item: ReminderItem) {
+    undoable(`${item.patientName} · ${item.label} suppressed`, {
+      hide: () => setSuppressed((ids) => [...ids, item.id]),
+      restore: () => setSuppressed((ids) => ids.filter((x) => x !== item.id)),
+      commit: async () => {
+        const res = await actOnReminder(item.id, "suppress")
+        if (!res.error) queue.refetch()
+        return res
+      },
+    })
   }
 
   return (
@@ -99,7 +118,7 @@ export function ClinicRemindersScreen({ clinic }: { clinic: ClinicMembership }) 
               else queue.refetch()
             }}
           >
-            Rebuild queue
+            Refresh list
           </Button>
           {view === "rules" && (
             <Button size="sm" onClick={() => setRuleOpen(true)}>
@@ -136,15 +155,15 @@ export function ClinicRemindersScreen({ clinic }: { clinic: ClinicMembership }) 
         <Spinner label="Building the call list" />
       ) : queue.error ? (
         <LoadError message={queue.error} onRetry={queue.refetch} />
-      ) : queue.data.length === 0 ? (
+      ) : rows.length === 0 ? (
         <EmptyState
           title={view === "due" ? "Nobody to chase" : "Nothing handled yet"}
-          detail={view === "due" ? "Rebuild the queue after recording vaccinations or follow-ups." : undefined}
+          detail={view === "due" ? "Refresh the list after recording vaccinations or follow-ups." : undefined}
           icon={<BellRing className="h-5 w-5" aria-hidden="true" />}
         />
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border bg-card px-4 sm:px-5">
-          {queue.data.map((r) => {
+          {rows.map((r) => {
             const late = (daysUntil(r.dueOn) ?? 0) < 0
             return (
               <li key={r.id} className="py-4">
@@ -172,7 +191,8 @@ export function ClinicRemindersScreen({ clinic }: { clinic: ClinicMembership }) 
                         <Button asChild size="sm">
                           <a
                             href={`tel:${r.customerPhone.replace(/[^\d+]/g, "")}`}
-                            onClick={() => void act(r, "log_call", "Called from the queue")}
+                            // The dialler opens; the log waits for how the call went.
+                            onClick={() => setCalling(r)}
                           >
                             Call
                           </a>
@@ -189,7 +209,13 @@ export function ClinicRemindersScreen({ clinic }: { clinic: ClinicMembership }) 
                       <Button size="sm" variant="quiet" onClick={() => void act(r, "booked")}>
                         Booked
                       </Button>
-                      <Button size="sm" variant="quiet" aria-label="Suppress this reminder" onClick={() => void act(r, "suppress")}>
+                      <Button
+                        size="icon"
+                        variant="quiet"
+                        className="min-h-11 min-w-11"
+                        aria-label="Suppress this reminder"
+                        onClick={() => suppress(r)}
+                      >
                         <X className="h-3.5 w-3.5 text-destructive" aria-hidden="true" />
                       </Button>
                     </div>
@@ -200,6 +226,34 @@ export function ClinicRemindersScreen({ clinic }: { clinic: ClinicMembership }) 
           })}
         </ul>
       )}
+
+      <ConfirmDialog
+        open={calling !== null}
+        onOpenChange={(o) => {
+          if (!o) setCalling(null)
+        }}
+        title={`Did you reach ${calling?.customerName ?? "them"}?`}
+        description="The call is logged against this reminder either way."
+        confirmLabel="Reached"
+        cancelLabel="Don't log"
+        secondaryAction={{
+          label: "No answer",
+          onClick: () => {
+            const r = calling
+            setCalling(null)
+            if (r) void act(r, "log_call", "Called from the queue: no answer")
+          },
+        }}
+        onConfirm={async () => {
+          const r = calling
+          if (!r) return { error: null }
+          // Refused, the dialog keeps the reason; nothing is toasted twice.
+          const res = await actOnReminder(r.id, "log_call", "Called from the queue: reached")
+          if (res.error) return res
+          queue.refetch()
+          return { error: null }
+        }}
+      />
 
       <RuleModal
         open={ruleOpen}

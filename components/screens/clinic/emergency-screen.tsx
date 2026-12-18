@@ -1,14 +1,20 @@
 "use client"
 
-import { useState } from "react"
-import { Siren, Clock, AlertTriangle } from "lucide-react"
+import { useEffect, useState } from "react"
+import { Siren, Clock, AlertTriangle, ShieldOff, KeyRound } from "lucide-react"
 import type { ClinicMembership } from "@/lib/data/clinic/context"
 import { capabilities } from "@/lib/data/clinic/context"
 import {
   useEmergencyArrivals, setArrivalStatus, useEmergencyPulls, emergencyPull,
-  useOnCall, type EmergencyProjection,
+  useOnCall, type EmergencyProjection, type EmergencyArrival,
 } from "@/lib/data/clinic/emergency"
+import { useClinicCustomers, matchingPatients } from "@/lib/data/clinic/customers"
+import { readLookupInput, emergencyAccessNote } from "@/lib/data/clinic/emergency-lookup"
+import { BOARD_REFRESH_MS } from "@/lib/data/clinic/refresh"
 import { formatDateShort } from "@/lib/data/clinic/time"
+import { undoable } from "@/components/undoable"
+import { LinkedBadge } from "./linked-badge"
+import { UpdatedAgo } from "./updated-ago"
 import { SectionCard } from "@/components/ui/section-card"
 import { Spinner } from "@/components/ui/spinner"
 import { LoadError } from "@/components/ui/load-error"
@@ -20,14 +26,52 @@ import { Field } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 
 export function ClinicEmergencyScreen({ clinic }: { clinic: ClinicMembership }) {
-  const arrivals = useEmergencyArrivals(clinic.businessId)
+  const arrivals = useEmergencyArrivals(clinic.businessId, { refreshMs: BOARD_REFRESH_MS })
   const pulls = useEmergencyPulls(clinic.businessId)
   const onCall = useOnCall(clinic.businessId)
   const [pullOpen, setPullOpen] = useState(false)
+  // What an Undo can still take back: arrivals marked in, and ones closed.
+  const [arrivedIds, setArrivedIds] = useState<string[]>([])
+  const [doneIds, setDoneIds] = useState<string[]>([])
   const caps = capabilities(clinic.role, clinic.tier, clinic.isOwner)
+  const accessNote = emergencyAccessNote(clinic.role, clinic.tier)
+  const shown = arrivals.data.filter((a) => !doneIds.includes(a.id))
+
+  function markArrived(a: EmergencyArrival) {
+    undoable(`${a.petName ?? "The animal"} marked arrived`, {
+      hide: () => setArrivedIds((ids) => [...ids, a.id]),
+      restore: () => setArrivedIds((ids) => ids.filter((x) => x !== a.id)),
+      commit: async () => {
+        const res = await setArrivalStatus(a.id, "arrived")
+        if (!res.error) arrivals.refetch()
+        return res
+      },
+    })
+  }
+
+  function markDone(a: EmergencyArrival) {
+    undoable(`${a.petName ?? "The animal"} taken off the board`, {
+      hide: () => setDoneIds((ids) => [...ids, a.id]),
+      restore: () => setDoneIds((ids) => ids.filter((x) => x !== a.id)),
+      commit: async () => {
+        const res = await setArrivalStatus(a.id, "handled")
+        if (!res.error) arrivals.refetch()
+        return res
+      },
+    })
+  }
 
   return (
     <div className="flex flex-col gap-8">
+      <UpdatedAgo at={arrivals.updatedAt} className="-mb-6 text-right text-caption tabular-nums text-muted-foreground" />
+
+      {accessNote && (
+        <p className="flex items-start gap-2.5 rounded-lg border border-border bg-card p-4 text-meta text-foreground">
+          <ShieldOff className="mt-0.5 h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
+          {accessNote}
+        </p>
+      )}
+
       <SectionCard
         title="On their way"
         subtitle="Sent by owners from the Pet10x emergency card"
@@ -43,7 +87,7 @@ export function ClinicEmergencyScreen({ clinic }: { clinic: ClinicMembership }) 
           <Spinner />
         ) : arrivals.error ? (
           <LoadError message={arrivals.error} onRetry={arrivals.refetch} />
-        ) : arrivals.data.length === 0 ? (
+        ) : shown.length === 0 ? (
           <EmptyState
             title="Nothing inbound"
             detail="When an owner taps “tell them I'm coming”, the animal appears here with weight and allergies before it arrives."
@@ -51,7 +95,9 @@ export function ClinicEmergencyScreen({ clinic }: { clinic: ClinicMembership }) 
           />
         ) : (
           <ul className="divide-y divide-border">
-            {arrivals.data.map((a) => (
+            {shown.map((a) => {
+              const status = arrivedIds.includes(a.id) ? "arrived" : a.status
+              return (
               <li key={a.id} className="py-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -59,7 +105,7 @@ export function ClinicEmergencyScreen({ clinic }: { clinic: ClinicMembership }) 
                       {a.petName ?? "Animal"}
                       <Badge variant="danger">{a.triageLevel}</Badge>
                       {a.etaMinutes !== null && <Badge variant="warning">ETA {a.etaMinutes} min</Badge>}
-                      <Badge variant="neutral">{a.status}</Badge>
+                      <Badge variant="neutral">{status}</Badge>
                     </p>
                     <p className="mt-0.5 text-meta text-foreground">{a.problem}</p>
                     <p className="text-meta text-muted-foreground">
@@ -85,31 +131,19 @@ export function ClinicEmergencyScreen({ clinic }: { clinic: ClinicMembership }) 
                         </a>
                       </Button>
                     )}
-                    {a.status === "incoming" && (
-                      <Button
-                        size="sm"
-                        onClick={async () => {
-                          await setArrivalStatus(a.id, "arrived")
-                          arrivals.refetch()
-                        }}
-                      >
+                    {status === "incoming" && (
+                      <Button size="sm" onClick={() => markArrived(a)}>
                         Arrived
                       </Button>
                     )}
-                    <Button
-                      size="sm"
-                      variant="quiet"
-                      onClick={async () => {
-                        await setArrivalStatus(a.id, "handled")
-                        arrivals.refetch()
-                      }}
-                    >
+                    <Button size="sm" variant="quiet" onClick={() => markDone(a)}>
                       Done
                     </Button>
                   </div>
                 </div>
               </li>
-            ))}
+              )
+            })}
           </ul>
         )}
       </SectionCard>
@@ -164,6 +198,14 @@ export function ClinicEmergencyScreen({ clinic }: { clinic: ClinicMembership }) 
   )
 }
 
+/**
+ * Finding the animal, then opening its record. The record itself is opened
+ * exactly as before (clinic_emergency_pull: role and verification checked,
+ * reason required, owner notified, every pull logged); only how the pet is
+ * found has changed. The search covers this practice's own patients that are
+ * linked to Pet10x, by microchip, owner's phone or name. A Pet10x pet ID read
+ * from a tag still opens directly.
+ */
 function EmergencyPullModal({
   open, onClose, businessId, onDone,
 }: {
@@ -172,33 +214,54 @@ function EmergencyPullModal({
   businessId: string
   onDone: () => void
 }) {
-  const [petId, setPetId] = useState("")
+  const [query, setQuery] = useState("")
+  const [term, setTerm] = useState("")
+  const [picked, setPicked] = useState<{ petId: string; label: string } | null>(null)
   const [reason, setReason] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<EmergencyProjection | null>(null)
 
+  const input = readLookupInput(query)
+  const searchFor = input.kind === "search" ? input.term : ""
+  // Wait for a pause in typing before searching.
+  useEffect(() => {
+    const timer = setTimeout(() => setTerm(searchFor), 250)
+    return () => clearTimeout(timer)
+  }, [searchFor])
+
+  const customers = useClinicCustomers(term ? businessId : null, term)
+  const matches = term ? matchingPatients(customers.data, term).slice(0, 8) : []
+  const petId = input.kind === "pet-id" ? input.petId : picked?.petId ?? null
+
+  function close() {
+    setResult(null)
+    setError(null)
+    setQuery("")
+    setTerm("")
+    setPicked(null)
+    onClose()
+  }
+
   return (
     <Modal
       open={open}
-      onClose={() => {
-        setResult(null)
-        setError(null)
-        onClose()
-      }}
+      onClose={close}
       title="Emergency lookup"
       description="For an animal in front of you whose owner cannot be reached. The owner is told immediately and every lookup is reviewed."
       footer={
         !result && (
           <>
-            <Button variant="secondary" onClick={onClose}>Cancel</Button>
+            <Button variant="secondary" onClick={close}>Cancel</Button>
             <Button
               variant="danger"
               loading={busy}
+              disabled={!petId}
               onClick={async () => {
+                if (!petId) return
                 setBusy(true)
                 setError(null)
-                const res = await emergencyPull(businessId, petId.trim(), reason)
+                const res = await emergencyPull(businessId, petId, reason)
                 setBusy(false)
                 if (res.error) setError(res.error)
                 else {
@@ -207,7 +270,7 @@ function EmergencyPullModal({
                 }
               }}
             >
-              Break glass
+              Open emergency record
             </Button>
           </>
         )
@@ -239,9 +302,86 @@ function EmergencyPullModal({
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          <Field label="Pet identifier" hint="The Pet10x pet id, read from a tag or the owner's app." required>
-            {(p) => <Input {...p} value={petId} onChange={(e) => setPetId(e.target.value)} placeholder="uuid" className="font-mono text-caption" />}
+          <Field
+            label="Microchip, owner's phone or pet name"
+            hint="Searches your patients who are linked to Pet10x. A Pet10x pet ID read from a tag works too."
+            required
+          >
+            {(p) => (
+              <Input
+                {...p}
+                type="search"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value)
+                  setPicked(null)
+                }}
+                placeholder="985112003344556"
+                autoComplete="off"
+              />
+            )}
           </Field>
+
+          {input.kind === "pet-id" && (
+            <p className="rounded-lg border border-border bg-card p-3 text-meta text-foreground">
+              Pet10x pet ID entered. Add a reason to open the record.
+            </p>
+          )}
+
+          {input.kind === "desk-code" && (
+            <p className="flex items-start gap-2.5 rounded-lg border border-border bg-card p-3 text-meta text-foreground">
+              <KeyRound className="mt-0.5 h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
+              That looks like a desk code. A desk code is the owner sharing the record themselves, so it needs
+              no emergency access: redeem it under Customers, then Desk code.
+            </p>
+          )}
+
+          {term !== "" &&
+            (customers.isLoading ? (
+              <Spinner />
+            ) : customers.error ? (
+              <p className="text-meta text-muted-foreground">{customers.error}</p>
+            ) : matches.length === 0 ? (
+              <p className="text-meta text-muted-foreground">
+                None of your patients match. If the animal has a Pet10x tag, enter the pet ID from it.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border rounded-lg border border-border" aria-label="Matching patients">
+                {matches.map((m) => {
+                  const on = picked?.petId !== undefined && picked.petId === m.petId
+                  return (
+                    <li key={m.id}>
+                      <button
+                        type="button"
+                        disabled={!m.petId}
+                        aria-pressed={on}
+                        onClick={() => m.petId && setPicked({ petId: m.petId, label: m.name })}
+                        className={`flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed ${on ? "bg-muted" : "hover:bg-muted"}`}
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-meta font-semibold text-foreground">{m.name}</span>
+                          <span className="block truncate text-caption text-muted-foreground">
+                            {m.petId
+                              ? [m.customerName, m.customerPhone, m.microchip ? `chip ${m.microchip}` : null]
+                                  .filter(Boolean)
+                                  .join(" · ")
+                              : "Not on Pet10x, so there is no record to open. Its chart is under Customers."}
+                          </span>
+                        </span>
+                        <LinkedBadge linked={Boolean(m.petId)} />
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            ))}
+
+          {picked && (
+            <p className="text-meta text-foreground">
+              Opening <span className="font-semibold">{picked.label}</span>&apos;s emergency record.
+            </p>
+          )}
+
           <Field label="Reason" required error={error} hint="Retained with your name against this lookup.">
             {(p) => (
               <Input

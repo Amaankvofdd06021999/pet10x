@@ -272,7 +272,7 @@ export async function setInvoiceStatus(
  * Record one payment — part of what is owed or all of it — through
  * clinic_record_payment. The bill becomes paid only when the total is
  * reached. An amount of 0 settles a bill with nothing left to pay (the
- * "Mark settled" button); the RPC refuses 0 anywhere else.
+ * "Take payment" button on a $0 bill); the RPC refuses 0 anywhere else.
  */
 export async function recordPayment(
   invoiceId: string,

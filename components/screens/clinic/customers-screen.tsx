@@ -4,7 +4,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { Search, KeyRound, ShieldCheck, Phone, Pencil, Archive } from "lucide-react"
 import type { ClinicMembership } from "@/lib/data/clinic/context"
-import { capabilities, useClinicStaff } from "@/lib/data/clinic/context"
+import { capabilities } from "@/lib/data/clinic/context"
 import {
   useClinicCustomers, createCustomerWithPatient, redeemDeskCode,
   updateCustomer, addPatientToCustomer, archiveCustomer,
@@ -34,7 +34,6 @@ export function ClinicCustomersScreen({
 }) {
   const [search, setSearch] = useState("")
   const customers = useClinicCustomers(clinic.businessId, search)
-  const staff = useClinicStaff(clinic.businessId)
   const [newOpen, setNewOpen] = useState(false)
   const [codeOpen, setCodeOpen] = useState(false)
   const [patientId, setPatientId] = useState<string | null>(null)
@@ -58,7 +57,7 @@ export function ClinicCustomersScreen({
             id="cust-search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Name, phone or email"
+            placeholder="Name, pet, phone, email or chip"
             className="pl-9"
           />
         </div>
@@ -174,7 +173,8 @@ export function ClinicCustomersScreen({
           <PatientPanel
             patientId={patientId}
             clinic={clinic}
-            staffId={staff.data.find((s) => s.profileId)?.id ?? null}
+            // The person signed in is the one credited, as on Today's check-out.
+            staffId={clinic.staffId}
             onOpenInvoice={onOpenInvoice}
           />
         )}

@@ -33,6 +33,8 @@ export function ClinicTeamScreen({ clinic }: { clinic: ClinicMembership }) {
   const [inviteOpen, setInviteOpen] = useState(false)
   const [deactivating, setDeactivating] = useState<ClinicStaffMember | null>(null)
   const [hoursFor, setHoursFor] = useState<ClinicStaffMember | null>(null)
+  // A role decides what someone can read, so a change is confirmed first.
+  const [changingRole, setChangingRole] = useState<{ member: ClinicStaffMember; role: ClinicRole } | null>(null)
   const hours = useStaffHours(clinic.businessId)
   const caps = capabilities(clinic.role, clinic.tier, clinic.isOwner)
 
@@ -99,13 +101,7 @@ export function ClinicTeamScreen({ clinic }: { clinic: ClinicMembership }) {
                           id={`role-${s.id}`}
                           value={s.role}
                           disabled={busy === s.id}
-                          onChange={async (e) => {
-                            setBusy(s.id)
-                            const res = await updateStaff(s.id, { role: e.target.value as ClinicRole })
-                            setBusy(null)
-                            if (res.error) toast.error(`Couldn't change ${s.name}'s role. ${staffErrorSentence(res.error)}`)
-                            else staff.refetch()
-                          }}
+                          onChange={(e) => setChangingRole({ member: s, role: e.target.value as ClinicRole })}
                           className="w-auto"
                         >
                           {s.role === "owner" && (
@@ -191,6 +187,35 @@ export function ClinicTeamScreen({ clinic }: { clinic: ClinicMembership }) {
           const res = await updateStaff(s.id, { is_active: false })
           if (res.error) return { error: `Couldn't update ${s.name}. ${staffErrorSentence(res.error)}` }
           toast.success(`${s.name} deactivated`)
+          staff.refetch()
+          return { error: null }
+        }}
+      />
+
+      <ConfirmDialog
+        open={changingRole !== null}
+        onOpenChange={(open) => {
+          if (!open) setChangingRole(null)
+        }}
+        title={
+          changingRole
+            ? `Change ${changingRole.member.name}'s role to ${ROLE_LABEL[changingRole.role]}?`
+            : "Change role?"
+        }
+        description={
+          changingRole
+            ? `It is ${ROLE_LABEL[changingRole.member.role]} now. A role decides whether they can read shared records and publish them.`
+            : ""
+        }
+        confirmLabel="Change role"
+        onConfirm={async () => {
+          const c = changingRole
+          if (!c) return { error: null }
+          setBusy(c.member.id)
+          const res = await updateStaff(c.member.id, { role: c.role })
+          setBusy(null)
+          if (res.error) return { error: `Couldn't change ${c.member.name}'s role. ${staffErrorSentence(res.error)}` }
+          toast.success(`${c.member.name}'s role is now ${ROLE_LABEL[c.role]}`)
           staff.refetch()
           return { error: null }
         }}

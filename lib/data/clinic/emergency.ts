@@ -2,7 +2,7 @@
 
 import { getSupabaseBrowserClient } from "@/lib/supabase/client"
 import type { Database } from "@/lib/supabase/database.types"
-import { useLive, must, readOutcome, sentenceFor, type LiveResult } from "./use-live"
+import { useLive, must, readOutcome, sentenceFor, type LiveResult, type LiveOptions } from "./use-live"
 import { dbErrorMessage } from "@/lib/data/db-error"
 
 export interface EmergencyArrival {
@@ -22,7 +22,10 @@ export interface EmergencyArrival {
 }
 
 /** Inbound "I am on my way" alerts, newest first. */
-export function useEmergencyArrivals(businessId: string | null): LiveResult<EmergencyArrival[]> {
+export function useEmergencyArrivals(
+  businessId: string | null,
+  options?: LiveOptions,
+): LiveResult<EmergencyArrival[]> {
   return useLive<EmergencyArrival[]>(
     "emergency arrivals",
     [],
@@ -54,6 +57,7 @@ export function useEmergencyArrivals(businessId: string | null): LiveResult<Emer
     },
     [businessId],
     Boolean(businessId),
+    options,
   )
 }
 

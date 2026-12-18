@@ -14,8 +14,9 @@ import {
 import { usePatientAppointments } from "@/lib/data/clinic/schedule"
 import { invoiceFromVisit, usePatientInvoices } from "@/lib/data/clinic/shop"
 import { liveInvoiceByVisit } from "@/lib/data/clinic/billing"
+import { chartSummary } from "@/lib/data/clinic/chart-summary"
 import { validateServiceInput, type ServiceErrors } from "@/lib/data/fees"
-import { formatDateShort, ageFrom, dueLabel, formatMoney } from "@/lib/data/clinic/time"
+import { formatDateShort, ageFrom, dueLabel, formatMoney, formatTime } from "@/lib/data/clinic/time"
 import { SectionCard } from "@/components/ui/section-card"
 import { Spinner } from "@/components/ui/spinner"
 import { LoadError } from "@/components/ui/load-error"
@@ -31,6 +32,48 @@ import { LinkedBadge } from "@/components/screens/clinic/linked-badge"
 import { SegmentedTabs } from "@/components/ui/segmented-tabs"
 import { Toolbar } from "@/components/ui/toolbar"
 import { ErrorText } from "@/components/ui/error-text"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+
+/** What "Share with owner" is about to put in the owner's app. */
+type Sharing = { kind: "vaccination" | "visit_summary"; id: string; label: string }
+
+/**
+ * "Share with owner" (it used to say "Hand back"): the owner sees it in their
+ * app, and the practice can't take it back from here, so it is asked first.
+ */
+function ShareWithOwnerDialog({
+  sharing, petName, patientId, onClose, onShared,
+}: {
+  sharing: Sharing | null
+  petName: string
+  patientId: string
+  onClose: () => void
+  onShared: () => void
+}) {
+  return (
+    <ConfirmDialog
+      open={sharing !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+      title={`Share ${sharing?.label ?? "this"} with ${petName}'s owner?`}
+      description={
+        sharing?.kind === "vaccination"
+          ? "It appears in the owner's app as a vet-confirmed vaccination. It can't be taken back from here."
+          : "The owner sees the visit summary in their app. Internal notes stay with the practice. It can't be taken back from here."
+      }
+      confirmLabel="Share with owner"
+      onConfirm={async () => {
+        if (!sharing) return { error: null }
+        const res = await publishRecord(patientId, sharing.kind, sharing.id)
+        if (res.error) return res
+        toast.success("Shared with the owner")
+        onShared()
+        return { error: null }
+      }}
+    />
+  )
+}
 
 export type PatientTab = "overview" | "visits" | "vaccines" | "shared"
 
@@ -120,12 +163,27 @@ export function PatientPanel({
       />
 
       {tab === "overview" && (
-        <OverviewTab patient={p} onSaved={patient.refetch} appts={appts.data.length} canEdit={caps.recordVisits} />
+        <OverviewTab
+          patient={p}
+          onSaved={patient.refetch}
+          appts={appts.data.length}
+          canEdit={caps.recordVisits}
+          summary={chartSummary({
+            now: new Date(),
+            visits: visits.data,
+            vaccines: hasMedical ? vaccines.data : [],
+            appointments: appts.data,
+          })}
+          showVaccines={hasMedical}
+          loading={visits.isLoading || appts.isLoading || (hasMedical && vaccines.isLoading)}
+          tz={clinic.timezone}
+        />
       )}
 
       {tab === "visits" && (
         <VisitsTab
           patientId={patientId}
+          petName={p.name}
           clinic={clinic}
           staffId={staffId}
           customerId={p.customerId}
@@ -140,6 +198,7 @@ export function PatientPanel({
       {tab === "vaccines" && hasMedical && (
         <VaccinesTab
           patientId={patientId}
+          petName={p.name}
           clinic={clinic}
           staffId={staffId}
           isLinked={p.isLinked}
@@ -155,13 +214,120 @@ export function PatientPanel({
   )
 }
 
+/**
+ * The chart opens here: read-only, the few things looked for first, with Edit
+ * for the practice's own notes. Nothing changes by accident on the way in.
+ */
 function OverviewTab({
-  patient, onSaved, appts, canEdit,
+  patient, onSaved, appts, canEdit, summary, showVaccines, loading, tz,
 }: {
   patient: NonNullable<ReturnType<typeof useClinicPatient>["data"]>
   onSaved: () => void
   appts: number
   canEdit: boolean
+  summary: ReturnType<typeof chartSummary>
+  showVaccines: boolean
+  loading: boolean
+  tz: string
+}) {
+  const [editing, setEditing] = useState(false)
+  const notes: Array<[string, string | null]> = [
+    ["Allergies", patient.allergies],
+    ["Weight", patient.weightGrams ? `${patient.weightGrams / 1000} kg` : null],
+    ["Ongoing conditions", patient.conditions],
+    ["Medication notes", patient.medicationsNotes],
+    ["Handling note", patient.behaviouralAlert],
+    ["Internal note", patient.notes],
+  ]
+
+  return (
+    <div className="flex flex-col gap-4">
+      <SectionCard title="Summary">
+        {loading ? (
+          <Spinner />
+        ) : (
+          <dl className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <dt className="text-meta text-muted-foreground">Allergies</dt>
+              <dd className="text-meta font-semibold text-foreground">{patient.allergies || "None recorded"}</dd>
+            </div>
+            <div>
+              <dt className="text-meta text-muted-foreground">Last visit</dt>
+              <dd className="text-meta text-foreground">
+                {summary.lastVisit
+                  ? `${formatDateShort(summary.lastVisit.on)}${summary.lastVisit.reason ? ` · ${summary.lastVisit.reason}` : ""}`
+                  : "No visits recorded"}
+              </dd>
+            </div>
+            {showVaccines && (
+              <div>
+                <dt className="text-meta text-muted-foreground">Vaccines due</dt>
+                <dd className="text-meta text-foreground">
+                  {summary.vaccinesDue.length === 0
+                    ? "Nothing due in the next 30 days"
+                    : summary.vaccinesDue.map((v) => `${v.name} (${dueLabel(v.expiresOn).toLowerCase()})`).join(", ")}
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt className="text-meta text-muted-foreground">Next appointment</dt>
+              <dd className="text-meta text-foreground">
+                {summary.nextAppointment
+                  ? `${formatDateShort(summary.nextAppointment.startsAt)} ${formatTime(summary.nextAppointment.startsAt, tz)} · ${summary.nextAppointment.typeName}`
+                  : "None booked"}
+              </dd>
+            </div>
+          </dl>
+        )}
+      </SectionCard>
+
+      {editing ? (
+        <PracticeNotesForm
+          patient={patient}
+          appts={appts}
+          onCancel={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false)
+            onSaved()
+          }}
+        />
+      ) : (
+        <SectionCard
+          title="Practice notes"
+          subtitle={`${appts} appointment${appts === 1 ? "" : "s"} on file`}
+          actions={
+            canEdit && (
+              <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
+                Edit
+              </Button>
+            )
+          }
+        >
+          <dl className="grid gap-3 sm:grid-cols-2">
+            {notes.map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-meta text-muted-foreground">{label}</dt>
+                <dd className="whitespace-pre-line text-meta text-foreground">{value || "—"}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 text-caption text-muted-foreground">
+            The handling note shows on every appointment card for this animal. The internal note stays with the
+            practice and is never shared with the owner.
+          </p>
+        </SectionCard>
+      )}
+    </div>
+  )
+}
+
+function PracticeNotesForm({
+  patient, appts, onCancel, onSaved,
+}: {
+  patient: NonNullable<ReturnType<typeof useClinicPatient>["data"]>
+  appts: number
+  onCancel: () => void
+  onSaved: () => void
 }) {
   const [f, setF] = useState({
     allergies: patient.allergies ?? "",
@@ -179,13 +345,12 @@ function OverviewTab({
       <div className="flex flex-col gap-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Allergies">
-            {(p) => <Input {...p} disabled={!canEdit} value={f.allergies} onChange={(e) => setF({ ...f, allergies: e.target.value })} />}
+            {(p) => <Input {...p} value={f.allergies} onChange={(e) => setF({ ...f, allergies: e.target.value })} />}
           </Field>
           <Field label="Weight (kg)">
             {(p) => (
               <Input
                 {...p}
-                disabled={!canEdit}
                 inputMode="decimal"
                 value={f.weightKg}
                 onChange={(e) => setF({ ...f, weightKg: e.target.value })}
@@ -194,51 +359,56 @@ function OverviewTab({
           </Field>
         </div>
         <Field label="Ongoing conditions">
-          {(p) => <Textarea {...p} disabled={!canEdit} value={f.conditions} onChange={(e) => setF({ ...f, conditions: e.target.value })} />}
+          {(p) => <Textarea {...p} value={f.conditions} onChange={(e) => setF({ ...f, conditions: e.target.value })} />}
         </Field>
         <Field label="Medication notes">
-          {(p) => <Textarea {...p} disabled={!canEdit} value={f.medicationsNotes} onChange={(e) => setF({ ...f, medicationsNotes: e.target.value })} />}
+          {(p) => <Textarea {...p} value={f.medicationsNotes} onChange={(e) => setF({ ...f, medicationsNotes: e.target.value })} />}
         </Field>
         <Field label="Handling note" hint="Shown on every appointment card for this animal.">
-          {(p) => <Input {...p} disabled={!canEdit} value={f.behaviouralAlert} onChange={(e) => setF({ ...f, behaviouralAlert: e.target.value })} />}
+          {(p) => <Input {...p} value={f.behaviouralAlert} onChange={(e) => setF({ ...f, behaviouralAlert: e.target.value })} />}
         </Field>
-        <Field label="Internal note" hint="Stays with the practice. Never handed back to the owner." error={error}>
-          {(p) => <Textarea {...p} disabled={!canEdit} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />}
+        <Field label="Internal note" hint="Stays with the practice. Never shared with the owner." error={error}>
+          {(p) => <Textarea {...p} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />}
         </Field>
-        {canEdit && (
-          <div>
-            <Button
-              loading={busy}
-              onClick={async () => {
-                setBusy(true)
-                setError(null)
-                const kg = Number.parseFloat(f.weightKg)
-                const res = await updatePatient(patient.id, {
-                  allergies: f.allergies || null,
-                  conditions: f.conditions || null,
-                  medications_notes: f.medicationsNotes || null,
-                  behavioural_alert: f.behaviouralAlert || null,
-                  notes: f.notes || null,
-                  weight_grams: Number.isFinite(kg) && kg > 0 ? Math.round(kg * 1000) : null,
-                })
-                setBusy(false)
-                if (res.error) setError(res.error)
-                else onSaved()
-              }}
-            >
-              Save
-            </Button>
-          </div>
-        )}
+        <Toolbar>
+          <Button
+            loading={busy}
+            onClick={async () => {
+              setBusy(true)
+              setError(null)
+              const kg = Number.parseFloat(f.weightKg)
+              const res = await updatePatient(patient.id, {
+                allergies: f.allergies || null,
+                conditions: f.conditions || null,
+                medications_notes: f.medicationsNotes || null,
+                behavioural_alert: f.behaviouralAlert || null,
+                notes: f.notes || null,
+                weight_grams: Number.isFinite(kg) && kg > 0 ? Math.round(kg * 1000) : null,
+              })
+              setBusy(false)
+              if (res.error) setError(res.error)
+              else {
+                toast.success("Notes saved")
+                onSaved()
+              }
+            }}
+          >
+            Save
+          </Button>
+          <Button variant="quiet" disabled={busy} onClick={onCancel}>
+            Cancel
+          </Button>
+        </Toolbar>
       </div>
     </SectionCard>
   )
 }
 
 function VisitsTab({
-  patientId, clinic, staffId, customerId, isLinked, visits, caps, onOpenInvoice, focusVisitId,
+  patientId, petName, clinic, staffId, customerId, isLinked, visits, caps, onOpenInvoice, focusVisitId,
 }: {
   patientId: string
+  petName: string
   clinic: ClinicMembership
   staffId: string | null
   customerId: string
@@ -249,6 +419,7 @@ function VisitsTab({
   focusVisitId: string | null
 }) {
   const [busy, setBusy] = useState<string | null>(null)
+  const [sharing, setSharing] = useState<Sharing | null>(null)
   const [draft, setDraft] = useState<{ id: string; summary: string; nextDue: string; reason: string } | null>(null)
   const [focusOpened, setFocusOpened] = useState(false)
   // Billing is where a bill is sent and paid, so the buttons only show when
@@ -324,7 +495,7 @@ function VisitsTab({
                 </div>
                 <div className="flex items-center gap-1.5">
                   {v.publishedAt ? (
-                    <Badge variant="success" title={`Handed back ${formatDateShort(v.publishedAt)}`}>
+                    <Badge variant="success" title={`Shared with the owner ${formatDateShort(v.publishedAt)}`}>
                       Shared with owner
                     </Badge>
                   ) : (
@@ -333,16 +504,15 @@ function VisitsTab({
                       <Button
                         size="sm"
                         variant="secondary"
-                        loading={busy === v.id}
-                        onClick={async () => {
-                          setBusy(v.id)
-                          const res = await publishRecord(patientId, "visit_summary", v.id)
-                          setBusy(null)
-                          if (res.error) toast.error(res.error)
-                          else visits.refetch()
-                        }}
+                        onClick={() =>
+                          setSharing({
+                            kind: "visit_summary",
+                            id: v.id,
+                            label: `the ${formatDateShort(v.visitedOn)} visit`,
+                          })
+                        }
                       >
-                        Hand back
+                        Share with owner
                       </Button>
                     )
                   )}
@@ -422,7 +592,7 @@ function VisitsTab({
 
               {draft?.id === v.id && (
                 <div className="mt-4 flex flex-col gap-4 border-t border-border pt-4">
-                  <Field label="Summary for the owner" hint="This is what gets handed back if you publish it.">
+                  <Field label="Summary for the owner" hint="This is what the owner sees if you share the visit with them.">
                     {(p) => <Textarea {...p} value={draft.summary} onChange={(e) => setDraft({ ...draft, summary: e.target.value })} />}
                   </Field>
                   <div className="grid gap-2 sm:grid-cols-2">
@@ -460,6 +630,13 @@ function VisitsTab({
           ))}
         </ul>
       )}
+      <ShareWithOwnerDialog
+        sharing={sharing}
+        petName={petName}
+        patientId={patientId}
+        onClose={() => setSharing(null)}
+        onShared={visits.refetch}
+      />
     </SectionCard>
   )
 }
@@ -515,9 +692,10 @@ function AddServiceRow({
 }
 
 function VaccinesTab({
-  patientId, clinic, staffId, isLinked, vaccines, caps,
+  patientId, petName, clinic, staffId, isLinked, vaccines, caps,
 }: {
   patientId: string
+  petName: string
   clinic: ClinicMembership
   staffId: string | null
   isLinked: boolean
@@ -527,6 +705,7 @@ function VaccinesTab({
   const [adding, setAdding] = useState(false)
   const [f, setF] = useState({ name: "Rabies", product: "", given: new Date().toISOString().slice(0, 10), expires: "" })
   const [busy, setBusy] = useState<string | null>(null)
+  const [sharing, setSharing] = useState<Sharing | null>(null)
 
   return (
     <SectionCard
@@ -604,16 +783,9 @@ function VaccinesTab({
                 <Button
                   size="sm"
                   variant="secondary"
-                  loading={busy === v.id}
-                  onClick={async () => {
-                    setBusy(v.id)
-                    const res = await publishRecord(patientId, "vaccination", v.id)
-                    setBusy(null)
-                    if (res.error) toast.error(res.error)
-                    else vaccines.refetch()
-                  }}
+                  onClick={() => setSharing({ kind: "vaccination", id: v.id, label: `the ${v.name} vaccination` })}
                 >
-                  Hand back
+                  Share with owner
                 </Button>
               ) : (
                 <Badge variant="neutral" title={isLinked ? "Your role or tier does not allow publishing" : "Not linked to a Pet10x account"}>
@@ -624,6 +796,13 @@ function VaccinesTab({
           ))}
         </ul>
       )}
+      <ShareWithOwnerDialog
+        sharing={sharing}
+        petName={petName}
+        patientId={patientId}
+        onClose={() => setSharing(null)}
+        onShared={vaccines.refetch}
+      />
     </SectionCard>
   )
 }

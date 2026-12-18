@@ -4,7 +4,7 @@ import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import { ChevronLeft, ChevronRight, CalendarDays } from "lucide-react"
 import type { ClinicMembership } from "@/lib/data/clinic/context"
-import { useClinicLocations, useClinicStaff } from "@/lib/data/clinic/context"
+import { useClinicLocations, useClinicStaff, capabilities } from "@/lib/data/clinic/context"
 import {
   useDayAppointments, useAppointmentTypes, createAppointment, setAppointmentStatus,
   NEXT_STATUS, STATUS_LABEL, type Appointment, type AppointmentStatus,
@@ -27,6 +27,7 @@ import { SpeciesIcon } from "@/components/screens/shared/species-icon"
 import { LinkedBadge } from "@/components/screens/clinic/linked-badge"
 import { Toolbar } from "@/components/ui/toolbar"
 import { ErrorText } from "@/components/ui/error-text"
+import { useCheckout } from "./checkout"
 
 const DAY_START_MIN = 7 * 60
 const DAY_END_MIN = 20 * 60
@@ -43,7 +44,14 @@ const STATUS_BADGE: Record<AppointmentStatus, "idle" | "success" | "warning" | "
   cancelled: "idle",
 }
 
-export function ClinicCalendarScreen({ clinic }: { clinic: ClinicMembership }) {
+export function ClinicCalendarScreen({
+  clinic,
+  onOpenInvoice,
+}: {
+  clinic: ClinicMembership
+  /** Billing, with this bill open: where a check-out's invoice goes. */
+  onOpenInvoice?: (invoiceId: string) => void
+}) {
   const { data: locations } = useClinicLocations(clinic.businessId)
   const tz = locations.find((l) => l.isPrimary)?.timezone ?? "America/Vancouver"
   const [date, setDate] = useState(() => todayISO(new Date(), tz))
@@ -71,6 +79,15 @@ export function ClinicCalendarScreen({ clinic }: { clinic: ClinicMembership }) {
       ),
     [staff.data, bookableStaff, appts.data],
   )
+
+  // Completing a visit goes through check-out, as it does on Today, so
+  // nothing leaves the book unbilled by accident.
+  const caps = capabilities(clinic.role, clinic.tier, clinic.isOwner)
+  const checkout = useCheckout({
+    clinic,
+    onOpenInvoice: caps.takePayment ? onOpenInvoice : undefined,
+    onChanged: () => appts.refetch(),
+  })
 
   async function moveTo(appt: Appointment, status: AppointmentStatus, note?: string): Promise<{ error: string | null }> {
     const res = await setAppointmentStatus(appt.id, status, note)
@@ -251,6 +268,11 @@ export function ClinicCalendarScreen({ clinic }: { clinic: ClinicMembership }) {
                       setSelected(null)
                       return
                     }
+                    if (s === "completed" && (selected.status === "in_progress" || selected.status === "ready")) {
+                      const appt = selected
+                      setSelected(null)
+                      return void checkout.start(appt)
+                    }
                     const res = await moveTo(selected, s)
                     if (res.error) toast.error(res.error)
                     else setSelected(null)
@@ -285,6 +307,8 @@ export function ClinicCalendarScreen({ clinic }: { clinic: ClinicMembership }) {
           </div>
         )}
       </Modal>
+
+      {checkout.modal}
     </div>
   )
 }

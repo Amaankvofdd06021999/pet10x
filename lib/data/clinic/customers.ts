@@ -32,6 +32,9 @@ export interface ClinicPatientSummary {
   dob: string | null
   isDeceased: boolean
   isLinked: boolean
+  /** The owner's Pet10x pet, when linked: what an emergency record opens by. */
+  petId?: string | null
+  microchip?: string | null
 }
 
 export interface ClinicPatient extends ClinicPatientSummary {
@@ -55,7 +58,90 @@ function fullName(r: { first_name: string; last_name: string | null }): string {
   return [r.first_name, r.last_name].filter(Boolean).join(" ")
 }
 
-/** Search tolerates what reception hears on the phone: name, phone, or chip. */
+/* ------------------------------- search -------------------------------- */
+
+/**
+ * What a search may contain: letters, digits, spaces and the punctuation
+ * names, emails and phone numbers use. Anything else is dropped before it
+ * reaches the PostgREST filter, where a comma or a bracket would break it.
+ */
+export function searchTerm(raw: string): string {
+  return raw
+    .replace(/[^\p{L}\p{N} @.+'_-]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
+function digitsOf(value: string): string {
+  return value.replace(/\D/g, "")
+}
+
+/** A phone typed with seven or more digits, matched however it was stored. */
+function phonePattern(term: string): string | null {
+  if (!/^[\d\s+().-]+$/.test(term)) return null
+  const digits = digitsOf(term)
+  return digits.length >= 7 ? `%${digits.split("").join("%")}%` : null
+}
+
+/** The customers filter: owner name, phone, email, or an owner of a matching pet. */
+export function customerSearchFilter(term: string, petOwnerIds: string[]): string {
+  const safe = searchTerm(term)
+  const phone = phonePattern(safe)
+  const parts = [
+    `first_name.ilike.%${safe}%`,
+    `last_name.ilike.%${safe}%`,
+    `phone.ilike.${phone ?? `%${safe}%`}`,
+    `email.ilike.%${safe}%`,
+  ]
+  // "Jane Whitfield" is a first name and a last name, never one column.
+  const words = safe.split(" ")
+  if (!phone && words.length > 1) {
+    parts.push(`and(first_name.ilike.%${words[0]}%,last_name.ilike.%${words.slice(1).join(" ")}%)`)
+  }
+  if (petOwnerIds.length > 0) parts.push(`id.in.(${petOwnerIds.join(",")})`)
+  return parts.join(",")
+}
+
+/** The patients filter that finds the owners above: pet name or microchip. */
+export function patientSearchFilter(term: string): string {
+  const safe = searchTerm(term)
+  return `name.ilike.%${safe}%,microchip.ilike.%${safe}%`
+}
+
+export interface PatientMatch extends ClinicPatientSummary {
+  customerId: string
+  customerName: string
+  customerPhone: string | null
+}
+
+/**
+ * The animals a search points at. A match on the owner brings the whole
+ * household; a match on a pet's name or chip brings just that animal.
+ */
+export function matchingPatients(customers: ClinicCustomer[], raw: string): PatientMatch[] {
+  const term = searchTerm(raw).toLowerCase()
+  if (!term) return []
+  const digits = digitsOf(term)
+  const phoneLike = phonePattern(term) !== null
+  const has = (value: string | null | undefined) => Boolean(value && value.toLowerCase().includes(term))
+  const out: PatientMatch[] = []
+  for (const c of customers) {
+    const ownerMatch =
+      has(c.firstName) || has(c.lastName) || has(c.fullName) || has(c.email) || has(c.phone) ||
+      (phoneLike && c.phone !== null && digitsOf(c.phone).includes(digits))
+    for (const p of c.patients) {
+      if (ownerMatch || has(p.name) || has(p.microchip)) {
+        out.push({ ...p, customerId: c.id, customerName: c.fullName, customerPhone: c.phone })
+      }
+    }
+  }
+  return out
+}
+
+/**
+ * Search tolerates what reception hears on the phone: the owner's name, phone
+ * or email, or the pet's name or microchip.
+ */
 export function useClinicCustomers(businessId: string | null, search: string): LiveResult<ClinicCustomer[]> {
   return useLive<ClinicCustomer[]>(
     "customers",
@@ -63,20 +149,27 @@ export function useClinicCustomers(businessId: string | null, search: string): L
     async (db) => {
       let q = db
         .from("clinic_customers")
-        .select("*, clinic_patients(id, name, species, breed, dob, is_deceased, pet_id)")
+        .select("*, clinic_patients(id, name, species, breed, dob, is_deceased, pet_id, microchip)")
         .eq("business_id", businessId as string)
         .eq("is_active", true)
         .order("last_name", { nullsFirst: false })
         .limit(200)
-      const term = search.trim()
+      const term = searchTerm(search)
       if (term) {
-        const safe = term.replace(/[%,()]/g, " ")
-        q = q.or(
-          `first_name.ilike.%${safe}%,last_name.ilike.%${safe}%,phone.ilike.%${safe}%,email.ilike.%${safe}%`,
-        )
+        // A pet's name or chip lives on the patient, so find those owners first.
+        const pets = must(
+          await db
+            .from("clinic_patients")
+            .select("customer_id")
+            .eq("business_id", businessId as string)
+            .or(patientSearchFilter(term))
+            .limit(100),
+        ) as Array<{ customer_id: string }>
+        const owners = [...new Set(pets.map((p) => p.customer_id))]
+        q = q.or(customerSearchFilter(term, owners))
       }
       const rows = must(await q) as Array<
-        CustomerRow & { clinic_patients: Array<Pick<PatientRow, "id" | "name" | "species" | "breed" | "dob" | "is_deceased" | "pet_id">> }
+        CustomerRow & { clinic_patients: Array<Pick<PatientRow, "id" | "name" | "species" | "breed" | "dob" | "is_deceased" | "pet_id" | "microchip">> }
       >
       return rows.map((r) => ({
         id: r.id,
@@ -99,6 +192,8 @@ export function useClinicCustomers(businessId: string | null, search: string): L
           dob: p.dob,
           isDeceased: p.is_deceased,
           isLinked: p.pet_id !== null,
+          petId: p.pet_id,
+          microchip: p.microchip,
         })),
       }))
     },
