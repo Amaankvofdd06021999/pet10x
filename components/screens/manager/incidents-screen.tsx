@@ -24,7 +24,8 @@ import { ScopeNotice } from "@/components/screens/manager/scope-notice"
  * the same dog is reported a third time. Buried in a tab, that history was
  * unreachable and unsearchable.
  *
- * The Approvals tab stays as the "needs attention" view; this is the record.
+ * This is now the one place reports are acted on. Approvals shows how many
+ * are open and links here; Violations lists them read-only and links here.
  *
  * MUNICIPAL is a second source, not a filter. Reports made to a city through
  * Pet10x have no building and no triage; a manager may read the ones about

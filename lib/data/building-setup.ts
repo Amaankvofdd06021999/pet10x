@@ -25,6 +25,8 @@ export interface SetupRow {
   key: SetupKey
   label: string
   done: boolean
+  /** Nice to have, not needed: a manager working alone has no co-manager to add. */
+  optional: boolean
   target: { screen: "settings"; tab: SetupKey }
 }
 
@@ -33,8 +35,13 @@ export function setupChecklist(b: SetupInputs): SetupRow[] {
     { key: "bylaws", label: "Publish your pet bylaws", done: b.bylawsPublished },
     { key: "fines", label: "Set the fine schedule", done: b.fineScheduleSet },
     { key: "rules", label: "Publish a house rule", done: b.houseRulesCount > 0 },
-    { key: "staff", label: "Add a co-manager or staff member", done: b.staffCount > 0 },
-  ].map((r) => ({ ...r, key: r.key as SetupKey, target: { screen: "settings" as const, tab: r.key as SetupKey } }))
+    { key: "staff", label: "Add a co-manager or staff member", done: b.staffCount > 0, optional: true },
+  ].map((r) => ({
+    ...r,
+    key: r.key as SetupKey,
+    optional: r.optional ?? false,
+    target: { screen: "settings" as const, tab: r.key as SetupKey },
+  }))
 }
 
 /**
@@ -72,4 +79,27 @@ export function fineScheduleSet(petRules: unknown): boolean {
 /** localStorage key for "I have hidden this building's checklist". */
 export function setupHiddenKey(buildingId: string): string {
   return `pet10x.setup-hidden.${buildingId}`
+}
+
+/** Every step a building needs is done; the optional staff step does not count. */
+export function requiredSetupDone(rows: SetupRow[]): boolean {
+  return rows.every((r) => r.done || r.optional)
+}
+
+/**
+ * The checklist can be hidden at any time. It used to wait until every row was
+ * done, staff included, so a manager working alone carried it above their work
+ * for good. Hidden, the code is still in Settings and the steps still work.
+ */
+export function canHideSetup(): boolean {
+  return true
+}
+
+/**
+ * Once residents have joined, the code has done its first job, so the card
+ * shrinks to a one-line chip with the code and Copy. Unknown (null, still
+ * loading) keeps the full card rather than flashing the chip.
+ */
+export function setupCompact(residentCount: number | null): boolean {
+  return residentCount !== null && residentCount > 0
 }

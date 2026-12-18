@@ -2,7 +2,13 @@
 
 import { useState, type ReactNode } from "react"
 import { IOSNavBar } from "@/components/ios-nav-bar"
-import { useDocumentsReview } from "@/lib/data"
+import {
+  useBuildingPets,
+  useBuildingResidents,
+  useDocumentsReview,
+  type Registration,
+  type ResidentLinkRow,
+} from "@/lib/data"
 import { useRegistrationsLive, decideRegistration } from "@/lib/data/manager-queues"
 import {
   useOpenAccommodations,
@@ -23,8 +29,11 @@ import {
 } from "@/lib/data/accommodations"
 import { AccommodationDocumentViewer } from "@/components/screens/manager/accommodation-document-viewer"
 import { shortDate } from "@/lib/dates"
-import { useOpenIncidents, useClosedIncidents, type ManagerIncident } from "@/lib/data/incidents"
-import { IncidentCard } from "@/components/screens/manager/incident-card"
+import { useOpenIncidents, type ManagerIncident } from "@/lib/data/incidents"
+import { linkForPet } from "@/lib/data/pet-owner-link"
+import { notifyManagerQueueChanged } from "@/lib/data/manager-queue-live"
+import { RequestInfoButton, sendInfoRequest } from "@/components/screens/manager/request-info-button"
+import { undoable } from "@/components/undoable"
 import { PetDocumentReviewControls } from "@/components/screens/manager/pet-document-review"
 import { SpeciesIcon } from "@/components/screens/shared/species-icon"
 import { Spinner } from "@/components/ui/spinner"
@@ -46,6 +55,7 @@ import {
   ChevronDown,
   ChevronUp,
   AlertTriangle,
+  Megaphone,
 } from "lucide-react"
 import { InitialAvatar } from "@/components/initial-avatar"
 import { Badge } from "@/components/ui/badge"
@@ -117,7 +127,11 @@ export function ManagerApprovalsScreen({
   // show their spinner rather than every building's rows with live buttons.
   const { activeBuildingId, scopeQuery, showBuilding, activeName, notice, buildingName } = useBuildingScope()
   const labelFor = (id: string | null, joined?: string | null) => (showBuilding ? buildingName(id, joined) : null)
-  const regsQ = scopeQuery(useRegistrationsLive())
+  const regsLive = scopeQuery(useRegistrationsLive())
+  // Registrations approved in the last few seconds: off the list while the
+  // Undo is up, written when it runs out.
+  const [approvedIds, setApprovedIds] = useState<string[]>([])
+  const regsQ = { ...regsLive, data: regsLive.data.filter((r) => !approvedIds.includes(r.id)) }
   const accQ = scopeQuery(useOpenAccommodations())
   const docsQ = scopeQuery(useDocumentsReview())
   const incQ = scopeQuery(useOpenIncidents())
@@ -130,6 +144,19 @@ export function ManagerApprovalsScreen({
   const [regBusy, setRegBusy] = useState<string | null>(null)
   // The registration the deny dialog is open for.
   const [denying, setDenying] = useState<{ id: string; name: string } | null>(null)
+  // A registration approved with documents still missing asks first.
+  const [approvingMissing, setApprovingMissing] = useState<{ id: string; name: string; missing: string[] } | null>(
+    null,
+  )
+  /* The owner's resident link for each pet, so "Request info" can reach them:
+     the request is keyed on the link, and a registration row is a pet. */
+  const { data: buildingPets } = useBuildingPets()
+  const { data: links } = useBuildingResidents()
+  const askFor = (petId: string, petName: string) => {
+    const link = linkForPet(petId, buildingPets, links)
+    const pet = buildingPets.find((p) => p.id === petId)
+    return link && pet ? { link, missing: pet.missing.map((m) => `${m} (${petName})`) } : null
+  }
   // Switching building swaps every list, so a dialog or an expanded card for a
   // row that just left the screen is closed with it. The tab the manager
   // picked is kept.
@@ -137,17 +164,36 @@ export function ManagerApprovalsScreen({
   if (scopedFor !== activeBuildingId) {
     setScopedFor(activeBuildingId)
     setDenying(null)
+    setApprovingMissing(null)
     setExpandedReg(null)
     setExpandedAcc(null)
   }
 
-  async function approveRegistration(id: string, name: string) {
-    setRegBusy(id)
-    const { error } = await decideRegistration(id, true)
-    setRegBusy(null)
-    if (error) return toast.error("Couldn't approve", { description: error })
-    toast.success(`${name} approved`)
-    refetchRegs()
+  /* Undoable for five seconds: the card leaves at once and the approval is
+     written when the toast runs out, even if the manager has moved on. A
+     refusal puts the card back with the reason. */
+  function approveRegistration(id: string, name: string) {
+    undoable(`${name} approved`, {
+      hide: () => setApprovedIds((ids) => [...ids, id]),
+      restore: () => setApprovedIds((ids) => ids.filter((x) => x !== id)),
+      commit: async () => {
+        const res = await decideRegistration(id, true)
+        if (!res.error) {
+          refetchRegs()
+          notifyManagerQueueChanged()
+        }
+        return res
+      },
+    })
+  }
+
+  /** One rule for every card: approving with something missing asks first. */
+  function askToApprove(reg: Pick<Registration, "id" | "name" | "documents">) {
+    const missing = Object.entries(reg.documents)
+      .filter(([, ok]) => !ok)
+      .map(([key]) => key.replace(/([A-Z])/g, " $1"))
+    if (missing.length > 0) setApprovingMissing({ id: reg.id, name: reg.name, missing })
+    else approveRegistration(reg.id, reg.name)
   }
 
   // Accommodations and Incidents are loaded as their OPEN rows only (a status
@@ -216,7 +262,7 @@ export function ManagerApprovalsScreen({
         {/* Incidents — where guest and resident reports land for triage. Keyed
             on the building so a switch remounts it on Open. */}
         {activeTab === "incidents" && (
-          <IncidentsTab key={activeBuildingId ?? "all"} q={incQ} refetch={refetchIncidents} onNavigate={onNavigate} />
+          <IncidentsTab q={incQ} refetch={refetchIncidents} onNavigate={onNavigate} />
         )}
 
         {/* Registrations Tab */}
@@ -236,6 +282,7 @@ export function ManagerApprovalsScreen({
             {rows.map((reg) => {
               // The first one starts open: it is the next decision to make.
               const isOpen = (expandedReg ?? rows[0].id) === reg.id
+              const ask = askFor(reg.id, reg.name)
               return (
                 <div key={reg.id} className="overflow-hidden rounded-lg border border-border bg-card">
                   <button
@@ -282,8 +329,25 @@ export function ManagerApprovalsScreen({
 
                       {/* Actions. A deny needs a reason the owner reads — the
                           function refuses one without (20261015000001) — so it
-                          asks first instead of firing on the tap. */}
-                      <div className="flex gap-3">
+                          asks first instead of firing on the tap. Approve is
+                          on the right, as on every card. */}
+                      <div className="flex flex-wrap items-center gap-3">
+                        {/* "Request info" is back. It was removed because this
+                            row is a PET and /api/manager/request-info is keyed
+                            on `resident_links.id`, which the registration query
+                            does not carry. The owner's link is now resolved
+                            from the building's pets and resident links, the
+                            same lists the Residents screen reads
+                            (`linkForPet`). Where no link resolves (still
+                            loading, or none in this building) the button is
+                            not offered rather than offered broken. */}
+                        {ask && (
+                          <RequestInfoButton
+                            resident={ask.link}
+                            missing={ask.missing}
+                            label="Request info"
+                          />
+                        )}
                         <Button
                           className="flex-1"
                           variant="secondary"
@@ -294,32 +358,11 @@ export function ManagerApprovalsScreen({
                         </Button>
                         <Button
                           className="flex-1"
-                          onClick={() => approveRegistration(reg.id, reg.name)}
+                          onClick={() => askToApprove(reg)}
                           disabled={regBusy === reg.id}
                         >
                           Approve
                         </Button>
-                        {/* No "Request Info" here.
-                            It toasted "Messaging the resident isn't built yet",
-                            which was a claim about the product rather than
-                            about this button: asking a resident for details IS
-                            built and works — `RequestInfoButton` on the
-                            Residents screen posts to /api/manager/request-info,
-                            stamps `resident_links.info_requested_at`, notifies
-                            in-app and emails.
-
-                            It could not be reused HERE without building
-                            something new. That endpoint is keyed on
-                            `resident_links.id`; this row is a PET
-                            (`decideRegistration` takes a pet id) and
-                            `useRegistrationsLive` selects no owner id and no
-                            link id, so there is nothing to resolve a link from.
-                            Adding that is a data-layer change no phase owns —
-                            recorded in
-                            docs/superpowers/2026-08-21-deferred-controls.md.
-                            Removed rather than disabled because the capability
-                            is not missing, only its shortcut: the manager
-                            reaches it in two taps from Residents. */}
                       </div>
                     </div>
                   )}
@@ -350,8 +393,16 @@ export function ManagerApprovalsScreen({
             if (error) return { error }
             toast(`${name} denied`)
             refetchRegs()
+            notifyManagerQueueChanged()
             return { error: null }
           }}
+        />
+
+        <ApproveWithMissingDialog
+          target={approvingMissing}
+          ask={approvingMissing ? askFor(approvingMissing.id, approvingMissing.name) : null}
+          onClose={() => setApprovingMissing(null)}
+          onApprove={(id, name) => approveRegistration(id, name)}
         />
 
         {/* Accommodations Tab — every control reaches the database, and every
@@ -359,7 +410,15 @@ export function ManagerApprovalsScreen({
         {/* Keyed on the building: the open card (and any decision sheet in it)
             lives inside the tab, so a building switch remounts it closed. */}
         {activeTab === "accommodations" && (
-          <AccommodationsTab key={activeBuildingId ?? "all"} q={accQ} refetch={refetchAcc} labelFor={labelFor} />
+          <AccommodationsTab
+            key={activeBuildingId ?? "all"}
+            q={accQ}
+            refetch={() => {
+              refetchAcc()
+              notifyManagerQueueChanged()
+            }}
+            labelFor={labelFor}
+          />
         )}
 
         {/* Documents Tab */}
@@ -395,7 +454,13 @@ export function ManagerApprovalsScreen({
                     <p className="text-meta text-muted-foreground">{doc.expiring}</p>
                   </div>
                 </div>
-                <PetDocumentReviewControls doc={doc} onDone={refetchDocs} />
+                <PetDocumentReviewControls
+                  doc={doc}
+                  onDone={() => {
+                    refetchDocs()
+                    notifyManagerQueueChanged()
+                  }}
+                />
               </div>
             ))}
             </div>
@@ -405,6 +470,58 @@ export function ManagerApprovalsScreen({
         )}
       </main>
     </div>
+  )
+}
+
+/**
+ * Approving a registration with documents still missing. It used to go through
+ * on the tap, while an accommodation request with a gap could not be approved
+ * at all; now both ask. The manager may still approve, or ask the owner for
+ * what is missing instead.
+ */
+function ApproveWithMissingDialog({
+  target,
+  ask,
+  onClose,
+  onApprove,
+}: {
+  target: { id: string; name: string; missing: string[] } | null
+  /** The owner's link and what their building's rules say is missing; null when no link resolves. */
+  ask: { link: ResidentLinkRow; missing: string[] } | null
+  onClose: () => void
+  onApprove: (id: string, name: string) => void
+}) {
+  const n = target?.missing.length ?? 0
+  async function requestInfo() {
+    if (!target || !ask) return
+    // What the rules say is missing, else what this card shows as missing.
+    const missing = ask.missing.length > 0 ? ask.missing : target.missing.map((m) => `${m} (${target.name})`)
+    onClose()
+    const { error, emailed } = await sendInfoRequest(ask.link.linkId, missing)
+    if (error) return toast.error("Couldn't send", { description: error })
+    toast.success(`Asked ${ask.link.residentName}`, {
+      description: emailed ? "Sent in the app and by email." : "Sent in the app.",
+    })
+  }
+  return (
+    <ConfirmDialog
+      open={target !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+      title={`Approve with ${n} missing document${n === 1 ? "" : "s"}?`}
+      description={
+        target
+          ? `${target.name}'s registration has nothing on file for: ${target.missing.join(", ")}. Approve it now, or ask the owner for ${n === 1 ? "it" : "them"} first.`
+          : ""
+      }
+      confirmLabel="Approve"
+      secondaryAction={ask ? { label: "Request info", onClick: () => void requestInfo() } : undefined}
+      onConfirm={async () => {
+        if (target) onApprove(target.id, target.name)
+        return { error: null }
+      }}
+    />
   )
 }
 
@@ -481,6 +598,12 @@ function ClosedBody<T>({ q, children }: { q: ClosedQuery<T>; children: (rows: T[
   )
 }
 
+/**
+ * Incidents are worked in one place: the Incidents screen. They used to be
+ * acted on here too, and from Violations, each with its own buttons and
+ * colours, so the same report could be dismissed three different ways. This
+ * tab now only says how many are open and opens that screen.
+ */
 function IncidentsTab({
   q,
   refetch,
@@ -490,56 +613,44 @@ function IncidentsTab({
   refetch: () => void
   onNavigate?: (screen: string) => void
 }) {
-  const [view, setView] = useState<"open" | "closed">("open")
-  const { activeBuildingId, scopeQuery, buildingName, showBuilding } = useBuildingScope()
-  const labelFor = (id: string | null, joined?: string | null) => (showBuilding ? buildingName(id, joined) : null)
-  // Not fetched until Closed is picked; picking it again reloads, so a row that
-  // was just resolved from Open is there.
-  const closedRaw = useClosedIncidents(view === "closed", activeBuildingId)
-  const closedQ = { ...scopeQuery(closedRaw), isLoadingMore: closedRaw.isLoadingMore, hasMore: closedRaw.hasMore, loadMore: closedRaw.loadMore, refetch: closedRaw.refetch }
-
-  const cards = (rows: ManagerIncident[]) => (
-    <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-      {rows.map((incident) => (
-        <IncidentCard
-          key={incident.id}
-          incident={incident}
-          onChange={() => {
-            refetch()
-            if (view === "closed") closedRaw.refetch()
-          }}
-          buildingName={labelFor(incident.buildingId, incident.buildingName)}
-        />
-      ))}
-    </div>
+  const open = q.data.length
+  const openIncidents = onNavigate && (
+    <Button size="sm" onClick={() => onNavigate("incidents")}>
+      Open incidents
+    </Button>
   )
-
   return (
-    <div className="flex flex-col gap-4">
-      <OpenClosedSwitch label="Incident view" view={view} onChange={setView} openCount={approvalsState(q) === "loading" || approvalsState(q) === "error" ? undefined : q.data.length} />
-      {view === "open" ? (
-        <TabBody
-          q={q}
-          onRetry={refetch}
-          empty={
-            <EmptyState
-              title="Nothing waiting."
-              action={
-                onNavigate && (
-                  <Button variant="link" size="sm" onClick={() => onNavigate("incidents")}>
-                    Incident reports
-                  </Button>
-                )
-              }
-            />
+    <TabBody
+      q={q}
+      onRetry={refetch}
+      empty={
+        <EmptyState
+          title="Nothing waiting."
+          action={
+            onNavigate && (
+              <Button variant="link" size="sm" onClick={() => onNavigate("incidents")}>
+                Incident reports
+              </Button>
+            )
           }
-        >
-          {cards}
-        </TabBody>
-      ) : (
-        <ClosedBody q={closedQ}>{cards}</ClosedBody>
+        />
+      }
+    >
+      {() => (
+        <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-card p-5">
+          <Megaphone className="h-5 w-5 flex-shrink-0 text-foreground" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <p className="text-body font-semibold text-foreground">
+              {open} open incident{open === 1 ? "" : "s"}
+            </p>
+            <p className="text-meta text-muted-foreground">
+              Acknowledge, investigate, escalate or resolve them on the Incidents screen.
+            </p>
+          </div>
+          {openIncidents}
+        </div>
       )}
-    </div>
+    </TabBody>
   )
 }
 
@@ -808,32 +919,33 @@ function AccommodationCard({
                     : "Approve is unavailable until every required document is verified. Open each one and record a verdict."}
                 </p>
               )}
+              {/* Approve on the right, as on every card. */}
               <div className="flex flex-wrap gap-2">
-                <Button
-                  className="flex-1"
-                                    disabled={!readyToApprove || busy}
-                  onClick={() => runDecision("approved", "")}
-                >
-                  Approve
-                </Button>
-                <Button
-                  className="flex-1"
-                                    variant="secondary"
-                  disabled={busy}
-                  onClick={() => setDecision("denied")}
-                >
-                  Deny
-                </Button>
                 {/* Was "Verify Docs". It never verified anything — it set
                     info_requested. Renamed to what it does, and it now carries
                     the note that makes "we need more" actionable. */}
                 <Button
                   className="flex-1"
-                                    variant="secondary"
+                  variant="secondary"
                   disabled={busy}
                   onClick={() => setDecision("info_requested")}
                 >
                   Request more information
+                </Button>
+                <Button
+                  className="flex-1"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => setDecision("denied")}
+                >
+                  Deny
+                </Button>
+                <Button
+                  className="flex-1"
+                  disabled={!readyToApprove || busy}
+                  onClick={() => runDecision("approved", "")}
+                >
+                  Approve
                 </Button>
               </div>
             </>

@@ -69,14 +69,15 @@ export function PetDocumentReviewControls({
             View
           </Button>
         )}
-        {canApprovePetDocument(doc, localDayKey(new Date())) && (
-          <Button size="sm" onClick={() => void decide("approve")} disabled={busy !== null} loading={busy === "approve"}>
-            Approve
-          </Button>
-        )}
         {!rejecting && (
           <Button size="sm" variant="secondary" onClick={() => setRejecting(true)} disabled={busy !== null}>
             Reject
+          </Button>
+        )}
+        {/* Approve last, on the right, as on every card. */}
+        {canApprovePetDocument(doc, localDayKey(new Date())) && (
+          <Button size="sm" onClick={() => void decide("approve")} disabled={busy !== null} loading={busy === "approve"}>
+            Approve
           </Button>
         )}
       </div>

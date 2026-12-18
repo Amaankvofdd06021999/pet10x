@@ -34,6 +34,7 @@ import { MenuRow, MenuSection } from "@/components/ui/menu-row"
 import { StatStrip, StatTile } from "@/components/ui/stat-tile"
 import { ToggleRow } from "@/components/ui/toggle-row"
 import { Button } from "@/components/ui/button"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 
@@ -59,6 +60,9 @@ const OPEN_ON_ARRIVAL: Record<string, { sheet?: Sheet; page?: Page }> = {
   fines: { sheet: "bylaws" },
   rules: { sheet: "rules" },
   staff: { page: "staff" },
+  /* Ready for `?tab=compliance` once lib/app-route.ts accepts it; the
+     dashboard opens the report itself in the meantime. */
+  compliance: { page: "compliance" },
 }
 
 export function ManagerSettingsScreen({
@@ -136,7 +140,7 @@ export function ManagerSettingsScreen({
           <StatTile label="Pets" value={statsLoading ? "…" : stats.pets} />
           <StatTile label="Compliance" value={statsLoading ? "…" : `${stats.compliancePct}%`} />
           <StatTile
-            label="Open Issues"
+            label="Violations"
             value={statsLoading ? "…" : stats.openIssues}
             tone={!statsLoading && stats.openIssues > 0 ? "bad" : "default"}
           />
@@ -376,14 +380,18 @@ function BylawsSheet({
      prices it does not own. */
   const [rules, setRules] = useState<PetRules>(() => stripFineSchedule(building.rules))
   const [busy, setBusy] = useState(false)
+  // Publishing changes every resident's score, so it asks first.
+  const [confirming, setConfirming] = useState(false)
 
-  async function save() {
+  /** Runs from the confirm. A refusal stays in the dialog, beside the question. */
+  async function save(): Promise<{ error: string | null }> {
     setBusy(true)
     const { error } = await updateMyBuildingRules(building.id, rules)
     setBusy(false)
-    if (error) return toast.error("Couldn't save bylaws", { description: error })
+    if (error) return { error }
     toast.success("Bylaws updated", { description: "Residents see the new rules immediately." })
     onSaved()
+    return { error: null }
   }
 
   return (
@@ -434,7 +442,16 @@ function BylawsSheet({
         />
       </div>
 
-      <SheetButton onClick={save} busy={busy} label="Publish bylaws" />
+      <SheetButton onClick={() => setConfirming(true)} busy={busy} label="Publish bylaws" />
+
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title="Publish these bylaws?"
+        description="These drive every compliance check in the app. Turning one on immediately affects each resident's score."
+        confirmLabel="Publish bylaws"
+        onConfirm={save}
+      />
 
       {/* Decision 8: same component the strata portal mounts, below its own
           divider with its own save. It calls manager_set_fine_schedule, never

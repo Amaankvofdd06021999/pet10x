@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { Plus, Search, FileWarning, Gavel, Download } from "lucide-react"
+import { Plus, Search, FileWarning, Gavel, Download, ChevronRight } from "lucide-react"
 import {
   useViolationsLive, useResolvedViolationsLive, useViolationSubjects,
   openViolation, fetchCaseLedger, resolveViolation, dismissViolation, resolveDispute,
@@ -11,7 +11,10 @@ import {
 } from "@/lib/data/manager-queues"
 import { setFineStatus } from "@/lib/data/portfolio"
 import { useBuildingPetRules } from "@/lib/data/building-rules-live"
-import { INCIDENT_STATUS_LABEL, useIncidents, setIncidentStatus, escalateIncident } from "@/lib/data/incidents"
+import { INCIDENT_STATUS_LABEL, useIncidents } from "@/lib/data/incidents"
+import { caseStageState, incidentState } from "@/lib/data/status-map"
+import { notifyManagerQueueChanged } from "@/lib/data/manager-queue-live"
+import { WORK_STATE_VARIANT } from "@/lib/work-state"
 import { useNoticeKinds, useViolationNotices, issueNotice } from "@/lib/data/clinic/notices"
 import { useCaseTimeline, stampOf, type CaseEvent } from "@/lib/data/case-timeline"
 import {
@@ -46,15 +49,8 @@ import { ErrorText } from "@/components/ui/error-text"
 
 type Tab = "cases" | "resolved" | "incidents"
 
-// A stage is a Badge variant; the words stay dark.
-const STAGE_BADGE: Record<string, "idle" | "success" | "warning" | "danger"> = {
-  open: "idle",
-  warning: "warning",
-  fine_1: "danger",
-  fine_2: "danger",
-  resolved: "success",
-  dismissed: "idle",
-}
+// A stage's badge colour comes from the shared status map (`caseStageState`),
+// so a case reads the same here as on the dashboard; the words stay dark.
 
 /**
  * Two formatters, deliberately named for their unit.
@@ -182,7 +178,7 @@ export function ManagerViolationsScreen({ onNavigate }: { onNavigate?: (screen: 
       phone: "end",
       render: (v) => (
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1 max-md:justify-end">
-          <Badge variant={STAGE_BADGE[v.stage] ?? "idle"}>{v.stageLabel}</Badge>
+          <Badge variant={WORK_STATE_VARIANT[caseStageState(v.stage)]}>{v.stageLabel}</Badge>
           {v.openDispute && (
             <Badge variant="info" title="An appeal is open — decide it before this case can move">
               Appeal · decide
@@ -267,23 +263,35 @@ export function ManagerViolationsScreen({ onNavigate }: { onNavigate?: (screen: 
         tabs={[
           { id: "cases", label: "Cases", count: active.data.length },
           { id: "resolved", label: "Closed", count: resolved.data.length },
-          { id: "incidents", label: "Incidents", count: incidents.data.length },
+          { id: "incidents", label: "Linked reports", count: incidents.data.length },
         ]}
       />
-      <StatStrip>
-        <StatTile label="Open cases" value={active.data.length} />
-        <StatTile label="Fines owed" value={fromDollars(active.data.reduce((s, v) => s + v.outstanding, 0))}
-          tone={counts.outstanding ? "warn" : "good"} />
-        <StatTile
-          label="Under appeal"
-          value={counts.disputed}
-          tone={counts.disputed ? "info" : "default"}
-          hint={counts.disputed ? "waiting on you — nothing else can move" : undefined}
-          onClick={counts.disputed ? () => { setTab("cases"); setStageFilter("disputed") } : undefined}
-        />
-        <StatTile label="Incident reports" value={incidents.data.length}
-          onClick={() => setTab("incidents")} tone="accent" />
-      </StatStrip>
+      {/* One line instead of a strip of tiles that repeated the tab counts:
+          appeals first, because an open appeal is the one thing that stops a
+          case moving; then the money owed. */}
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-muted-foreground">
+        {counts.disputed > 0 ? (
+          <button
+            type="button"
+            onClick={() => {
+              setTab("cases")
+              setStageFilter("disputed")
+            }}
+            title="Waiting on you — nothing else can move"
+            className="-my-2 inline-flex min-h-11 items-center gap-1.5 font-semibold text-foreground underline underline-offset-4"
+          >
+            <span aria-hidden="true" className="size-2 rounded-full bg-info" />
+            {counts.disputed} {counts.disputed === 1 ? "appeal needs" : "appeals need"} a decision
+            <span className="sr-only"> — waiting on you, nothing else can move</span>
+          </button>
+        ) : (
+          <span>No appeals need a decision</span>
+        )}
+        <span aria-hidden="true">·</span>
+        <span className={counts.outstanding ? "font-semibold text-foreground" : undefined}>
+          {fromDollars(active.data.reduce((s, v) => s + v.outstanding, 0))} owed
+        </span>
+      </p>
 
       {tab !== "incidents" && (
         <Toolbar>
@@ -314,7 +322,7 @@ export function ManagerViolationsScreen({ onNavigate }: { onNavigate?: (screen: 
       {tab === "incidents" ? (
         <IncidentsTable
           incidents={incidents}
-          onEscalated={() => { incidents.refetch(); active.refetch() }}
+          onOpen={() => onNavigate?.("incidents")}
           nameOf={showBuilding ? (i) => buildingName(i.buildingId, i.buildingName) : null}
         />
       ) : tab === "resolved" ? (
@@ -370,6 +378,7 @@ export function ManagerViolationsScreen({ onNavigate }: { onNavigate?: (screen: 
         onChanged={() => {
           active.refetch()
           resolved.refetch()
+          notifyManagerQueueChanged()
         }}
       />
       </div>
@@ -379,17 +388,23 @@ export function ManagerViolationsScreen({ onNavigate }: { onNavigate?: (screen: 
 
 /* ------------------------------- incidents ------------------------------- */
 
+/**
+ * Reports, read-only. They used to carry their own Escalate and Dismiss here,
+ * with different colours from the Incidents screen and Approvals, so one
+ * report could be handled three ways. They are worked on the Incidents screen
+ * now; this list shows where each stands and opens that screen.
+ */
 function IncidentsTable({
   incidents,
-  onEscalated,
+  onOpen,
   nameOf,
 }: {
   incidents: ReturnType<typeof useIncidents>
-  onEscalated: () => void
+  /** Opens the Incidents screen, where reports are acted on. */
+  onOpen: () => void
   /** A row's building name; set only when the Building column should show. */
   nameOf: ((row: ReturnType<typeof useIncidents>["data"][number]) => string | null) | null
 }) {
-  const [busy, setBusy] = useState<string | null>(null)
   type Row = (typeof incidents.data)[number]
 
   const columns: Column<Row>[] = [
@@ -415,7 +430,7 @@ function IncidentsTable({
       header: "Status",
       sortValue: (i) => i.status,
       phone: "end",
-      render: (i) => <Badge variant={i.status === "dismissed" ? "idle" : i.status === "linked_to_violation" ? "info" : "warning"}>
+      render: (i) => <Badge variant={WORK_STATE_VARIANT[incidentState(i.status)]}>
         {INCIDENT_STATUS_LABEL[i.status]}
       </Badge>,
     },
@@ -428,48 +443,12 @@ function IncidentsTable({
     },
     ...(nameOf ? [buildingColumn<Row>(nameOf)] : []),
     {
-      key: "act",
+      key: "open",
       header: "",
       align: "right",
-      phone: "full",
-      render: (i) =>
-        i.status === "linked_to_violation" ? (
-          <span className="text-meta text-muted-foreground">Escalated</span>
-        ) : (
-          <span className="flex flex-row-reverse justify-end gap-2 md:flex-row">
-            <Button
-              size="sm"
-              loading={busy === i.id}
-              onClick={async (e) => {
-                e.stopPropagation()
-                if (!i.petId) {
-                  toast.error("Identify the pet on this report before escalating it — a case needs a subject.")
-                  return
-                }
-                setBusy(i.id)
-                const res = await escalateIncident(i.id)
-                setBusy(null)
-                if (res.error) toast.error("Couldn't escalate", { description: res.error })
-                else onEscalated()
-              }}
-            >
-              Escalate
-            </Button>
-            <Button
-              size="sm"
-              variant="quiet"
-              onClick={async (e) => {
-                e.stopPropagation()
-                setBusy(i.id)
-                await setIncidentStatus(i.id, "dismissed")
-                setBusy(null)
-                onEscalated()
-              }}
-            >
-              Dismiss
-            </Button>
-          </span>
-        ),
+      phone: "end",
+      width: "w-10",
+      render: () => <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />,
     },
   ]
 
@@ -477,20 +456,29 @@ function IncidentsTable({
   if (incidents.error) return <LoadError message={incidents.error} onRetry={incidents.refetch} />
 
   return (
-    <DataTable
-      rows={incidents.data}
-      columns={columns}
-      getRowId={(i) => i.id}
-      caption="Incident reports"
-      initialSort={{ key: "status", dir: "asc" }}
-      empty={
-        <EmptyState
-          title="No incident reports"
-          detail="Reports filed from the lobby code or by residents land here first."
-          icon={<FileWarning className="h-5 w-5" aria-hidden="true" />}
-        />
-      }
-    />
+    <div className="flex flex-col gap-3">
+      <p className="flex flex-wrap items-center justify-between gap-2 text-meta text-muted-foreground">
+        Reports are acknowledged, escalated and closed on the Incidents screen.
+        <Button size="sm" variant="secondary" onClick={onOpen}>
+          Open Incidents
+        </Button>
+      </p>
+      <DataTable
+        rows={incidents.data}
+        columns={columns}
+        getRowId={(i) => i.id}
+        onRowClick={onOpen}
+        caption="Incident reports"
+        initialSort={{ key: "status", dir: "asc" }}
+        empty={
+          <EmptyState
+            title="No incident reports"
+            detail="Reports filed from the lobby code or by residents land here first."
+            icon={<FileWarning className="h-5 w-5" aria-hidden="true" />}
+          />
+        }
+      />
+    </div>
   )
 }
 
@@ -832,11 +820,8 @@ function CaseModal({
             <>
               <Button variant="quiet" onClick={() => setClosing("dismiss")}>Dismiss</Button>
               <Button variant="secondary" onClick={() => setClosing("resolve")}>Mark resolved</Button>
-              {degree && (
-                <Button variant="danger" onClick={() => setMoney({ kind: "fine", degree })}>
-                  {degree === "fine_1" ? "Issue fine" : "Issue second fine"}
-                </Button>
-              )}
+              {/* "Issue fine" is inside the notice flow: a fine is one kind of
+                  notice, and four buttons here made the footer the decision. */}
               <Button onClick={() => setIssuing(true)}>Issue a notice</Button>
             </>
           )
@@ -914,6 +899,28 @@ function CaseModal({
         title="Issue a notice"
         description={`${violation.pet || "This case"} · currently ${violation.stageLabel}`}
       >
+        {/* The bylaw fine, with its own dialog unchanged: priced from the
+            schedule, with a due date and the note a deviation needs. */}
+        {degree && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-4">
+            <p className="min-w-0 flex-1 text-meta text-foreground">
+              <span className="font-semibold">
+                {degree === "fine_1" ? "A fine from the bylaw schedule" : "A second fine from the bylaw schedule"}
+              </span>
+              <span className="block text-muted-foreground">Priced from this building&apos;s fine schedule.</span>
+            </p>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => {
+                setIssuing(false)
+                setMoney({ kind: "fine", degree })
+              }}
+            >
+              {degree === "fine_1" ? "Issue fine" : "Issue second fine"}
+            </Button>
+          </div>
+        )}
         <NoticeForm
           violationId={violation.id}
           stage={violation.stage}

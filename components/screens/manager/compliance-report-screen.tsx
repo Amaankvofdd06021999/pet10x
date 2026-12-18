@@ -8,6 +8,9 @@ import { downloadCsv } from "@/lib/csv"
 import type { BuildingRules } from "@/lib/data/compliance"
 import { complianceCensusCsv, nextExpiry, STAGE_LABEL } from "@/lib/data/compliance-report"
 import { useComplianceReport } from "@/lib/data/compliance-report-live"
+import { useBuildingPets, useBuildingResidents } from "@/lib/data"
+import { linkForPet } from "@/lib/data/pet-owner-link"
+import { RequestInfoButton } from "@/components/screens/manager/request-info-button"
 import { Button } from "@/components/ui/button"
 import { LoadError } from "@/components/ui/load-error"
 
@@ -30,6 +33,11 @@ export function ComplianceReportScreen({
   onBack: () => void
 }) {
   const { data: report, isLoading, error, refetch } = useComplianceReport(buildingId, rules)
+  /* Each pet's owner link, so a row can ask for what that pet is missing. The
+     request is keyed on the link (/api/manager/request-info); `linkForPet`
+     finds it from the lists the Residents screen reads. */
+  const { data: ownerPets } = useBuildingPets()
+  const { data: links } = useBuildingResidents()
   const generated = new Date().toLocaleDateString("en-CA", { month: "long", day: "numeric", year: "numeric" })
 
   function exportCsv() {
@@ -118,13 +126,27 @@ export function ComplianceReportScreen({
                   <Empty text="No pets in this building yet." />
                 ) : (
                   <Table
-                    head={["Pet", "Unit", "Compliance", "Missing"]}
-                    rows={report.rows.map((r) => [
-                      r.name,
-                      r.unit ?? "—",
-                      `${r.compliancePct}%`,
-                      r.missing.join(", ") || "—",
-                    ])}
+                    head={["Pet", "Unit", "Compliance", "Missing", ""]}
+                    rows={report.rows.map((r) => {
+                      const link = r.missing.length > 0 ? linkForPet(r.id, ownerPets, links) : null
+                      return [
+                        r.name,
+                        r.unit ?? "—",
+                        `${r.compliancePct}%`,
+                        r.missing.join(", ") || "—",
+                        link ? (
+                          <span className="no-print">
+                            <RequestInfoButton
+                              resident={link}
+                              missing={r.missing.map((m) => `${m} (${r.name})`)}
+                              label="Request info"
+                            />
+                          </span>
+                        ) : (
+                          ""
+                        ),
+                      ]
+                    })}
                   />
                 )}
               </Card>
@@ -161,7 +183,7 @@ function Empty({ text }: { text: string }) {
   return <p className="py-3 text-meta text-muted-foreground">{text}</p>
 }
 
-function Table({ head, rows }: { head: string[]; rows: string[][] }) {
+function Table({ head, rows }: { head: string[]; rows: React.ReactNode[][] }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-meta">

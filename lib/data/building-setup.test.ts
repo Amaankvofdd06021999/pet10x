@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest"
-import { bylawsPublished, fineScheduleSet, setupChecklist, setupHiddenKey, setupRows } from "./building-setup"
+import {
+  bylawsPublished,
+  canHideSetup,
+  fineScheduleSet,
+  requiredSetupDone,
+  setupChecklist,
+  setupCompact,
+  setupHiddenKey,
+  setupRows,
+} from "./building-setup"
 import { searchToRoute, routeToSearch } from "../app-route"
 
 const none = { bylawsPublished: false, fineScheduleSet: false, houseRulesCount: 0, staffCount: 0 }
@@ -61,5 +70,27 @@ describe("setupRows", () => {
   })
   it("uses the count when known", () => {
     expect(setupRows(base, 1).every((r) => r.done)).toBe(true)
+  })
+})
+
+describe("a manager working alone", () => {
+  const base = { bylawsPublished: true, fineScheduleSet: true, houseRulesCount: 1 }
+  it("the co-manager step is optional", () => {
+    const rows = setupChecklist({ ...base, staffCount: 0 })
+    expect(rows.find((r) => r.key === "staff")?.optional).toBe(true)
+    expect(rows.filter((r) => r.key !== "staff").every((r) => !r.optional)).toBe(true)
+  })
+  it("is finished once the required steps are done, staff or no staff", () => {
+    expect(requiredSetupDone(setupRows(base, 0))).toBe(true)
+    expect(requiredSetupDone(setupRows(base, "error"))).toBe(true)
+    expect(requiredSetupDone(setupRows({ ...base, houseRulesCount: 0 }, 2))).toBe(false)
+  })
+  it("can hide the card at any time, finished or not", () => {
+    expect(canHideSetup()).toBe(true)
+  })
+  it("shrinks to the code chip once residents have joined", () => {
+    expect(setupCompact(0)).toBe(false)
+    expect(setupCompact(3)).toBe(true)
+    expect(setupCompact(null)).toBe(false)
   })
 })
