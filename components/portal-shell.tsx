@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react"
 import { LogOut, Menu, X } from "lucide-react"
 import { SideNav, type SideNavItem } from "@/components/side-nav"
 import { InitialAvatar } from "@/components/initial-avatar"
+import { BrandRow } from "@/components/brand-row"
 import { Button } from "@/components/ui/button"
 import { DialogLayer, DialogTitle } from "@/components/ui/dialog"
 import { MenuRow, MenuSection } from "@/components/ui/menu-row"
@@ -64,7 +65,8 @@ export function PortalShell({
       />
 
       <div className="min-w-0 flex-1">
-        <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 pb-5 pt-[max(1.25rem,env(safe-area-inset-top))] md:px-8 md:pt-8">
+        <BrandRow />
+        <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 pb-5 pt-3 md:px-8 md:pt-8">
           <div className="min-w-0 flex-[1_1_11rem]">
             <h1 className="text-display text-foreground">{title}</h1>
             {subtitle && <p className="text-body text-muted-foreground">{subtitle}</p>}

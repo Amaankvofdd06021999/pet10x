@@ -1,6 +1,7 @@
 "use client"
 
 import type { ReactNode } from "react"
+import { BrandRow } from "@/components/brand-row"
 
 interface IOSNavBarProps {
   title: ReactNode
@@ -23,7 +24,8 @@ interface IOSNavBarProps {
  * The bar at the top of every screen, in one of two shapes:
  *
  *   - a tab's landing page (no `leftAction`): a large headline on the left,
- *     actions on the right;
+ *     actions on the right, and on a phone the Pet10x logo above it in a row
+ *     that scrolls away (the bar itself stays 64px for the sticky sub-headers);
  *   - a pushed page (with a back button): a small centred title on a phone,
  *     and the same large headline beside the back button from `md` up.
  *
@@ -33,15 +35,18 @@ interface IOSNavBarProps {
 export function IOSNavBar({ title, leftAction, rightAction, subtitle, wrapTitle }: IOSNavBarProps) {
   if (!leftAction) {
     return (
-      <header className="sticky top-0 z-40 bg-background pt-safe">
-        <div className="flex min-h-16 items-center justify-between gap-3 px-4">
-          <div className="min-w-0">
-            <h1 className={`text-display text-foreground ${wrapTitle ? "line-clamp-2 text-balance" : "truncate"}`}>{title}</h1>
-            {subtitle && <p className="truncate text-meta text-muted-foreground">{subtitle}</p>}
+      <>
+        <BrandRow />
+        <header className="sticky top-0 z-40 bg-background pt-safe">
+          <div className="flex min-h-16 items-center justify-between gap-3 px-4">
+            <div className="min-w-0">
+              <h1 className={`text-display text-foreground ${wrapTitle ? "line-clamp-2 text-balance" : "truncate"}`}>{title}</h1>
+              {subtitle && <p className="truncate text-meta text-muted-foreground">{subtitle}</p>}
+            </div>
+            {rightAction && <div className="flex flex-shrink-0 items-center gap-1">{rightAction}</div>}
           </div>
-          {rightAction && <div className="flex flex-shrink-0 items-center gap-1">{rightAction}</div>}
-        </div>
-      </header>
+        </header>
+      </>
     )
   }
   return (

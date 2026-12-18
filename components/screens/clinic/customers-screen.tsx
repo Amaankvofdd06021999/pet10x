@@ -51,7 +51,7 @@ export function ClinicCustomersScreen({
             aria-hidden="true"
           />
           <label htmlFor="cust-search" className="sr-only">
-            Search customers
+            Search clients
           </label>
           <Input
             id="cust-search"
@@ -67,23 +67,23 @@ export function ClinicCustomersScreen({
           </Button>
         )}
         <Button size="sm" onClick={() => setNewOpen(true)}>
-          New customer
+          New client
         </Button>
       </Toolbar>
 
       {customers.isLoading ? (
-        <Spinner label="Loading customers" />
+        <Spinner label="Loading clients" />
       ) : customers.error ? (
         <LoadError message={customers.error} onRetry={customers.refetch} />
       ) : customers.data.length === 0 ? (
         <EmptyState
-          title={search ? "No match" : "No customers yet"}
+          title={search ? "No match" : "No clients yet"}
           detail={
             search
               ? "Try a shorter search — spelling on the phone is rarely exact."
-              : "Add your first customer, or import your client list from a spreadsheet."
+              : "Add your first client, or import your client list from a spreadsheet."
           }
-          action={<Button size="sm" onClick={() => setNewOpen(true)}>Add a customer</Button>}
+          action={<Button size="sm" onClick={() => setNewOpen(true)}>Add a client</Button>}
         />
       ) : (
         <div className="divide-y divide-border rounded-lg border border-border bg-card">
@@ -138,7 +138,7 @@ export function ClinicCustomersScreen({
         onOpenChange={(open) => {
           if (!open) setArchiving(null)
         }}
-        title={`Archive ${archiving?.fullName ?? "this customer"}?`}
+        title={`Archive ${archiving?.fullName ?? "this client"}?`}
         description="Their visit history stays. They drop out of search and every reminder queue."
         confirmLabel="Archive"
         tone="danger"
@@ -307,7 +307,7 @@ function NewCustomerModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="New customer"
+      title="New client"
       description="Works whether or not they use Pet10x."
       footer={
         <>
@@ -486,7 +486,7 @@ function EditCustomerModal({
     <Modal
       open={customer !== null}
       onClose={onClose}
-      title={customer ? `Edit ${customer.fullName}` : "Edit customer"}
+      title={customer ? `Edit ${customer.fullName}` : "Edit client"}
       description="Their contact details and how they hear from you."
       footer={
         <>
@@ -572,7 +572,7 @@ function EditCustomerModal({
         </label>
         {customer?.isLinked && (
           <p className="rounded-lg bg-card p-3 text-caption text-muted-foreground border border-border">
-            This customer has a Pet10x account. Reminders reach them as a free notification they can book from.
+            This client has a Pet10x account. Reminders reach them as a free notification they can book from.
           </p>
         )}
       </div>
