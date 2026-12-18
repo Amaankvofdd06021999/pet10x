@@ -1,11 +1,11 @@
 "use client"
 
 import { useState } from "react"
-import { Check, Loader2 } from "lucide-react"
+import { CalendarClock, Check, Loader2 } from "lucide-react"
 import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
 import { PetAvatar } from "@/components/screens/home/pet-avatar"
 import {
-  useHouseholdCareTasks,
   setCareTaskDone,
   taskRunsOn,
   groupHouseholdTasks,
@@ -13,6 +13,7 @@ import {
   type HouseholdTaskGroup,
   type Pet,
   type ScheduledCareTask,
+  type ScheduledCareTaskResult,
 } from "@/lib/data"
 
 /**
@@ -68,11 +69,17 @@ const MAX_DONE = 2
 
 export function TodayScheduleStrip({
   pets,
+  schedule,
   caption,
   onOpen,
   onOpenPet,
+  setupName,
+  onSetUp,
 }: {
   pets: Pet[]
+  /** The household's routine, read once by Home: Home also needs to know
+   *  whether there is one, to decide how big the pet photos are. */
+  schedule: ScheduledCareTaskResult
   /** The line under the heading; Home knows whose day this is. */
   caption?: string
   /** Open the trackers, from the heading's count. */
@@ -81,8 +88,12 @@ export function TodayScheduleStrip({
    *  a tick that also navigated would throw you off Home every time you fed
    *  the dog. */
   onOpenPet?: (petId: string) => void
+  /** Whose routine the empty state offers to set up. */
+  setupName?: string
+  /** Open the Routine view, from the empty state's button. */
+  onSetUp?: () => void
 }) {
-  const { data: tasks, isLoading, refetch } = useHouseholdCareTasks(pets.map((p) => p.id))
+  const { data: tasks, isLoading, error, refetch } = schedule
   const [busyId, setBusyId] = useState<string | null>(null)
 
   const now = new Date()
@@ -108,10 +119,34 @@ export function TodayScheduleStrip({
         onClick={onOpen}
         className="-my-2 flex min-h-11 flex-shrink-0 items-center text-meta font-semibold text-foreground underline underline-offset-4"
       >
-        {hasTasks ? `${done.length} of ${todays.length} done` : "Open trackers"}
+        {hasTasks ? `${done.length} of ${todays.length} done` : "Open care"}
       </button>
     </div>
   )
+
+  /* No routine at all: one card that says what a routine is and sets one up.
+     It used to be the heading's "Open trackers" link over three "Not yet"
+     tiles — nothing that said a routine was possible. A routine that exists
+     but has nothing today, or a read that failed, is not this case. */
+  if (!isLoading && !error && tasks.length === 0) {
+    return (
+      <>
+        {header}
+        <div className="flex items-start gap-3 rounded-lg border border-border bg-card p-4">
+          <CalendarClock className="mt-0.5 h-5 w-5 flex-shrink-0 text-foreground" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <h3 className="text-body font-semibold text-foreground">{`Set up ${setupName ?? "your pet"}'s routine`}</h3>
+            <p className="text-meta text-muted-foreground">Meals, walks and meds, with reminders</p>
+            {onSetUp && (
+              <Button size="sm" onClick={onSetUp} className="mt-3">
+                Set up routine
+              </Button>
+            )}
+          </div>
+        </div>
+      </>
+    )
+  }
 
   if (!hasTasks) return header
 
@@ -215,7 +250,7 @@ export function TodayScheduleStrip({
           </div>
         ))}
         {remaining > 0 && (
-          <p className="py-3 text-caption text-muted-foreground">{`+${remaining} more in the schedule`}</p>
+          <p className="py-3 text-caption text-muted-foreground">{`+${remaining} more in the routine`}</p>
         )}
       </div>
     </>

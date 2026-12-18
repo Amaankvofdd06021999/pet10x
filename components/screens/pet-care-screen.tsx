@@ -12,7 +12,8 @@ import { Plus, PawPrint } from "lucide-react"
 interface PetCareScreenProps {
   onBack: () => void
   onNavigate?: (screen: string) => void
-  /** Tab to open on, when arriving from a Today's Care tile. */
+  /** Tab to open on, when arriving from a Today's Care tile, or
+      `ROUTINE_VIEW` to open on the Routine. */
   initialKind?: string
   /** Pet to open on, when arriving from a schedule row that named one. */
   initialPetId?: string
@@ -64,7 +65,8 @@ export function PetCareScreen({ onBack, onNavigate, initialKind, initialPetId }:
   }
 
   return (
-    <ScreenShell onBack={onBack} title="Trackers">
+    /* "Care" is the area's one name; "Trackers" was a fourth word for it. */
+    <ScreenShell onBack={onBack} title="Care">
       <main className="ios-scroll flex-1 px-4 pb-24 pt-1">
         {/* The chips this screen used to keep its own copy of. One component,
             so Home and Trackers cannot drift about what a pet chip is or which

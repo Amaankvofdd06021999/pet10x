@@ -3,6 +3,7 @@
 import { Check, Croissant, Footprints, Pill } from "lucide-react"
 import { usePetCareToday, type CareEntry, type CareEntryKind, type CareTarget, type Species } from "@/lib/data"
 import { careKindsFor, unitById } from "@/lib/data/care-catalog"
+import { goalProgress } from "@/lib/care-progress"
 
 /**
  * The three-up care strip from the design reference.
@@ -51,13 +52,21 @@ function CareTile({
   onOpen?: (kind: CareEntryKind) => void
 }) {
   const today = entries.filter((e) => new Date(e.loggedAt).getTime() >= startOfToday())
-  const loggedTotal = today.reduce((sum, e) => sum + (e.amount ?? 0), 0)
 
-  // Only daily targets. A weekly outing goal says nothing about whether today
+  // Only daily goals. A weekly outing goal says nothing about whether today
   // is complete, and folding it in would make the tile wrong every other day.
   const daily = allTargets.filter((t) => t.kind === kind && t.isActive && t.period === "day")
-  const goal = daily.reduce((sum, t) => sum + (t.targetAmount ?? 0), 0)
+  /* The same calculation the tracker shows per goal, added up — so the tile
+     and the tracker cannot disagree about how far along the day is. */
+  const progress = goalProgress(
+    today.map((e) => ({ type: e.kind, label: e.label ?? "", amount: e.amount ?? 0 })),
+    daily.map((t) => ({ type: t.kind, name: t.label, target: t.targetAmount ?? 0 })),
+  )
+  const goal = progress.reduce((sum, g) => sum + g.target, 0)
   const hasTarget = daily.length > 0 && goal > 0
+  const loggedTotal = hasTarget
+    ? progress.reduce((sum, g) => sum + g.done, 0)
+    : today.reduce((sum, e) => sum + (e.amount ?? 0), 0)
 
   const met = hasTarget ? loggedTotal >= goal : today.length > 0
   const unit = hasTarget ? unitById(species, kind, daily[0].unit ?? null).label : ""
@@ -75,8 +84,8 @@ function CareTile({
       onClick={() => onOpen?.(kind)}
       aria-label={
         hasTarget
-          ? `${label} — ${detail}, target ${met ? "met" : "not met"}. Open tracker.`
-          : `${label} — ${met ? "logged today" : "not logged today"}. Open tracker.`
+          ? `${label} — ${detail}, daily goal ${met ? "met" : "not met"}. Open care.`
+          : `${label} — ${met ? "logged today" : "not logged today"}. Open care.`
       }
       className="flex min-w-0 flex-col items-center gap-0.5 px-2 py-3.5 transition-colors hover:bg-muted"
     >

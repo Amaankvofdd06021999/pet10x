@@ -19,6 +19,8 @@ import { toast } from "sonner"
 import { DialogLayer, DialogTitle } from "@/components/ui/dialog"
 import { SegmentedTabs } from "@/components/ui/segmented-tabs"
 import { ScheduleTab } from "@/components/screens/care/schedule-tab"
+import { useUndoableRemove } from "@/components/screens/pet/use-undoable-remove"
+import { goalProgress } from "@/lib/care-progress"
 import {
   Utensils,
   ChevronRight,
@@ -76,7 +78,14 @@ function timeLabel(iso: string): string {
 }
 
 /**
- * Logs, targets and schedule for ONE pet.
+ * The `initialKind` that opens the tracker on the Routine view instead of a
+ * care kind's log. Home's "Set up routine" sends it; it fits the same URL slot
+ * a care kind does, so the link survives a reload.
+ */
+export const ROUTINE_VIEW = "routine"
+
+/**
+ * Logs, daily goals and routine for ONE pet.
  *
  * Extracted so the same tracker serves both places it belongs: the standalone
  * Trackers screen (which adds a pet switcher above it) and the pet's own
@@ -93,7 +102,7 @@ export function CareTracker({ pet, initialKind }: { pet: Pet; initialKind?: stri
   const kinds: CareKindSpec[] = careKindsFor(pet?.species)
 
   const [kind, setKind] = useState<CareEntryKind>(
-    (initialKind as CareEntryKind) ?? "food",
+    initialKind && initialKind !== ROUTINE_VIEW ? (initialKind as CareEntryKind) : "food",
   )
   // The pet can change under us (switcher), and the new species may not have
   // the kind that was selected — fall back rather than render a blank tab.
@@ -118,8 +127,8 @@ export function CareTracker({ pet, initialKind }: { pet: Pet; initialKind?: stri
   const [unitOverride, setUnitOverride] = useState<{ key: string; id: string } | null>(null)
   const [saving, setSaving] = useState(false)
 
-  // "log" records what happened; "schedule" plans what should.
-  const [view, setView] = useState<"log" | "schedule">("log")
+  // "log" records what happened; "schedule" (the Routine) plans what should.
+  const [view, setView] = useState<"log" | "schedule">(initialKind === ROUTINE_VIEW ? "schedule" : "log")
   const [targetSheet, setTargetSheet] = useState(false)
 
   const unitKey = `${petId ?? ""}:${activeKind}`
@@ -131,16 +140,26 @@ export function CareTracker({ pet, initialKind }: { pet: Pet; initialKind?: stri
   const todayEntries = entries.filter((e) => new Date(e.loggedAt).getTime() >= todayStart)
 
   /**
-   * Progress per target, not one aggregate.
+   * Progress per goal, not one aggregate.
    *
    * A pet on two medicines has two goals; summing them into "3 of 4 doses"
-   * would say nothing about whether either was actually given. Entries match a
-   * target by label, case-insensitively, which is how they are typed.
+   * would say nothing about whether either was actually given. Which goal an
+   * entry counts toward is `goalProgress`'s rule — the one Home's tiles use —
+   * so an entry whose label matches no goal still counts toward the first,
+   * instead of moving Home and leaving this screen at zero. Daily and weekly
+   * goals are worked out apart, so a weekly goal never takes a daily one's
+   * unmatched entries.
    */
+  const doneByTarget = new Map<string, number>()
+  for (const period of ["day", "week"] as const) {
+    const goals = targets.filter((t) => t.period === period)
+    goalProgress(
+      todayEntries.map((e) => ({ type: e.kind, label: e.label ?? "", amount: e.amount ?? 0 })),
+      goals.map((t) => ({ type: t.kind, name: t.label, target: t.targetAmount ?? 0 })),
+    ).forEach((g, i) => doneByTarget.set(goals[i].id, g.done))
+  }
   const progressFor = (t: CareTarget) => {
-    const done = todayEntries
-      .filter((e) => (e.label ?? "").trim().toLowerCase() === t.label.trim().toLowerCase())
-      .reduce((sum, e) => sum + (e.amount ?? 0), 0)
+    const done = doneByTarget.get(t.id) ?? 0
     const goal = t.targetAmount ?? 0
     return {
       done,
@@ -185,19 +204,15 @@ export function CareTracker({ pet, initialKind }: { pet: Pet; initialKind?: stri
     refetch()
   }
 
-  async function removeEntry(e: CareEntry) {
-    const { error } = await deleteCareEntry(e.id)
-    if (error) {
-      toast.error("Couldn't remove", { description: error })
-      return
-    }
-    toast(pet?.name ? `Removed from ${pet.name}` : "Entry removed")
-    refetch()
-  }
+  // A one-tap delete with no way back was the one permanent thing on this
+  // screen. The entry goes at once and the delete waits out the Undo toast.
+  const { isHidden, remove } = useUndoableRemove()
+  const removeEntry = (e: CareEntry) =>
+    remove(e.id, pet?.name ? `Removed from ${pet.name}` : "Entry removed", () => deleteCareEntry(e.id), refetch)
 
   // group all entries by day for the history list
   const groups: { label: string; items: CareEntry[] }[] = []
-  for (const e of entries) {
+  for (const e of entries.filter((x) => !isHidden(x.id))) {
     const l = dayLabel(e.loggedAt)
     const last = groups[groups.length - 1]
     if (last && last.label === l) last.items.push(e)
@@ -214,7 +229,7 @@ export function CareTracker({ pet, initialKind }: { pet: Pet; initialKind?: stri
             onChange={setView}
             tabs={[
               { id: "log", label: "Log" },
-              { id: "schedule", label: "Schedule" },
+              { id: "schedule", label: "Routine" },
             ]}
           />
         </div>
@@ -246,73 +261,26 @@ export function CareTracker({ pet, initialKind }: { pet: Pet; initialKind?: stri
           <ScheduleTab petId={petId} petName={pet?.name} species={pet?.species} />
         ) : (
           <>
-          {/* Today */}
-          <section className="mb-6">
-            <p className="text-meta text-muted-foreground">{`${spec.label} today · ${pet?.name}`}</p>
-            <p className="font-headline text-display font-semibold tabular-nums text-foreground">
-              {todayTotal}
-              <span className="font-sans text-body font-normal text-muted-foreground">{` ${unit.label}`}</span>
-            </p>
-          </section>
-
-          {/* Diet plan.
-              It was a chip row on the Add Pet form, asked once at registration
-              and never seen again. What a pet eats changes — a vet switches
-              them to prescription food, an adult moves off puppy kibble — and
-              the place an owner looks for that is the food tracker, not the
-              form they filled in the day they signed up. */}
-          {activeKind === "food" && <DietPlan pet={pet} />}
-
-          {/* Targets — a list, because medicines and treats come in more than
-              one and a single row could only ever describe the first. */}
-          <section className="mb-8">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-title text-foreground">{spec.targetLabel}</h2>
-              <button
-                onClick={() => setTargetSheet(true)}
-                className="-my-2 flex min-h-11 items-center text-meta font-semibold text-foreground underline underline-offset-4"
-              >
-                {spec.multi ? "Add" : targets.length ? "Edit" : "Set"}
-              </button>
-            </div>
-
-            {targets.length === 0 ? (
-              <button
-                onClick={() => setTargetSheet(true)}
-                className="w-full rounded-lg border border-border bg-card p-4 text-left text-body text-muted-foreground"
-              >
-                No target set{spec.multi ? " — add one per item" : ""}.
-              </button>
-            ) : (
-              <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
-                {targets.map((t) => {
-                  const pr = progressFor(t)
-                  return (
-                    <div key={t.id} className="py-3.5">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <p className="min-w-0 truncate text-body text-foreground">{t.label}</p>
-                        <p className={`flex-shrink-0 text-meta ${pr.over ? "text-foreground" : "text-muted-foreground"}`}>
-                          {pr.done} / {pr.goal} {unitById(pet?.species, activeKind, t.unit ?? null).label}
-                          {t.period === "week" ? " / wk" : ""}
-                        </p>
-                      </div>
-                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
-                        <div
-                          className={`h-full rounded-full transition-all ${pr.over ? "bg-destructive" : "bg-foreground"}`}
-                          style={{ width: `${pr.pct}%` }}
-                        />
-                      </div>
-                      {pr.over && <p className="mt-1.5 text-caption font-medium text-foreground">Over the daily limit</p>}
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </section>
-
-          {/* Quick log */}
+          {/* Quick log — straight under the care-type chips. It was the sixth
+              block down, under the day's total, the diet plan and the goals,
+              and logging is what this screen is opened for. */}
           <section className="mb-8">
             <h2 className="mb-3 text-title text-foreground">Log {spec.label.toLowerCase()}</h2>
+            {/* With more than one goal, say which one this is for. A tap fills
+                the name, so the entry lands on that goal and not the first. */}
+            {targets.length > 1 && (
+              <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label="Log toward">
+                {targets.map((t) => (
+                  <ChoiceChip
+                    key={t.id}
+                    selected={label.trim().toLowerCase() === t.label.trim().toLowerCase()}
+                    onClick={() => setLabel(t.label)}
+                  >
+                    {t.label}
+                  </ChoiceChip>
+                ))}
+              </div>
+            )}
             <input
               type="text"
               value={label}
@@ -377,6 +345,70 @@ export function CareTracker({ pet, initialKind }: { pet: Pet; initialKind?: stri
             )}
           </section>
 
+          {/* Today */}
+          <section className="mb-6">
+            <p className="text-meta text-muted-foreground">{`${spec.label} today · ${pet?.name}`}</p>
+            <p className="font-headline text-display font-semibold tabular-nums text-foreground">
+              {todayTotal}
+              <span className="font-sans text-body font-normal text-muted-foreground">{` ${unit.label}`}</span>
+            </p>
+          </section>
+
+          {/* Targets — a list, because medicines and treats come in more than
+              one and a single row could only ever describe the first. */}
+          <section className="mb-8">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-title text-foreground">{spec.targetLabel}</h2>
+              <button
+                onClick={() => setTargetSheet(true)}
+                className="-my-2 flex min-h-11 items-center text-meta font-semibold text-foreground underline underline-offset-4"
+              >
+                {spec.multi ? "Add" : targets.length ? "Edit" : "Set"}
+              </button>
+            </div>
+
+            {targets.length === 0 ? (
+              <button
+                onClick={() => setTargetSheet(true)}
+                className="w-full rounded-lg border border-border bg-card p-4 text-left text-body text-muted-foreground"
+              >
+                No daily goal set{spec.multi ? " — add one per item" : ""}.
+              </button>
+            ) : (
+              <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
+                {targets.map((t) => {
+                  const pr = progressFor(t)
+                  return (
+                    <div key={t.id} className="py-3.5">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <p className="min-w-0 truncate text-body text-foreground">{t.label}</p>
+                        <p className={`flex-shrink-0 text-meta ${pr.over ? "text-foreground" : "text-muted-foreground"}`}>
+                          {pr.done} / {pr.goal} {unitById(pet?.species, activeKind, t.unit ?? null).label}
+                          {t.period === "week" ? " / wk" : ""}
+                        </p>
+                      </div>
+                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+                        <div
+                          className={`h-full rounded-full transition-all ${pr.over ? "bg-destructive" : "bg-foreground"}`}
+                          style={{ width: `${pr.pct}%` }}
+                        />
+                      </div>
+                      {pr.over && <p className="mt-1.5 text-caption font-medium text-foreground">Over the daily limit</p>}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Diet plan, as one collapsed row under the goals.
+              It was a chip row on the Add Pet form, asked once at registration
+              and never seen again. What a pet eats changes — a vet switches
+              them to prescription food, an adult moves off puppy kibble — and
+              the place an owner looks for that is the food tracker, not the
+              form they filled in the day they signed up. */}
+          {activeKind === "food" && <DietPlan pet={pet} />}
+
           {/* History */}
           <section>
             <h2 className="mb-3 text-title text-foreground">History</h2>
@@ -413,7 +445,7 @@ export function CareTracker({ pet, initialKind }: { pet: Pet; initialKind?: stri
                           <button
                             onClick={() => removeEntry(e)}
                             aria-label="Remove entry"
-                            className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors active:bg-muted"
+                            className="-mr-2 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors active:bg-muted"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -551,9 +583,9 @@ function TargetSheet({
       if (error) failed += 1
     }
     setSaving(false)
-    if (failed > 0) return toast.error(`${failed} target${failed === 1 ? "" : "s"} couldn't be saved`)
+    if (failed > 0) return toast.error(`${failed} daily goal${failed === 1 ? "" : "s"} couldn't be saved`)
     toast.success(
-      filled.length === 1 ? `Target saved for ${petName}` : `${filled.length} targets saved for ${petName}`,
+      filled.length === 1 ? `Daily goal saved for ${petName}` : `${filled.length} daily goals saved for ${petName}`,
     )
     onSaved()
   }
@@ -708,7 +740,7 @@ function DietPlan({ pet }: { pet: Pet }) {
     return (
       <button
         onClick={() => setOpen(true)}
-        className="mb-8 flex w-full items-center gap-3 rounded-lg card-interactive p-4 text-left transition-colors active:bg-muted"
+        className="mb-8 flex min-h-11 w-full items-center gap-3 border-y border-border py-3 text-left transition-colors active:bg-muted"
       >
         <Utensils className="h-5 w-5 flex-shrink-0 text-foreground" />
         <span className="min-w-0 flex-1">

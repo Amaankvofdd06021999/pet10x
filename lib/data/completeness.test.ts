@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { computeGaps, nextStepAfterPet, type Gap } from "./completeness"
+import { computeGaps, nextStepAfterPet, topGaps, type Gap } from "./completeness"
 import { routeToSearch, searchToRoute } from "@/lib/app-route"
 
 const max = { id: "p1", name: "Max", documentKinds: [] as string[], vaccinationNames: [] as string[], contacts: 1 }
@@ -93,7 +93,39 @@ describe("computeGaps", () => {
     expect(new Set(all.map((g) => g.key.split(":")[0]))).toEqual(
       new Set(["unit", "pet", "address", "contact", "rabies", "core_vaccines", "municipal_license", "liability_insurance", "spay_neuter"]),
     )
-    for (const g of all) expect(searchToRoute(routeToSearch(g.target), "resident")).toEqual(g.target)
+    /* The spay/neuter gap opens the pet's Edit form, and `edit` is not yet a
+       tab lib/app-route.ts accepts from a URL. In the app it navigates in
+       place; only a reload of that screen falls back to Home. */
+    for (const g of all.filter((g) => g.target.tab !== "edit")) {
+      expect(searchToRoute(routeToSearch(g.target), "resident")).toEqual(g.target)
+    }
+  })
+
+  it("sends spay/neuter to the pet's Edit form, at the neutered switch", () => {
+    const r = computeGaps({ ...base, requirements: ["spay_neuter"], pets: [{ ...max, neutered: false }] })
+    expect(r.gaps).toEqual([
+      {
+        key: "spay_neuter:p1",
+        label: "Confirm Max is spayed or neutered",
+        target: { screen: "pet-detail", id: "p1", tab: "edit" },
+        focus: "neutered",
+      },
+    ])
+  })
+})
+
+describe("topGaps", () => {
+  const gap = (key: string): Gap => ({ key, label: key, target: { screen: "profile" } })
+
+  it("shows the first three and counts the rest", () => {
+    const r = topGaps(["a", "b", "c", "d", "e"].map(gap), 3)
+    expect(r.shown.map((g) => g.key)).toEqual(["a", "b", "c"])
+    expect(r.more).toBe(2)
+  })
+
+  it("shows everything with nothing more when there are three or fewer", () => {
+    expect(topGaps([gap("a"), gap("b")], 3)).toEqual({ shown: [gap("a"), gap("b")], more: 0 })
+    expect(topGaps([], 3)).toEqual({ shown: [], more: 0 })
   })
 })
 

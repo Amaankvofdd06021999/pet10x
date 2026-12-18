@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { ChevronRight, IdCard } from "lucide-react"
-import { useMyCompleteness } from "@/lib/data"
+import { topGaps, useMyCompleteness } from "@/lib/data"
 import { useAuth } from "@/lib/auth-context"
 
 /**
@@ -14,7 +14,16 @@ import { useAuth } from "@/lib/auth-context"
  * gap. Now the heading comes from computeGaps (which knows whether there is a
  * building at all) and every gap is its own row opening the exact place that
  * fixes it — the pet's contacts, vaccinations or documents tab, or the profile.
+ *
+ * It is the top part of Home's building card, not a card of its own, and it
+ * shows whenever something is missing — pending and unlinked owners included.
+ * It used to show to approved members only, so the people with the most to
+ * add never learned what it was. The first three asks show, the rest behind
+ * "+N more".
  */
+
+/** Asks shown before "+N more". */
+const VISIBLE_GAPS = 3
 
 const DISMISS_KEY = (profileId: string) => `pet10x.missinginfo.dismissed.${profileId}`
 
@@ -23,9 +32,13 @@ export function MissingInfoCard({
 }: {
   onNavigate?: (screen: string, id?: string, petId?: string, tab?: string) => void
 }) {
-  const { heading, gaps, isLoading } = useMyCompleteness()
+  const { heading, gaps: allGaps, isLoading } = useMyCompleteness()
+  /* "Add your pet" is left to Home's own Add-your-first-pet card, which is
+     always on screen when it applies; listing it here too said it twice. */
+  const gaps = allGaps.filter((g) => g.key !== "pet")
   const { user } = useAuth()
   const [dismissed, setDismissed] = useState(false)
+  const [expanded, setExpanded] = useState(false)
 
   /* Dismissal persists per profile.
    *
@@ -60,15 +73,17 @@ export function MissingInfoCard({
 
   if (isLoading || gaps.length === 0 || dismissed) return null
 
+  const { shown, more } = expanded ? { shown: gaps, more: 0 } : topGaps(gaps, VISIBLE_GAPS)
+
   return (
-    <section className="rounded-lg border border-border bg-card p-4">
+    <div className="p-4">
       <div className="flex items-start gap-3">
         <IdCard className="mt-0.5 h-5 w-5 flex-shrink-0 text-warning-foreground" />
         <p className="min-w-0 flex-1 text-body font-semibold text-foreground">{heading}</p>
       </div>
 
       <div className="ml-8 mt-1 flex flex-col">
-        {gaps.map((gap) => (
+        {shown.map((gap) => (
           <button
             key={gap.key}
             onClick={() => onNavigate?.(gap.target.screen, gap.target.id, undefined, gap.target.tab)}
@@ -80,6 +95,14 @@ export function MissingInfoCard({
             <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
           </button>
         ))}
+        {more > 0 && (
+          <button
+            onClick={() => setExpanded(true)}
+            className="flex min-h-11 items-center text-left text-meta font-medium text-muted-foreground"
+          >
+            {`+${more} more`}
+          </button>
+        )}
       </div>
 
       <button
@@ -88,6 +111,6 @@ export function MissingInfoCard({
       >
         Hide for now
       </button>
-    </section>
+    </div>
   )
 }

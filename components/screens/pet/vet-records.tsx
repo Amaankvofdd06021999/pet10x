@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { CalendarClock, Loader2, Stethoscope, Trash2, X } from "lucide-react"
 import { usePetVetVisits, addVetVisit, deleteVetVisit } from "@/lib/data"
 import { DialogLayer, DialogTitle } from "@/components/ui/dialog"
+import { useUndoableRemove } from "@/components/screens/pet/use-undoable-remove"
 /* `visited_on` and `follow_up_on` are `date` columns. This screen already got
  * the rule right with a `T00:00:00` splice; it is the SAME rule, so it reads it
  * from the one module that states it. The en-CA presentation is unchanged —
@@ -27,6 +28,9 @@ import { parseDbDate } from "@/lib/dates"
 export function VetRecords({ petId }: { petId: string }) {
   const { data: visits, isLoading, refetch } = usePetVetVisits(petId)
   const [adding, setAdding] = useState(false)
+  // Gone at once, deleted when the Undo toast runs out.
+  const { isHidden, remove } = useUndoableRemove()
+  const shown = visits.filter((v) => !isHidden(v.id))
 
   return (
     <section className="mt-8">
@@ -44,7 +48,7 @@ export function VetRecords({ petId }: { petId: string }) {
         <div className="flex justify-center py-8">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
-      ) : visits.length === 0 ? (
+      ) : shown.length === 0 ? (
         <button
           onClick={() => setAdding(true)}
           className="flex w-full flex-col items-center gap-1 rounded-lg border border-dashed border-border bg-card px-4 py-8"
@@ -55,7 +59,7 @@ export function VetRecords({ petId }: { petId: string }) {
         </button>
       ) : (
         <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
-          {visits.map((v) => (
+          {shown.map((v) => (
             <div key={v.id} className="py-3.5">
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
@@ -83,14 +87,9 @@ export function VetRecords({ petId }: { petId: string }) {
                   )}
                 </div>
                 <button
-                  onClick={async () => {
-                    const { error } = await deleteVetVisit(v.id)
-                    if (error) return toast.error("Couldn't remove", { description: error })
-                    toast("Visit removed")
-                    refetch()
-                  }}
+                  onClick={() => remove(v.id, "Visit removed", () => deleteVetVisit(v.id), refetch)}
                   aria-label={`Remove ${v.reason}`}
-                  className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground"
+                  className="-mr-2 -mt-2 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

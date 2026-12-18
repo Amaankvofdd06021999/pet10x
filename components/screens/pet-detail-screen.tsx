@@ -3,7 +3,7 @@
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { RequiredTag } from "@/components/screens/pet/required-tag"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import { canOptimize } from "@/lib/image-src"
 import { toast } from "sonner"
@@ -12,6 +12,12 @@ import { PetPhotoGallery } from "@/components/screens/pet/photo-gallery"
 import { VetRecords } from "@/components/screens/pet/vet-records"
 import { RemovePetSheet } from "@/components/screens/pet/remove-pet-sheet"
 import { WeightInput, useWeightField } from "@/components/screens/pet/weight-input"
+import { useUndoableRemove } from "@/components/screens/pet/use-undoable-remove"
+import { PET_STATUS_TONE } from "@/components/screens/pet/pet-status"
+import { undoable } from "@/components/undoable"
+import { NeedsYou } from "@/components/ui/needs-you"
+import type { NeedsYouItem } from "@/lib/needs-you"
+import type { DeferredActionHandle } from "@/lib/deferred-action"
 import {
   ArrowLeft,
   Camera,
@@ -36,9 +42,10 @@ import { IOSNavBar } from "@/components/ios-nav-bar"
 import { NavBackButton } from "@/components/nav-back-button"
 import { SegmentedTabs } from "@/components/ui/segmented-tabs"
 import { Switch } from "@/components/ui/switch"
-import { shortDate } from "@/lib/dates"
+import { shortDate, shortDay } from "@/lib/dates"
 import {
   useMyCompleteness,
+  type Gap,
   usePet,
   usePetVaccinations,
   usePetDocuments,
@@ -96,7 +103,8 @@ interface PetDetailScreenProps {
   onBack: () => void
   petId?: string
   /** A `DetailTab`; anything else opens Overview. Profile's Documents &
-      Records row lands on "documents". */
+      Records row lands on "documents". "edit" opens the Edit form at the
+      spay/neuter switch — the one field a building's ask points into. */
   initialTab?: string
   onNavigate?: (screen: string, id?: string, petId?: string, tab?: string) => void
 }
@@ -104,7 +112,9 @@ interface PetDetailScreenProps {
 const DETAIL_TABS: { id: DetailTab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "care", label: "Care" },
-  { id: "vaccinations", label: "Vaccinations" },
+  /* "Health", not "Vaccinations": vet visits live here too, and were hidden
+     under a name that did not mention them. The id stays for old links. */
+  { id: "vaccinations", label: "Health" },
   { id: "documents", label: "Documents" },
   { id: "contacts", label: "Contacts" },
 ]
@@ -118,11 +128,18 @@ export function PetDetailScreen({ onBack, petId, initialTab, onNavigate }: PetDe
   const { data: pet, isLoading, refetch } = usePet(petId)
   const photoInput = useRef<HTMLInputElement>(null)
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState(initialTab === "edit")
+  // Which field the form should bring into view, when opened from a gap.
+  const [editFocus, setEditFocus] = useState<Gap["focus"]>(initialTab === "edit" ? "neutered" : undefined)
+  /* A status chosen but not yet written: shown at once, written when its
+     Undo toast runs out. Only the latest choice is ever written. */
+  const [pendingStatus, setPendingStatus] = useState<PetStatus | null>(null)
+  const statusWrite = useRef<DeferredActionHandle | null>(null)
 
   // The form lives in Overview, so Edit from another tab goes there first.
-  const openEdit = () => {
+  const openEdit = (focus?: Gap["focus"]) => {
     setActiveTab("overview")
+    setEditFocus(focus)
     setEditing(true)
   }
 
@@ -162,18 +179,31 @@ export function PetDetailScreen({ onBack, petId, initialTab, onNavigate }: PetDe
     }
   }
 
-  async function setStatus(status: PetStatus) {
-    if (!pet) return
-    const { error } = await updatePet(pet.id, { status })
-    if (error) toast.error("Couldn't update status", { description: error })
-    else {
-      toast.success(`Status set to ${STATUSES.find((s) => s.value === status)?.label}`)
-      refetch()
-    }
+  const shownStatus = pendingStatus ?? pet.status
+
+  /* One tap selects; the write waits out an Undo toast. A status saved on a
+     single tap with no way back is how a pet read "At Vet" for a week. Undo
+     needs nothing written back: the previous status was never replaced. */
+  function setStatus(next: PetStatus) {
+    if (!pet || next === shownStatus) return
+    const petId = pet.id
+    // A second tap inside the window replaces the first, which is never sent.
+    statusWrite.current?.undo()
+    statusWrite.current = undoable(`Status set to ${STATUSES.find((s) => s.value === next)?.label}`, {
+      hide: () => setPendingStatus(next),
+      restore: () => setPendingStatus(null),
+      commit: async () => {
+        const result = await updatePet(petId, { status: next })
+        if (!result.error) refetch()
+        return result
+      },
+    })
   }
 
-  const facts = [pet.breed || (pet.species === "dog" ? "Dog" : "Cat"), pet.age, pet.weight].filter(Boolean).join(", ")
-  const status = STATUSES.find((s) => s.value === pet.status)
+  // A pet with no breed is named by its species, and only a cat is "Cat".
+  const speciesName = pet.species === "dog" ? "Dog" : pet.species === "cat" ? "Cat" : "Pet"
+  const facts = [pet.breed || speciesName, pet.age, pet.weight].filter(Boolean).join(", ")
+  const status = STATUSES.find((s) => s.value === shownStatus)
   const photo = (
     <Image
       src={pet.image}
@@ -202,8 +232,14 @@ export function PetDetailScreen({ onBack, petId, initialTab, onNavigate }: PetDe
         <input ref={photoInput} type="file" accept="image/*" onChange={onPhotoPick} className="hidden" />
 
         {/* Below lg the photo runs edge to edge and the page rises over it.
-            From lg it moves to the right-hand column. */}
-        <div className="relative aspect-[6/5] w-full bg-muted md:mx-4 md:aspect-[5/2] md:w-auto md:overflow-hidden md:rounded-lg lg:hidden">
+            From lg it moves to the right-hand column. On every tab but
+            Overview it shrinks to a 120px strip: under a full photo, the Care
+            tab's three rows of tabs started half way down the phone. */}
+        <div
+          className={`relative w-full bg-muted md:mx-4 md:w-auto md:overflow-hidden md:rounded-lg lg:hidden ${
+            activeTab === "overview" ? "aspect-[6/5] md:aspect-[5/2]" : "h-[120px]"
+          }`}
+        >
           {photo}
           <div className="absolute inset-x-4 top-[calc(env(safe-area-inset-top)+12px)] flex items-center gap-2">
             <button
@@ -216,7 +252,7 @@ export function PetDetailScreen({ onBack, petId, initialTab, onNavigate }: PetDe
             {changePhoto("")}
             {!editing && (
               <button
-                onClick={openEdit}
+                onClick={() => openEdit()}
                 className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted"
                 aria-label="Edit pet"
               >
@@ -239,11 +275,11 @@ export function PetDetailScreen({ onBack, petId, initialTab, onNavigate }: PetDe
                 </div>
               </div>
               <div className="flex flex-shrink-0 items-center gap-4 pt-2 lg:pt-0">
-                <Badge variant={pet.status === "home" ? "success" : pet.status === "at-vet" ? "warning" : "info"} className="lg:hidden">
+                <Badge variant={PET_STATUS_TONE[shownStatus]} className="lg:hidden">
                   {status?.label ?? "Home"}
                 </Badge>
                 {!editing && (
-                  <Button variant="secondary" size="sm" className="hidden lg:inline-flex" onClick={openEdit}>
+                  <Button variant="secondary" size="sm" className="hidden lg:inline-flex" onClick={() => openEdit()}>
                     Edit
                   </Button>
                 )}
@@ -266,6 +302,7 @@ export function PetDetailScreen({ onBack, petId, initialTab, onNavigate }: PetDe
               (editing ? (
                 <EditForm
                   pet={pet}
+                  focus={editFocus}
                   onDone={() => setEditing(false)}
                   onSaved={refetch}
                   /* Home, not Back: Back could be a screen about this pet. */
@@ -274,7 +311,10 @@ export function PetDetailScreen({ onBack, petId, initialTab, onNavigate }: PetDe
               ) : (
                 <OverviewTab
                   pet={pet}
+                  status={shownStatus}
                   onStatus={setStatus}
+                  onTab={setActiveTab}
+                  onEdit={openEdit}
                   onAsk={onNavigate ? () => onNavigate("ai-chat", pet.id) : undefined}
                 />
               ))}
@@ -328,7 +368,22 @@ function petFacts(pet: Pet): [string, string][] {
 
 /* ------------------------------- Overview ------------------------------- */
 
-function OverviewTab({ pet, onStatus, onAsk }: { pet: Pet; onStatus: (s: PetStatus) => void; onAsk?: () => void }) {
+function OverviewTab({
+  pet,
+  status,
+  onStatus,
+  onTab,
+  onEdit,
+  onAsk,
+}: {
+  pet: Pet
+  /** The status as shown, which may be a choice still inside its Undo window. */
+  status: PetStatus
+  onStatus: (s: PetStatus) => void
+  onTab: (tab: DetailTab) => void
+  onEdit: (focus?: Gap["focus"]) => void
+  onAsk?: () => void
+}) {
   const m = pet.medical
   const medicalRows = [
     { icon: HeartPulse, label: "Conditions", value: m?.conditions },
@@ -340,6 +395,8 @@ function OverviewTab({ pet, onStatus, onAsk }: { pet: Pet; onStatus: (s: PetStat
 
   return (
     <div className="divide-y divide-border [&>*]:py-6 [&>*:first-child]:pt-0">
+      <DueAndMissing pet={pet} onTab={onTab} onEdit={onEdit} />
+
       {/* From lg these facts sit under the photo instead. */}
       <dl className="grid grid-cols-2 gap-x-6 gap-y-4 lg:hidden">
         {petFacts(pet).map(([label, value]) => (
@@ -369,9 +426,9 @@ function OverviewTab({ pet, onStatus, onAsk }: { pet: Pet; onStatus: (s: PetStat
             <button
               key={s.value}
               onClick={() => onStatus(s.value)}
-              aria-pressed={pet.status === s.value}
+              aria-pressed={status === s.value}
               className={`min-h-11 rounded-full border px-4 text-meta font-semibold transition-colors ${
-                pet.status === s.value
+                status === s.value
                   ? "border-foreground bg-foreground text-background"
                   : "border-border bg-card text-foreground hover:border-foreground"
               }`}
@@ -417,15 +474,83 @@ function OverviewTab({ pet, onStatus, onAsk }: { pet: Pet; onStatus: (s: PetStat
   )
 }
 
+/* ---------------------------- Due and missing --------------------------- */
+
+/**
+ * What this pet is due or missing, at the top of Overview, each with the tap
+ * that fixes it. It used to lead with sex, birth date and microchip, and what
+ * the building needed only showed on the Documents tab as badges you could
+ * not tap.
+ *
+ * Built from the same gaps Home's building card reads, plus vaccinations that
+ * have run out or are about to. Absent when there is nothing to say.
+ */
+function DueAndMissing({
+  pet,
+  onTab,
+  onEdit,
+}: {
+  pet: Pet
+  onTab: (tab: DetailTab) => void
+  onEdit: (focus?: Gap["focus"]) => void
+}) {
+  const { gaps, isLoading: gapsLoading } = useMyCompleteness()
+  const { data: vax, isLoading: vaxLoading } = usePetVaccinations(pet.id)
+  const [showAll, setShowAll] = useState(false)
+
+  const open = (g: Gap) => {
+    if (g.target.tab === "edit") onEdit(g.focus)
+    else onTab(DETAIL_TABS.find((t) => t.id === g.target.tab)?.id ?? "overview")
+  }
+
+  const items: NeedsYouItem[] = [
+    ...vax
+      .filter((v) => v.status === "expired" || v.status === "expiring")
+      .map((v): NeedsYouItem => {
+        const when = v.expiresOn ? ` ${shortDay(v.expiresOn)}` : ""
+        return {
+          id: `vax:${v.id}`,
+          label: v.status === "expired" ? `${v.name} expired${when}` : `${v.name} expires${when}`,
+          state: v.status === "expired" ? "at-risk" : undefined,
+          // What has already run out comes before what is merely missing.
+          priority: v.status === "expired" ? 0 : 20,
+          action: { label: "Update", onClick: () => onTab("vaccinations") },
+        }
+      }),
+    ...gaps
+      .filter((g) => g.target.id === pet.id)
+      .map((g): NeedsYouItem => ({
+        id: g.key,
+        label: g.label,
+        priority: 10,
+        action: { label: "Add", onClick: () => open(g) },
+      })),
+  ]
+
+  if (gapsLoading || vaxLoading || items.length === 0) return null
+
+  return (
+    <NeedsYou
+      title="Due and missing"
+      items={items}
+      max={showAll ? items.length : undefined}
+      onSeeAll={() => setShowAll(true)}
+    />
+  )
+}
+
 /* ------------------------------- Edit form ------------------------------ */
 
 function EditForm({
   pet,
+  focus,
   onDone,
   onSaved,
   onRemoved,
 }: {
   pet: NonNullable<ReturnType<typeof usePet>["data"]>
+  /** The field to bring into view and mark, when the form opened for it. */
+  focus?: Gap["focus"]
   onDone: () => void
   onSaved: () => void
   onRemoved: () => void
@@ -453,6 +578,13 @@ function EditForm({
   const [saving, setSaving] = useState(false)
   const [removing, setRemoving] = useState(false)
   const set = (k: keyof typeof f, v: string | boolean) => setF((p) => ({ ...p, [k]: v }))
+
+  /* Opened from "Confirm Max is spayed or neutered": the switch is half way
+     down a long form, so take the owner to it. */
+  const neuteredRow = useRef<HTMLLabelElement>(null)
+  useEffect(() => {
+    if (focus === "neutered") neuteredRow.current?.scrollIntoView({ block: "center", behavior: "smooth" })
+  }, [focus])
 
   async function save() {
     if (!f.name.trim()) {
@@ -522,7 +654,12 @@ function EditForm({
         <TextField label="Color" value={f.color} onChange={(v) => set("color", v)} />
         <TextField label="Microchip" value={f.microchip} onChange={(v) => set("microchip", v)} />
       </div>
-      <label className="flex items-center justify-between border-y border-border py-4">
+      <label
+        ref={neuteredRow}
+        className={`flex items-center justify-between border-y border-border py-4 ${
+          focus === "neutered" ? "-mx-3 rounded-md px-3 ring-2 ring-ring" : ""
+        }`}
+      >
         <span className="text-body font-semibold text-foreground">Spayed / Neutered</span>
         <Switch checked={f.neutered} onCheckedChange={(v) => set("neutered", v)} />
       </label>
@@ -600,15 +737,12 @@ function VaccinationsTab({
     refetch()
   }
 
-  async function remove(id: string) {
-    const { error } = await deletePetVaccination(id)
-    if (error) return toast.error("Couldn't remove", { description: error })
-    toast("Vaccination removed")
-    refetch()
-  }
+  const { isHidden, remove: removeLater } = useUndoableRemove()
+  const remove = (id: string) => removeLater(id, "Vaccination removed", () => deletePetVaccination(id), refetch)
+  const shown = vax.filter((v) => !isHidden(v.id))
 
   // What has run out comes first, with the way to fix it.
-  const overdue = vax.filter((v) => v.status === "expired")
+  const overdue = shown.filter((v) => v.status === "expired")
 
   return (
     <div className="flex flex-col gap-3">
@@ -668,11 +802,11 @@ function VaccinationsTab({
       )}
       {isLoading ? (
         <Spinner />
-      ) : vax.length === 0 ? (
+      ) : shown.length === 0 ? (
         <Empty icon={Syringe} text="No vaccinations yet" hint="Add a shot to keep records handy at the vet." />
       ) : (
         <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
-          {vax.map((v) => (
+          {shown.map((v) => (
             <div key={v.id} className="flex items-center gap-3 py-3">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-body text-foreground">{v.name}</p>
@@ -737,12 +871,10 @@ function DocumentsTab({ petId }: { petId: string }) {
     else toast.error("Couldn't open file")
   }
 
-  async function remove(doc: (typeof docs)[number]) {
-    const { error } = await deletePetDocument(doc)
-    if (error) return toast.error("Couldn't remove", { description: error })
-    toast("Document removed")
-    refetch()
-  }
+  const { isHidden, remove: removeLater } = useUndoableRemove()
+  const remove = (doc: (typeof docs)[number]) =>
+    removeLater(doc.id, "Document removed", () => deletePetDocument(doc), refetch)
+  const shownDocs = docs.filter((d) => !isHidden(d.id))
 
   return (
     <div className="flex flex-col gap-3">
@@ -804,11 +936,11 @@ function DocumentsTab({ petId }: { petId: string }) {
       )}
       {isLoading ? (
         <Spinner />
-      ) : docs.length === 0 ? (
+      ) : shownDocs.length === 0 ? (
         <Empty icon={FileText} text="No documents yet" hint="Keep licenses and insurance in one safe place." />
       ) : (
         <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
-          {docs.map((doc) => (
+          {shownDocs.map((doc) => (
             <div key={doc.id} className="flex items-center gap-3 py-3">
               <FileText className="h-5 w-5 flex-shrink-0 text-foreground" />
               <div className="min-w-0 flex-1">
@@ -823,7 +955,7 @@ function DocumentsTab({ petId }: { petId: string }) {
               {doc.storagePath && (
                 <button
                   onClick={() => view(doc.storagePath)}
-                  className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-foreground hover:bg-muted"
+                  className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-foreground hover:bg-muted"
                   aria-label="View document"
                 >
                   <ExternalLink className="h-4 w-4" />
@@ -859,12 +991,9 @@ function ContactsTab({ petId }: { petId: string }) {
     refetch()
   }
 
-  async function remove(id: string) {
-    const { error } = await deletePetContact(id)
-    if (error) return toast.error("Couldn't remove", { description: error })
-    toast("Contact removed")
-    refetch()
-  }
+  const { isHidden, remove: removeLater } = useUndoableRemove()
+  const remove = (id: string) => removeLater(id, "Contact removed", () => deletePetContact(id), refetch)
+  const shownContacts = contacts.filter((c) => !isHidden(c.id))
 
   return (
     <div className="flex flex-col gap-3">
@@ -879,11 +1008,11 @@ function ContactsTab({ petId }: { petId: string }) {
       )}
       {isLoading ? (
         <Spinner />
-      ) : contacts.length === 0 ? (
+      ) : shownContacts.length === 0 ? (
         <Empty icon={Phone} text="No contacts yet" hint="Add a vet or sitter for peace of mind." />
       ) : (
         <div className="divide-y divide-border">
-          {contacts.map((c) => (
+          {shownContacts.map((c) => (
             <div key={c.id} className="flex items-center gap-3 py-3.5">
               <InitialAvatar name={c.name} size={44} />
               <div className="min-w-0 flex-1">
@@ -998,9 +1127,11 @@ function SaveRow({ saving, disabled, onSave, onCancel }: { saving: boolean; disa
   )
 }
 
+/* 44px, and undoable at every call site: it was a 32px trash can that deleted
+   on the first touch, beside rows people scroll past with their thumb. */
 function DeleteBtn({ onClick }: { onClick: () => void }) {
   return (
-    <button onClick={onClick} aria-label="Remove" className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors active:bg-muted">
+    <button onClick={onClick} aria-label="Remove" className="-mr-2 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors active:bg-muted">
       <Trash2 className="h-4 w-4" />
     </button>
   )

@@ -4,6 +4,8 @@ import { Gavel, ChevronRight, ShieldCheck } from "lucide-react"
 import type { useMyCases } from "@/lib/data/live"
 import type { useMyBuildingLink } from "@/lib/data"
 import { isTerminal, STAGE_LABEL } from "@/lib/data/violations"
+import { canDispute, disputeDeadline } from "@/lib/data/disputes"
+import { shortDay } from "@/lib/dates"
 
 /**
  * The resident's bylaw standing, on their own front page.
@@ -25,7 +27,7 @@ export function CaseCard({
   onNavigate,
 }: {
   /** An open case is asked for at the top of Home, the all-clear further down
-   *  beside the building, so Home mounts this twice over one read. */
+   *  as a row of the building card, so Home mounts this twice over one read. */
   show: "open" | "clear"
   cases: ReturnType<typeof useMyCases>
   link: ReturnType<typeof useMyBuildingLink>["data"]
@@ -35,7 +37,7 @@ export function CaseCard({
 
   if (isLoading) {
     if (show === "open") return null
-    return <div className="h-[76px] animate-pulse rounded-lg bg-secondary" aria-hidden="true" />
+    return <div className="h-[76px] animate-pulse bg-secondary" aria-hidden="true" />
   }
 
   const live = cases.filter((c) => !isTerminal(c.stage))
@@ -48,7 +50,7 @@ export function CaseCard({
       <button
         type="button"
         onClick={() => onNavigate?.("my-cases")}
-        className="flex w-full items-center gap-3 rounded-lg card-interactive p-4 text-left"
+        className="flex w-full items-center gap-3 p-4 text-left transition-colors hover:bg-muted"
       >
         <ShieldCheck className="h-5 w-5 flex-shrink-0 text-foreground" aria-hidden="true" />
         <span className="min-w-0 flex-1">
@@ -79,6 +81,33 @@ export function CaseCard({
   const appealed = live.filter((c) => c.disputes.some((d) => !d.outcome)).length
   const headline = live[0]
 
+  /* What it costs, when it is due, and until when it can be appealed — on the
+     card, not at the bottom of the case once it is opened. The earliest of
+     each, across every open case. */
+  const dueOn = live
+    .flatMap((c) => c.fines)
+    .filter((f) => f.dueOn && (f.status === "issued" || f.status === "partially_paid"))
+    .map((f) => f.dueOn as string)
+    .sort()[0]
+  const appealBy = live
+    .filter((c) =>
+      canDispute({
+        stage: c.stage,
+        anchorIso: c.anchorIso,
+        hasOpenDispute: c.disputes.some((d) => d.outcome === null),
+        alreadyDisputedThisStage: c.disputes.some((d) => d.stage === c.stage),
+      }).ok,
+    )
+    .map((c) => disputeDeadline(c.anchorIso))
+    .sort((a, b) => a.getTime() - b.getTime())[0]
+  const money = [
+    owed > 0 ? `${new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(owed / 100)} owed` : null,
+    dueOn ? `due ${shortDay(dueOn)}` : null,
+    appealBy ? `appeal by ${shortDay(appealBy)}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+
   return (
     <button
       type="button"
@@ -96,15 +125,8 @@ export function CaseCard({
           {live.length === 1
             ? `${headline.type} · ${STAGE_LABEL[headline.stage]}`
             : "Your building has open cases involving your unit."}
-          {owed > 0 && (
-            <>
-              {" · "}
-              <span className="font-semibold text-foreground">
-                {new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(owed / 100)} owed
-              </span>
-            </>
-          )}
         </span>
+        {money && <span className="mt-1 block text-meta font-semibold text-foreground">{money}</span>}
         <span className="mt-2 block text-meta font-semibold text-foreground underline underline-offset-4">
           {appealed > 0 ? "Your appeal is with the managers" : "Read it, and appeal if you disagree"}
         </span>

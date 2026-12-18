@@ -34,7 +34,7 @@ import {
 
 interface AddPetScreenProps {
   onBack: () => void
-  onNavigate?: (screen: string) => void
+  onNavigate?: (screen: string, id?: string, petId?: string, tab?: string) => void
 }
 
 /** The success view lives out here and the form is keyed on `round`, so "Add
@@ -47,10 +47,10 @@ export function AddPetScreen({ onBack, onNavigate }: AddPetScreenProps) {
   const { data: link } = useMyBuildingLink()
   const reviewer = link?.status === "approved" ? link.buildingName : null
   const [round, setRound] = useState(0)
-  const [addedName, setAddedName] = useState<string | null>(null)
+  const [added, setAdded] = useState<{ name: string; id: string } | null>(null)
 
-  if (addedName !== null) {
-    const name = addedName
+  if (added !== null) {
+    const name = added.name
     return (
       <div className="flex min-h-dvh flex-col bg-background">
         <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
@@ -64,7 +64,9 @@ export function AddPetScreen({ onBack, onNavigate }: AddPetScreenProps) {
               : `Saved to your account. Let's set up ${name}'s food, medicine and treats.`}
           </p>
           <div className="mt-8 flex w-full max-w-sm flex-col gap-3">
-            <Button size="lg" onClick={() => onNavigate?.("pet-care")} className="w-full">
+            {/* Opens care on the pet just added. Without the id the tracker
+                opened on whichever pet was selected before — the old one. */}
+            <Button size="lg" onClick={() => onNavigate?.("pet-care", undefined, added.id)} className="w-full">
               <Utensils className="h-5 w-5" />{" "}
               Set up food &amp; care
             </Button>
@@ -72,7 +74,7 @@ export function AddPetScreen({ onBack, onNavigate }: AddPetScreenProps) {
               variant="secondary"
               size="lg"
               onClick={() => {
-                setAddedName(null)
+                setAdded(null)
                 setRound((n) => n + 1)
               }}
               className="w-full"
@@ -88,7 +90,9 @@ export function AddPetScreen({ onBack, onNavigate }: AddPetScreenProps) {
     )
   }
 
-  return <AddPetForm key={round} onBack={onBack} onSaved={setAddedName} reviewed={reviewer !== null} />
+  return (
+    <AddPetForm key={round} onBack={onBack} onSaved={(name, id) => setAdded({ name, id })} reviewed={reviewer !== null} />
+  )
 }
 
 function AddPetForm({
@@ -97,7 +101,7 @@ function AddPetForm({
   reviewed,
 }: {
   onBack: () => void
-  onSaved: (name: string) => void
+  onSaved: (name: string, id: string) => void
   /** The resident has an approved building link, so management reviews the pet. */
   reviewed: boolean
 }) {
@@ -191,7 +195,7 @@ function AddPetForm({
     }
     setSaving(false)
     toast.success(`${name} added`, { description: "Saved to your account." })
-    onSaved(name)
+    onSaved(name, pet.id)
   }
 
   return (

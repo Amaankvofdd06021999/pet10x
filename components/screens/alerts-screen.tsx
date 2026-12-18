@@ -156,21 +156,6 @@ export function AlertsScreen({
       </div>
 
       <main className="ios-scroll flex-1 px-4 pb-24">
-        {/* Report CTA — residents only.
-            The report flow has existed and worked the whole time this card said
-            it was "coming soon": Home's quick action and its nav-bar button
-            both already went there. */}
-        {canReportIncident && (
-        <button onClick={() => onNavigate?.("report")} className="mb-4 flex w-full items-center gap-3 rounded-lg card-interactive p-4 text-left">
-          <AlertTriangle className="h-5 w-5 flex-shrink-0 text-destructive" />
-          <div className="flex-1 text-left">
-            <p className="text-body font-semibold text-foreground">Report an Incident</p>
-            <p className="text-meta text-muted-foreground">File a pet-related complaint or report</p>
-          </div>
-          <ChevronRight className="h-4 w-4 text-muted-foreground" />
-        </button>
-        )}
-
         {/* Alert List. Focusable (not tabbable) so focus has somewhere to
             land when the last row is snoozed or deleted. */}
         <div data-notification-list="" tabIndex={-1} className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card outline-none empty:hidden">
@@ -210,30 +195,48 @@ export function AlertsScreen({
             const other = !route && target && onSwitchAndOpen ? personaForTarget(target, personas, viewAs) : null
             /* Snooze and Delete live on the row itself (swipe, hover or Tab),
                and take it out of this list through the shared store. */
+            const action = route
+              ? () => {
+                  open(alert.id)
+                  onNavigate?.(route.screen, route.id, undefined, route.tab)
+                }
+              : other && target
+                ? () => {
+                    open(alert.id)
+                    onSwitchAndOpen?.(other, target)
+                  }
+                : undefined
             return (
               <NotificationRow
                 key={alert.id}
                 className=""
                 notification={alert}
-                onOpen={() => open(alert.id)}
+                /* Tapping the row does what its button does. It used to only
+                   mark it read, so the obvious tap went nowhere. A row with
+                   nowhere to go is still read by opening it. */
+                onOpen={action ?? (() => open(alert.id))}
                 actionLabel={other ? `Switch to ${PERSONA_LABEL[other]}` : undefined}
-                onAction={
-                  route
-                    ? () => {
-                        open(alert.id)
-                        onNavigate?.(route.screen, route.id, undefined, route.tab)
-                      }
-                    : other && target
-                      ? () => {
-                          open(alert.id)
-                          onSwitchAndOpen?.(other, target)
-                        }
-                      : undefined
-                }
+                onAction={action}
               />
             )
           })}
         </div>
+        {/* Report CTA — residents only, and below the inbox: it sat above
+            it, so the screen led with something other than your alerts.
+            The report flow has existed and worked the whole time this card said
+            it was "coming soon": Home's quick action and its nav-bar button
+            both already went there. */}
+        {canReportIncident && (
+        <button onClick={() => onNavigate?.("report")} className="mt-4 flex w-full items-center gap-3 rounded-lg card-interactive p-4 text-left">
+          <AlertTriangle className="h-5 w-5 flex-shrink-0 text-destructive" />
+          <div className="flex-1 text-left">
+            <p className="text-body font-semibold text-foreground">Report an Incident</p>
+            <p className="text-meta text-muted-foreground">File a pet-related complaint or report</p>
+          </div>
+          <ChevronRight className="h-4 w-4 text-muted-foreground" />
+        </button>
+        )}
+
       </main>
     </div>
   )

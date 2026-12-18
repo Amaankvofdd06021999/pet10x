@@ -34,7 +34,7 @@ export interface CareKindSpec {
   placeholder: string
   defaultLabel: string
   units: CareUnit[]
-  /** How the target reads, e.g. "Daily target" vs "Daily limit". */
+  /** How the goal reads, e.g. "Daily goal" vs "Daily limit". */
   targetLabel: string
   /**
    * Whether several targets of this kind are expected. Medicines and treats
@@ -69,7 +69,7 @@ const WATER = (units: CareUnit[]): CareKindSpec => ({
   placeholder: "Fresh bowl…",
   defaultLabel: "Water",
   units,
-  targetLabel: "Daily target",
+  targetLabel: "Daily goal",
   multi: false,
 })
 
@@ -156,7 +156,7 @@ const DOG: CareKindSpec[] = [
     defaultLabel: "Meal",
     // Bowls first: it is how most owners actually think about a dog's meal.
     units: [BOWLS, GRAMS, CUPS, CANS],
-    targetLabel: "Daily target",
+    targetLabel: "Daily goal",
     // Wet and dry, or morning and evening, are separate goals for plenty of
     // households — same reasoning as medicines.
     multi: true,
@@ -188,7 +188,7 @@ const CAT: CareKindSpec[] = [
     defaultLabel: "Meal",
     // Cans and pouches first — cat food is portioned, not scooped.
     units: [CANS, GRAMS, POUCHES, BOWLS],
-    targetLabel: "Daily target",
+    targetLabel: "Daily goal",
     // Wet and dry, or morning and evening, are separate goals for plenty of
     // households — same reasoning as medicines.
     multi: true,
@@ -217,7 +217,7 @@ const BIRD: CareKindSpec[] = [
     placeholder: "Seed mix, pellets…",
     defaultLabel: "Feed",
     units: [GRAMS, { ...PIECES, label: "portions" }],
-    targetLabel: "Daily target",
+    targetLabel: "Daily goal",
     // Wet and dry, or morning and evening, are separate goals for plenty of
     // households — same reasoning as medicines.
     multi: true,
@@ -245,7 +245,7 @@ const SMALL_MAMMAL: CareKindSpec[] = [
     placeholder: "Hay, pellets, greens…",
     defaultLabel: "Feed",
     units: [GRAMS, { ...PIECES, label: "portions" }],
-    targetLabel: "Daily target",
+    targetLabel: "Daily goal",
     // Wet and dry, or morning and evening, are separate goals for plenty of
     // households — same reasoning as medicines.
     multi: true,
@@ -308,7 +308,7 @@ const OTHER: CareKindSpec[] = [
     placeholder: "Meal…",
     defaultLabel: "Feed",
     units: [GRAMS, { ...PIECES, label: "portions" }],
-    targetLabel: "Daily target",
+    targetLabel: "Daily goal",
     // Wet and dry, or morning and evening, are separate goals for plenty of
     // households — same reasoning as medicines.
     multi: true,
