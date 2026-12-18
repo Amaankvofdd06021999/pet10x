@@ -40,9 +40,18 @@ export function PromotionsTab({ business }: { business: MyBusiness }) {
   const nameFor = (id: string | null) => buildings.find((b) => b.id === id)?.name ?? "—"
   const target = buildings.find((b) => b.id === buildingId)
 
-  async function create() {
+  // Launching puts the campaign in front of residents at once, so the button
+  // shows what is about to go live and asks first.
+  const [reviewing, setReviewing] = useState(false)
+  function startLaunch() {
     if (launchBlock) return
     if (kind === "community_sponsored" && !buildingId) return toast.error("Pick a building to sponsor.")
+    setReviewing(true)
+  }
+
+  /* The dialog keeps a failure on screen, so only success toasts. */
+  async function create(): Promise<{ error: string | null }> {
+    if (launchBlock) return { error: launchBlock }
     setBusy(true)
     const { error } = await createCampaign({
       businessId: business.id,
@@ -54,10 +63,11 @@ export function PromotionsTab({ business }: { business: MyBusiness }) {
       days: parseInt(days, 10) || 30,
     })
     setBusy(false)
-    if (error) return toast.error("Couldn't create campaign", { description: error })
+    if (error) return { error: `Couldn't create campaign. ${error}` }
     toast.success("Campaign is live")
     setCreating(false)
     refetch()
+    return { error: null }
   }
 
   async function toggle(id: string, active: boolean) {
@@ -147,7 +157,7 @@ export function PromotionsTab({ business }: { business: MyBusiness }) {
             {/* Said before the button, so nobody wonders what launching costs. */}
             <p className="text-meta font-semibold text-foreground">Free during beta</p>
             <Button
-              onClick={create}
+              onClick={startLaunch}
               loading={busy}
               disabled={launchBlock !== null}
               aria-describedby={launchBlock ? "launch-block" : undefined}
@@ -195,6 +205,17 @@ export function PromotionsTab({ business }: { business: MyBusiness }) {
           </div>
         )}
       </SectionCard>
+
+      <ConfirmDialog
+        open={reviewing}
+        onOpenChange={setReviewing}
+        title="Launch this campaign?"
+        description={`${CAMPAIGN_LABEL[kind]} · ${
+          kind === "community_sponsored" ? (target?.name ?? "No building chosen") : `${parseFloat(radiusKm) || 8} km radius around your location`
+        } · runs ${parseInt(days, 10) || 30} days. It goes live to residents straight away. Free during beta.`}
+        confirmLabel="Launch campaign"
+        onConfirm={create}
+      />
 
       <ConfirmDialog
         open={deletingId !== null}
