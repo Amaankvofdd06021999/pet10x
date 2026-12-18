@@ -29,8 +29,18 @@ function zoneOffsetMs(at: Date, tz: string): number {
 
 /** The instant at which the given local calendar day begins in `tz`. */
 export function zonedDayStart(dateISO: string, tz: string): Date {
+  return zonedDateTime(dateISO, "00:00", tz)
+}
+
+/**
+ * The instant a wall-clock time ("HH:MM") on a calendar day means in `tz`:
+ * what reception types into a booking, read in the practice's zone rather
+ * than the browser's.
+ */
+export function zonedDateTime(dateISO: string, hhmm: string, tz: string): Date {
   const [y, m, d] = dateISO.split("-").map(Number)
-  const naive = Date.UTC(y, m - 1, d, 0, 0, 0)
+  const [hh, mm] = hhmm.split(":").map(Number)
+  const naive = Date.UTC(y, m - 1, d, hh, mm, 0)
   let ts = naive
   // Two passes settle the case where the guess lands on the other side of a
   // daylight-saving boundary.

@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { ChevronLeft, ChevronRight, CalendarDays } from "lucide-react"
 import type { ClinicMembership } from "@/lib/data/clinic/context"
@@ -12,7 +12,10 @@ import {
 import { calendarColumns } from "@/lib/data/clinic/calendar-columns"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { useClinicPatients } from "@/lib/data/clinic/customers"
-import { formatTime, todayISO, addDaysISO, formatDayLabel, minutesInto } from "@/lib/data/clinic/time"
+import { formatTime, todayISO, addDaysISO, formatDayLabel, minutesInto, zonedDateTime } from "@/lib/data/clinic/time"
+import { slotAt, clockLabel, sortByStart, nowLineIndex, SLOT_STEP_MIN } from "@/lib/data/clinic/calendar-view"
+import { useWideScreen } from "@/lib/use-wide-screen"
+import { ChoiceChip } from "@/components/ui/choice-chip"
 import { SectionCard } from "@/components/ui/section-card"
 import { Spinner } from "@/components/ui/spinner"
 import { LoadError } from "@/components/ui/load-error"
@@ -58,8 +61,35 @@ export function ClinicCalendarScreen({
   const appts = useDayAppointments(clinic.businessId, date, tz)
   const types = useAppointmentTypes(clinic.businessId)
   const staff = useClinicStaff(clinic.businessId)
-  const [bookOpen, setBookOpen] = useState(false)
   const [selected, setSelected] = useState<Appointment | null>(null)
+
+  // Phones open on the agenda, wider screens on the day grid; either way the
+  // other view is one tap away.
+  const wide = useWideScreen()
+  const [chosenView, setChosenView] = useState<"agenda" | "grid" | null>(null)
+  const view = chosenView ?? (wide === false ? "agenda" : "grid")
+
+  // A booking opened from an empty slot carries its time and clinician. The
+  // form remounts on every open (bookSeq), so it starts from what was tapped.
+  const [booking, setBooking] = useState<{ time?: string; staffId?: string } | null>(null)
+  const [bookSeq, setBookSeq] = useState(0)
+  const [hover, setHover] = useState<{ col: string; min: number } | null>(null)
+  function openBooking(prefill: { time?: string; staffId?: string } = {}) {
+    setHover(null)
+    setBookSeq((n) => n + 1)
+    setBooking(prefill)
+  }
+
+  // The Now line moves once a minute.
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000)
+    return () => clearInterval(timer)
+  }, [])
+  const isToday = date === todayISO(now, tz)
+  const nowMin = isToday ? minutesInto(now.toISOString(), date, tz) : null
+  const nowOnGrid = nowMin !== null && nowMin >= DAY_START_MIN && nowMin <= DAY_END_MIN
+  const sorted = useMemo(() => sortByStart(appts.data), [appts.data])
 
   // Cancelled and No-show are confirmed in their own dialog. The appointment
   // modal closes first, so only one dialog is ever open at a time.
@@ -108,12 +138,25 @@ export function ClinicCalendarScreen({
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </Button>
         <p className="text-body font-semibold text-foreground">{formatDayLabel(date, tz)}</p>
-        <div className="ml-auto">
-          <Button size="sm" onClick={() => setBookOpen(true)}>
+        {/* From md up the view and Book share this row; a phone gives them
+            their own row below, so the day's name never pushes Book down. */}
+        <div className="ml-auto hidden items-center gap-2 md:flex">
+          <div role="group" aria-label="Calendar view" className="flex gap-1.5">
+            <ViewChips view={view} onChange={setChosenView} />
+          </div>
+          <Button size="sm" onClick={() => openBooking()}>
             Book
           </Button>
         </div>
       </Toolbar>
+      <div className="flex items-center gap-2 md:hidden">
+        <div role="group" aria-label="Calendar view" className="flex gap-1.5">
+          <ViewChips view={view} onChange={setChosenView} />
+        </div>
+        <Button size="sm" className="ml-auto" onClick={() => openBooking()}>
+          Book
+        </Button>
+      </div>
 
       {appts.isLoading ? (
         <Spinner label="Loading the book" />
@@ -124,8 +167,12 @@ export function ClinicCalendarScreen({
           title="Nothing booked"
           detail={`${formatDayLabel(date, tz)} is clear.`}
           icon={<CalendarDays className="h-5 w-5" aria-hidden="true" />}
-          action={<Button size="sm" onClick={() => setBookOpen(true)}>Book an appointment</Button>}
+          action={<Button size="sm" onClick={() => openBooking()}>Book an appointment</Button>}
         />
+      ) : view === "agenda" ? (
+        <SectionCard>
+          <Agenda appts={sorted} tz={tz} now={isToday ? now : null} onOpen={setSelected} />
+        </SectionCard>
       ) : (
         <SectionCard>
           <div className="overflow-x-auto">
@@ -137,21 +184,53 @@ export function ClinicCalendarScreen({
                   {Array.from({ length: (DAY_END_MIN - DAY_START_MIN) / 60 + 1 }).map((_, i) => (
                     <div
                       key={i}
-                      className="absolute -translate-y-1/2 text-caption tabular-nums text-muted-foreground"
+                      // The Now time takes over from an hour label it would overlap.
+                      className={`absolute -translate-y-1/2 text-caption tabular-nums text-muted-foreground ${
+                        nowOnGrid && Math.abs(nowMin - (DAY_START_MIN + i * 60)) < 12 ? "invisible" : ""
+                      }`}
                       style={{ top: i * 60 * PX_PER_MIN }}
                     >
                       {String(7 + i).padStart(2, "0")}:00
                     </div>
                   ))}
+                  {nowOnGrid && (
+                    <div
+                      className="absolute -translate-y-1/2 bg-card pr-1 text-caption font-semibold tabular-nums text-primary"
+                      style={{ top: (nowMin - DAY_START_MIN) * PX_PER_MIN }}
+                    >
+                      {formatTime(now.toISOString(), tz)}
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {columns.map((col) => (
-                <div key={col.id ?? "none"} className="min-w-[180px] flex-1">
+              {columns.map((col) => {
+                const colKey = col.id ?? "none"
+                // Empty slots book with this clinician; a column for someone
+                // who no longer takes bookings is look-only.
+                const canBook = col.id === null || bookableStaff.some((s) => s.id === col.id)
+                const slotUnder = (e: React.MouseEvent<HTMLDivElement>) =>
+                  slotAt(e.clientY - e.currentTarget.getBoundingClientRect().top, PX_PER_MIN, DAY_START_MIN, DAY_END_MIN)
+                return (
+                <div key={colKey} className="min-w-[180px] flex-1">
                   <p className="mb-1 h-6 truncate text-caption font-semibold text-foreground">{col.name}</p>
                   <div
-                    className="relative border-l border-border"
+                    className={`relative border-l border-border ${canBook ? "cursor-pointer" : ""}`}
                     style={{ height: (DAY_END_MIN - DAY_START_MIN) * PX_PER_MIN }}
+                    onClick={
+                      canBook
+                        ? (e) => openBooking({ time: clockLabel(slotUnder(e)), staffId: col.id ?? "" })
+                        : undefined
+                    }
+                    onMouseMove={
+                      canBook
+                        ? (e) => {
+                            const min = slotUnder(e)
+                            setHover((h) => (h?.col === colKey && h.min === min ? h : { col: colKey, min }))
+                          }
+                        : undefined
+                    }
+                    onMouseLeave={() => setHover(null)}
                   >
                     {Array.from({ length: (DAY_END_MIN - DAY_START_MIN) / 60 + 1 }).map((_, i) => (
                       <div
@@ -161,6 +240,15 @@ export function ClinicCalendarScreen({
                         aria-hidden="true"
                       />
                     ))}
+                    {hover?.col === colKey && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-1 flex items-center rounded-md border-[1.5px] border-dashed border-primary bg-card px-2.5 text-caption font-semibold text-primary"
+                        style={{ top: (hover.min - DAY_START_MIN) * PX_PER_MIN, height: SLOT_STEP_MIN * PX_PER_MIN }}
+                      >
+                        + Book {clockLabel(hover.min)}
+                      </div>
+                    )}
                     {appts.data
                       .filter((a) => (col.id === null ? !knownStaff.has(a.staffId ?? "") : a.staffId === col.id))
                       .map((a) => {
@@ -174,7 +262,14 @@ export function ClinicCalendarScreen({
                           <button
                             key={a.id}
                             type="button"
-                            onClick={() => setSelected(a)}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setSelected(a)
+                            }}
+                            onMouseMove={(e) => {
+                              e.stopPropagation()
+                              setHover(null)
+                            }}
                             className={`absolute inset-x-1 overflow-hidden rounded-md px-2.5 py-1 text-left ${
                               dim ? "opacity-50" : ""
                             }`}
@@ -194,22 +289,33 @@ export function ClinicCalendarScreen({
                           </button>
                         )
                       })}
+                    {nowOnGrid && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 h-0.5 bg-primary"
+                        style={{ top: (nowMin - DAY_START_MIN) * PX_PER_MIN - 1 }}
+                      />
+                    )}
                   </div>
                 </div>
-              ))}
+                )
+              })}
             </div>
           </div>
         </SectionCard>
       )}
 
       <BookModal
-        open={bookOpen}
-        onClose={() => setBookOpen(false)}
+        key={bookSeq}
+        open={booking !== null}
+        onClose={() => setBooking(null)}
+        initialTime={booking?.time}
+        initialStaffId={booking?.staffId}
         clinic={clinic}
         date={date}
         tz={tz}
         onBooked={() => {
-          setBookOpen(false)
+          setBooking(null)
           appts.refetch()
         }}
         types={types.data}
@@ -314,10 +420,14 @@ export function ClinicCalendarScreen({
 }
 
 function BookModal({
-  open, onClose, clinic, date, tz, onBooked, types, staff, locationId,
+  open, onClose, initialTime, initialStaffId, clinic, date, tz, onBooked, types, staff, locationId,
 }: {
   open: boolean
   onClose: () => void
+  /** From a tapped slot: its start, "HH:MM". */
+  initialTime?: string
+  /** From a tapped slot: its clinician, "" for Unassigned. */
+  initialStaffId?: string
   clinic: ClinicMembership
   date: string
   tz: string
@@ -332,9 +442,9 @@ function BookModal({
   const [typeId, setTypeId] = useState("")
   // null = not chosen yet: a booking defaults to the first clinician so it
   // doesn't land Unassigned; picking "Unassigned" stores "".
-  const [chosenStaff, setChosenStaff] = useState<string | null>(null)
+  const [chosenStaff, setChosenStaff] = useState<string | null>(initialStaffId ?? null)
   const staffId = chosenStaff ?? staff[0]?.id ?? ""
-  const [time, setTime] = useState("09:00")
+  const [time, setTime] = useState(initialTime ?? "09:00")
   const [note, setNote] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -346,8 +456,9 @@ function BookModal({
     setError(null)
     if (!patientId) return setError("Choose a patient.")
     if (!type) return setError("Choose an appointment type.")
-    const startsAt = new Date(`${date}T${time}:00`)
-    if (Number.isNaN(startsAt.getTime())) return setError("That time is not valid.")
+    if (!/^\d{2}:\d{2}$/.test(time)) return setError("That time is not valid.")
+    // The time is the practice's wall clock, whatever zone this browser is in.
+    const startsAt = zonedDateTime(date, time, tz)
     setBusy(true)
     const res = await createAppointment({
       businessId: clinic.businessId,
@@ -371,7 +482,7 @@ function BookModal({
       open={open}
       onClose={onClose}
       title="Book an appointment"
-      description={`${date} · times are in the practice's timezone (${tz})`}
+      description={`${formatDayLabel(date, tz)} · times are in the practice's timezone (${tz})`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
@@ -429,5 +540,79 @@ function BookModal({
         {error && patientId && <ErrorText>{error}</ErrorText>}
       </div>
     </Modal>
+  )
+}
+
+function ViewChips({ view, onChange }: { view: "agenda" | "grid"; onChange: (v: "agenda" | "grid") => void }) {
+  return (
+    <>
+      <ChoiceChip selected={view === "agenda"} onClick={() => onChange("agenda")} className="min-h-9 px-3">
+        Agenda
+      </ChoiceChip>
+      <ChoiceChip selected={view === "grid"} onClick={() => onChange("grid")} className="min-h-9 px-3">
+        Day grid
+      </ChoiceChip>
+    </>
+  )
+}
+
+/**
+ * The day as a list in time order, for a phone: no sideways scrolling, and
+ * on today a Now line between what has started and what hasn't.
+ */
+function Agenda({
+  appts, tz, now, onOpen,
+}: {
+  /** Sorted by start. */
+  appts: Appointment[]
+  tz: string
+  /** Set on today's date only. */
+  now: Date | null
+  onOpen: (a: Appointment) => void
+}) {
+  const nowAt = now ? nowLineIndex(appts, now) : -1
+  const nowRow = now && (
+    <li key="now" className="flex items-center gap-2 py-1.5">
+      <span className="text-caption font-semibold tabular-nums text-primary">Now {formatTime(now.toISOString(), tz)}</span>
+      <span className="h-0.5 flex-1 rounded-full bg-primary" aria-hidden="true" />
+    </li>
+  )
+  return (
+    <ul className="divide-y divide-border">
+      {appts.map((a, i) => {
+        const minutes = Math.round((new Date(a.endsAt).getTime() - new Date(a.startsAt).getTime()) / 60000)
+        const dim = a.status === "cancelled" || a.status === "no_show"
+        return [
+          i === nowAt ? nowRow : null,
+          <li key={a.id}>
+            <button
+              type="button"
+              onClick={() => onOpen(a)}
+              className={`flex min-h-11 w-full items-start gap-3 rounded-sm py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                dim ? "opacity-50" : ""
+              }`}
+            >
+              <span className="w-12 flex-shrink-0 text-meta font-semibold tabular-nums text-foreground">
+                {formatTime(a.startsAt, tz)}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="text-meta font-semibold text-foreground">{a.patientName}</span>
+                  <Badge variant={STATUS_BADGE[a.status]}>{STATUS_LABEL[a.status]}</Badge>
+                </span>
+                <span className="mt-0.5 block truncate text-caption text-muted-foreground">
+                  {a.customerName} · {a.typeName}
+                </span>
+                <span className="block truncate text-caption text-muted-foreground">
+                  {a.staffName} · {minutes} min
+                </span>
+              </span>
+              <ChevronRight className="mt-0.5 h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
+            </button>
+          </li>,
+        ]
+      })}
+      {nowAt === appts.length ? nowRow : null}
+    </ul>
   )
 }
