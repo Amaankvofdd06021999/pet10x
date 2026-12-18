@@ -92,6 +92,11 @@ export function MyVetsScreen({
   }, [settled, target])
 
   const pending = links.data.length + shareReqs.data.length
+  /* Everything a practice is waiting on the owner for — a link, a share, an
+     estimate — in one block at the top, before the desk code. */
+  const awaitingEstimates = bills.isLoading || bills.error ? 0 : groupBills(bills.data).awaiting.length
+  const needsAnswer = pending + awaitingEstimates > 0
+  const showTop = needsAnswer || notice !== null
 
   async function stopSharing(s: VetShare): Promise<{ error: string | null }> {
     const res = await revokeShare(s.shareId)
@@ -114,74 +119,8 @@ export function MyVetsScreen({
       <IOSNavBar title="My vets" leftAction={onBack ? <NavBackButton onClick={onBack} /> : <span />} />
 
       <div className="flex flex-col gap-9 px-4 pb-24 pt-1 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-12">
-        {/* The code is the one thing people need at the counter, so on a phone
-            it comes first. */}
-        <aside className="flex min-w-0 flex-col gap-4 lg:order-2">
-          <section className="rounded-lg border border-border bg-card p-5">
-            <h2 className="text-title text-foreground">At the desk</h2>
-            <p className="text-meta text-muted-foreground">Read a one-time code to reception</p>
-            {code ? (
-              <div className="my-4 flex items-center justify-center gap-1">
-                <span className="font-headline text-display font-semibold tabular-nums tracking-wide text-foreground">{code}</span>
-                <button
-                  type="button"
-                  aria-label="Copy code"
-                  onClick={() => void navigator.clipboard?.writeText(code)}
-                  className="flex h-11 w-11 items-center justify-center rounded-full text-foreground hover:bg-muted"
-                >
-                  <Copy className="h-5 w-5" aria-hidden="true" />
-                </button>
-              </div>
-            ) : (
-              <div className="mt-4 flex items-center gap-2">
-                <label htmlFor="deskpet" className="sr-only">
-                  Pet
-                </label>
-                <NativeSelect
-                  id="deskpet"
-                  value={codeFor ?? ""}
-                  onChange={(e) => setCodeFor(e.target.value || null)}
-                  className="min-w-0 flex-1"
-                >
-                  <option value="">Choose a pet…</option>
-                  {pets.data.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </NativeSelect>
-                <Button
-                  disabled={!codeFor}
-                  onClick={async () => {
-                    if (!codeFor) return
-                    const res = await createDeskCode(codeFor)
-                    if (res.error) setNotice(res.error)
-                    else setCode(res.code ?? null)
-                  }}
-                >
-                  Get a code
-                </Button>
-              </div>
-            )}
-            <p className="mt-3 text-meta text-muted-foreground">
-              Single use, valid for ten minutes, and only a verified practice can redeem it.
-            </p>
-            {code && (
-              <button
-                type="button"
-                onClick={() => {
-                  setCode(null)
-                  setCodeFor(null)
-                }}
-                className={TEXT_ACTION}
-              >
-                Get another code
-              </button>
-            )}
-          </section>
-        </aside>
-
-        <div className="flex min-w-0 flex-col gap-9">
+        {showTop && (
+          <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
           {notice && (
             <div role="alert" className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-4 text-body text-foreground">
               <span>{notice}</span>
@@ -191,9 +130,10 @@ export function MyVetsScreen({
             </div>
           )}
 
+          {needsAnswer && (
+            <Section title="Needs your answer" subtitle="A practice has asked for something">
           {pending > 0 && (
-            <Section title="Waiting on you" subtitle="A practice has asked for something">
-          <ul className="divide-y divide-border rounded-lg border border-border bg-card px-5">
+          <ul className="mb-4 divide-y divide-border rounded-lg border border-border bg-card px-5">
             {links.data.map((r) => (
               <li key={r.id} className="py-4">
                 <p className="text-body font-semibold text-foreground">
@@ -265,16 +205,89 @@ export function MyVetsScreen({
               </li>
             ))}
           </ul>
+          )}
+          <BillsView bills={bills} part="awaiting" />
             </Section>
           )}
 
+          </div>
+        )}
+
+        {/* The code is the one thing people need at the counter, so on a phone
+            it comes first after anything waiting on an answer. */}
+        <aside className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <section className="rounded-lg border border-border bg-card p-5">
+            <h2 className="text-title text-foreground">At the desk</h2>
+            <p className="text-meta text-muted-foreground">Read a one-time code to reception</p>
+            {code ? (
+              <div className="my-4 flex items-center justify-center gap-1">
+                <span className="font-headline text-display font-semibold tabular-nums tracking-wide text-foreground">{code}</span>
+                <button
+                  type="button"
+                  aria-label="Copy code"
+                  onClick={() => void navigator.clipboard?.writeText(code)}
+                  className="flex h-11 w-11 items-center justify-center rounded-full text-foreground hover:bg-muted"
+                >
+                  <Copy className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
+            ) : (
+              <div className="mt-4 flex items-center gap-2">
+                <label htmlFor="deskpet" className="sr-only">
+                  Pet
+                </label>
+                <NativeSelect
+                  id="deskpet"
+                  value={codeFor ?? ""}
+                  onChange={(e) => setCodeFor(e.target.value || null)}
+                  className="min-w-0 flex-1"
+                >
+                  <option value="">Choose a pet…</option>
+                  {pets.data.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+                <Button
+                  disabled={!codeFor}
+                  onClick={async () => {
+                    if (!codeFor) return
+                    const res = await createDeskCode(codeFor)
+                    if (res.error) setNotice(res.error)
+                    else setCode(res.code ?? null)
+                  }}
+                >
+                  Get a code
+                </Button>
+              </div>
+            )}
+            <p className="mt-3 text-meta text-muted-foreground">
+              Single use, valid for ten minutes, and only a verified practice can redeem it.
+            </p>
+            {code && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCode(null)
+                  setCodeFor(null)
+                }}
+                className={TEXT_ACTION}
+              >
+                Get another code
+              </button>
+            )}
+          </section>
+        </aside>
+
+        <div className={`flex min-w-0 flex-col gap-9 lg:col-start-1 ${showTop ? "lg:row-start-2" : "lg:row-start-1"}`}>
           <Section
             id="vets-visits"
             title="Appointments"
             action={
-              <button type="button" onClick={() => setBookOpen(true)} className={TEXT_ACTION}>
+              <Button size="sm" variant="secondary" onClick={() => setBookOpen(true)} className="flex-shrink-0">
                 Book with a vet
-              </button>
+              </Button>
             }
           >
             {appts.isLoading ? (
@@ -309,7 +322,7 @@ export function MyVetsScreen({
           </Section>
 
           <div id="vets-bills" className="scroll-mt-20">
-            <BillsView bills={bills} />
+            <BillsView bills={bills} part="others" />
           </div>
 
           <Section
@@ -444,10 +457,19 @@ export function MyVetsScreen({
  * being asked to agree to them — and can be approved or declined. Declining
  * needs a note: the practice reads it to know what to change.
  */
-function BillsView({ bills }: { bills: ReturnType<typeof useMyInvoices> }) {
+function BillsView({
+  bills,
+  part,
+}: {
+  bills: ReturnType<typeof useMyInvoices>
+  /** "awaiting": the estimates waiting on the owner, inside "Needs your answer". "others": every other bill. */
+  part: "awaiting" | "others"
+}) {
   const [approving, setApproving] = useState<OwnerBill | null>(null)
   const [declining, setDeclining] = useState<OwnerBill | null>(null)
 
+  // Loading, a failed read and the empty line are said once, by the bills part.
+  if (part === "awaiting" && (bills.isLoading || bills.error || bills.data.length === 0)) return null
   if (bills.isLoading) return <Spinner label="Loading bills" />
   if (bills.error) return <LoadError message={bills.error} onRetry={bills.refetch} />
   if (bills.data.length === 0) {
@@ -459,6 +481,7 @@ function BillsView({ bills }: { bills: ReturnType<typeof useMyInvoices> }) {
   }
 
   const { awaiting, others } = groupBills(bills.data)
+  if ((part === "awaiting" ? awaiting : others).length === 0) return null
 
   /* Both dialogs keep a failure on screen, so only success toasts. */
   async function approve(b: OwnerBill): Promise<{ error: string | null }> {
@@ -479,8 +502,10 @@ function BillsView({ bills }: { bills: ReturnType<typeof useMyInvoices> }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {awaiting.length > 0 && (
-        <Section title="Estimates to approve" subtitle="Your practice is waiting for your go-ahead">
+      {part === "awaiting" && (
+        <div>
+          <h3 className="text-body font-semibold text-foreground">Estimates to approve</h3>
+          <p className="mb-3 text-meta text-muted-foreground">Your practice is waiting for your go-ahead</p>
           <ul className="flex flex-col gap-2">
             {awaiting.map((b) => (
               <BillRow
@@ -500,9 +525,9 @@ function BillsView({ bills }: { bills: ReturnType<typeof useMyInvoices> }) {
               />
             ))}
           </ul>
-        </Section>
+        </div>
       )}
-      {others.length > 0 && (
+      {part === "others" && (
         <Section title="Bills">
           <ul className="flex flex-col gap-2">
           {others.map((b) => (

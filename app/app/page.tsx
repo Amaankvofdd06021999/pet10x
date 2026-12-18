@@ -174,6 +174,12 @@ function AppContent() {
      & Records lands on Documents. Set on EVERY navigation, so a tab asked for
      once never sticks to the next visit. */
   const [screenTab, setScreenTab] = useState<string | undefined>(undefined)
+  /* Which past conversation the assistant opens on, from its "Recent" list.
+   * It rides the third navigation parameter, which for every screen but the
+   * tracker is otherwise unused; its own state for the same reason as
+   * `selectedCaseId`. The URL cannot carry it (`canonicalRoute` drops it), so
+   * a refresh reopens Ask on its empty state; Back and Forward restore it. */
+  const [aiThreadId, setAiThreadId] = useState<string | undefined>(undefined)
 
   /* THE URL IS THE SCREEN (lib/app-route.ts).
    *
@@ -233,6 +239,9 @@ function AppContent() {
    * first read of the URL all come through here. Setters only, so it is stable. */
   const applyScreen = useCallback((screen: string, id?: string, petId?: string, tab?: string) => {
     setScreenTab(tab)
+    // For the assistant the third parameter is a thread, not a pet. Cleared
+    // when absent, so Ask never reopens a thread from an earlier visit.
+    if (screen === "ai-chat") setAiThreadId(petId)
     if (screen === "business-detail") setSelectedBusinessId(id)
     // For the tracker the id is a care kind, not a pet — a Today's Care tile
     // says which tab to land on.
@@ -576,7 +585,17 @@ function AppContent() {
               initialPetId={carePetId}
             />
           ) : currentScreen === "ai-chat" ? (
-            <AiChatScreen onBack={handleBack} petId={selectedPetId} />
+            /* Keyed on the thread so opening one from "Recent" starts a fresh
+               screen and Back returns to the list. Opened bare — the tab bar or
+               the sidebar — Ask is a tab and shows no Back. */
+            <AiChatScreen
+              key={aiThreadId ?? "new"}
+              onBack={handleBack}
+              petId={selectedPetId}
+              threadId={aiThreadId}
+              onOpenThread={(thread) => handleNavigate("ai-chat", undefined, thread)}
+              showBack={!!selectedPetId || !!aiThreadId}
+            />
           ) : currentScreen === "link-building" ? (
             <LinkBuildingScreen onBack={handleBack} />
           ) : currentScreen === "business-detail" ? (
@@ -586,7 +605,7 @@ function AppContent() {
           ) : currentScreen === "shop" ? (
             <ShopScreen onBack={handleBack} />
           ) : currentScreen === "my-bookings" ? (
-            <MyBookingsScreen onBack={handleBack} />
+            <MyBookingsScreen onBack={handleBack} onNavigate={handleNavigate} />
           ) : currentScreen === "accommodations" ? (
             /* Above the persona split, beside `report`, `shop` and
                `building-rules`: a manager opens the same screen their residents

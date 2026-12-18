@@ -1,6 +1,6 @@
 "use client"
 
-import { Badge } from "@/components/ui/badge"
+import { Badge, TONE_VARIANT } from "@/components/ui/badge"
 import { ErrorText } from "@/components/ui/error-text"
 import { Button } from "@/components/ui/button"
 import { useState } from "react"
@@ -23,6 +23,9 @@ import { formatPrice } from "@/lib/data/business"
 import { bookingContactState } from "@/lib/data/business-contact"
 import { userError } from "@/lib/user-error"
 import { ContactLinks } from "@/components/screens/shared/contact-links"
+import { useMyVetAppointments, type OwnerAppointment } from "@/lib/data/owner-vets"
+import { appointmentLabel, appointmentTone } from "@/lib/data/appointment-labels"
+import { isVetVisitUpcoming, orderForTab } from "@/lib/booking-list"
 import { Loader2, Star, Inbox } from "lucide-react"
 
 const STATUS_VARIANT: Record<BookingStatus, "warning" | "brand" | "info" | "success" | "danger" | "idle"> = {
@@ -49,10 +52,45 @@ const TEXT_ACTION =
 /** Still to happen: not finished, not called off. */
 const isUpcoming = (s: BookingStatus) => s === "requested" || s === "confirmed" || s === "in_progress"
 
-export function MyBookingsScreen({ onBack }: { onBack: () => void }) {
-  const { data: bookings, isLoading, refetch } = useMyBookings()
+const formatWhen = (at: string) =>
+  new Date(at).toLocaleString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  })
+
+/** One row of the list: a service booking, or a vet visit read the way My vets reads it. */
+type Row =
+  | { kind: "service"; id: string; at: string | null; booking: CustomerBooking }
+  | { kind: "vet"; id: string; at: string | null; visit: OwnerAppointment }
+
+export function MyBookingsScreen({
+  onBack,
+  onNavigate,
+}: {
+  onBack: () => void
+  onNavigate?: (screen: string, id?: string, petId?: string, tab?: string) => void
+}) {
+  const { data: bookings, isLoading: bookingsLoading, refetch } = useMyBookings()
+  /* Vet visits live in the vet scheduler, not the service catalog, but they
+     are bookings all the same: one list, each marked "Vet". Changing one
+     still happens in My vets. */
+  const vetVisits = useMyVetAppointments()
+  const isLoading = bookingsLoading || vetVisits.isLoading
   const [tab, setTab] = useState<"upcoming" | "past">("upcoming")
-  const shown = bookings.filter((b) => isUpcoming(b.status) === (tab === "upcoming"))
+  const shown = orderForTab<Row>(
+    [
+      ...bookings
+        .filter((b) => isUpcoming(b.status) === (tab === "upcoming"))
+        .map((b): Row => ({ kind: "service", id: b.id, at: b.scheduledFor, booking: b })),
+      ...vetVisits.data
+        .filter((a) => isVetVisitUpcoming(a.status) === (tab === "upcoming"))
+        .map((a): Row => ({ kind: "vet", id: a.id, at: a.startsAt, visit: a })),
+    ],
+    tab,
+  )
   const [busy, setBusy] = useState<string | null>(null)
   const [reviewing, setReviewing] = useState<CustomerBooking | null>(null)
   const [cancelling, setCancelling] = useState<CustomerBooking | null>(null)
@@ -94,13 +132,19 @@ export function MyBookingsScreen({ onBack }: { onBack: () => void }) {
           <div className="flex justify-center py-16">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
-        ) : bookings.length === 0 ? (
+        ) : bookings.length === 0 && vetVisits.data.length === 0 ? (
           <div className="rounded-lg border border-border bg-card p-8 text-center">
             <Inbox className="mx-auto h-7 w-7 text-muted-foreground" />
             <p className="mt-3 text-title text-foreground">No bookings yet</p>
             <p className="mt-1 text-meta text-muted-foreground">
               Book groomers and walkers in Services. Vet appointments are under My vets.
             </p>
+            {onNavigate && (
+              <Button onClick={() => onNavigate("services")} className="mt-4">
+                Find a service
+              </Button>
+            )}
+            {vetVisits.error && <p className="mt-3 text-meta text-muted-foreground">{vetVisits.error}</p>}
           </div>
         ) : (
           <>
@@ -113,13 +157,48 @@ export function MyBookingsScreen({ onBack }: { onBack: () => void }) {
                 { id: "past", label: "Past" },
               ]}
             />
+            {/* Service bookings still show when vet visits fail to load. */}
+            {vetVisits.error && <p className="mt-4 text-meta text-muted-foreground">{vetVisits.error}</p>}
             {shown.length === 0 && (
               <p className="py-10 text-center text-body text-muted-foreground">
                 {tab === "upcoming" ? "Nothing coming up." : "No past bookings."}
               </p>
             )}
             <div className="mt-5 flex flex-col gap-3">
-              {shown.map((b) => {
+              {shown.map((row) => {
+                if (row.kind === "vet") {
+                  const a = row.visit
+                  return (
+                    <div key={`vet-${a.id}`} className="rounded-lg border border-border bg-card">
+                      <div className="flex items-start gap-4 p-4">
+                        <BusinessImage category="Veterinary" sizes="88px" className="h-[88px] w-[88px] flex-shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant="info">Vet</Badge>
+                            <Badge variant={TONE_VARIANT[appointmentTone(a.status)]}>{appointmentLabel(a.status)}</Badge>
+                          </span>
+                          <p className="mt-0.5 text-body font-semibold text-foreground">
+                            {a.reason?.trim() || "Vet visit"}
+                            {a.petName ? ` for ${a.petName}` : ""}
+                          </p>
+                          <p className="text-meta text-muted-foreground">{formatWhen(a.startsAt)}</p>
+                          <p className="text-meta text-muted-foreground">{a.businessName}</p>
+                        </div>
+                      </div>
+                      {onNavigate && (
+                        <div className="border-t border-border px-4 py-3">
+                          <button
+                            onClick={() => onNavigate("my-vets", undefined, undefined, "visits")}
+                            className={TEXT_ACTION}
+                          >
+                            Manage in My vets
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )
+                }
+                const b = row.booking
                 const canCancel = b.status === "requested" || b.status === "confirmed"
                 const canReview = (b.status === "completed" || b.status === "paid") && b.businessId
                 return (
@@ -133,15 +212,7 @@ export function MyBookingsScreen({ onBack }: { onBack: () => void }) {
                           {b.petName ? ` for ${b.petName}` : ""}
                         </p>
                         {b.scheduledFor && (
-                          <p className="text-meta text-muted-foreground">
-                            {new Date(b.scheduledFor).toLocaleString(undefined, {
-                              weekday: "short",
-                              month: "short",
-                              day: "numeric",
-                              hour: "numeric",
-                              minute: "2-digit",
-                            })}
-                          </p>
+                          <p className="text-meta text-muted-foreground">{formatWhen(b.scheduledFor)}</p>
                         )}
                         <p className="text-meta text-muted-foreground">
                           {b.businessName}, {formatPrice(b.amount * 100, b.currency)}
@@ -234,11 +305,13 @@ function ReviewSheet({
   onClose: () => void
   onDone: () => void
 }) {
-  const [rating, setRating] = useState(5)
+  // No stars until the person picks some: a default of five put words in their mouth.
+  const [rating, setRating] = useState(0)
   const [comment, setComment] = useState("")
   const [busy, setBusy] = useState(false)
 
   async function submit() {
+    if (rating < 1) return
     setBusy(true)
     const { error } = await submitReview({
       businessId: booking.businessId,
@@ -269,7 +342,13 @@ function ReviewSheet({
 
         <div className="mt-4 flex justify-center gap-2">
           {[1, 2, 3, 4, 5].map((i) => (
-            <button key={i} onClick={() => setRating(i)} aria-label={`${i} star${i === 1 ? "" : "s"}`}>
+            <button
+              key={i}
+              onClick={() => setRating(i)}
+              aria-label={`${i} star${i === 1 ? "" : "s"}`}
+              aria-pressed={i <= rating}
+              className="flex min-h-11 min-w-11 items-center justify-center"
+            >
               <Star className={`h-9 w-9 ${i <= rating ? "fill-foreground text-foreground" : "text-muted-foreground"}`} />
             </button>
           ))}
@@ -288,7 +367,7 @@ function ReviewSheet({
           <Button variant="secondary" onClick={onClose} className="flex-1">
             Not now
           </Button>
-          <Button onClick={submit} disabled={busy} className="flex-1">
+          <Button onClick={submit} disabled={busy || rating < 1} className="flex-1">
             {busy && <Loader2 className="h-4 w-4 animate-spin" />} Post review
           </Button>
         </div>

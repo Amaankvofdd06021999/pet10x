@@ -9,8 +9,6 @@ import { CitationList } from "./citation-list"
 import { EmergencyCard } from "./emergency-card"
 import type { ChatTurn } from "@/lib/ai/client"
 
-const DISCLAIMER = "Pet10x gives general information, not veterinary advice. For anything urgent, call your vet."
-
 export function MessageBubble({ turn }: { turn: ChatTurn }) {
   if (turn.role === "user") return <UserBubble turn={turn} />
   return <AssistantBubble turn={turn} />
@@ -62,11 +60,9 @@ function AssistantBubble({ turn }: { turn: ChatTurn }) {
         </div>
       )}
 
+      {/* No disclaimer under each answer: the composer says it once, always
+          in view (ai-chat-screen.tsx). */}
       <CitationList citations={turn.citations} />
-
-      {turn.content && !turn.streaming && !turn.error && (
-        <p className="mt-3 text-meta text-muted-foreground">{DISCLAIMER}</p>
-      )}
     </div>
   )
 }

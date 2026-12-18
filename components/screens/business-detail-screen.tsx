@@ -67,6 +67,11 @@ export function BusinessDetailScreen({
   const today = biz.hours?.[DAY_KEYS[(new Date().getDay() + 6) % 7]]
   const bookVet = () => onNavigate?.("my-vets", biz.id, undefined, "visits")
   const canBook = clinic ? !!onNavigate : active.length > 0
+  /* The bar's Book takes you to where booking happens — the service list, or
+     a practice's one "Book an appointment" — rather than silently picking the
+     first service for you. */
+  const toBooking = () =>
+    document.getElementById("business-book")?.scrollIntoView({ behavior: "smooth", block: "start" })
   const bookingBar = (
     <>
       <div className="min-w-0 flex-1">
@@ -77,7 +82,7 @@ export function BusinessDetailScreen({
           {biz.openNow ? (today ? `Open until ${today.close}` : "Open now") : "Closed"}
         </p>
       </div>
-      <Button className="flex-shrink-0 px-7" onClick={() => (clinic ? bookVet() : setBooking(active[0]))}>
+      <Button className="flex-shrink-0 px-7" onClick={toBooking}>
         Book
       </Button>
     </>
@@ -168,7 +173,7 @@ export function BusinessDetailScreen({
             </div>
 
             {clinic && (
-              <section>
+              <section id="business-book" className="scroll-mt-4">
                 <h2 className="text-title text-foreground">Book a vet visit</h2>
                 <p className="mt-1 text-meta text-muted-foreground">
                   Pick a real time from {biz.name}&apos;s calendar. They confirm it, and it shows under My vets.
@@ -180,7 +185,7 @@ export function BusinessDetailScreen({
             )}
 
             {/* Bookable catalog. For a practice, a price list (booking is above). */}
-            <section>
+            <section id={clinic ? undefined : "business-book"} className="scroll-mt-4">
               <h2 className="mb-2 text-title text-foreground">{clinic ? "Prices" : "Services"}</h2>
               {active.length === 0 ? (
                 <p className="text-body text-muted-foreground">This business hasn&apos;t published a service list yet.</p>
@@ -331,7 +336,10 @@ function BookSheet({
   const { data: pets } = usePets()
   const [serviceId, setServiceId] = useState(initial.id)
   const service = services.find((s) => s.id === serviceId) ?? initial
-  const [petId, setPetId] = useState<string>("")
+  /* `null` until the person picks: with one pet, that pet is the answer, so
+     it is chosen for them rather than "Not specified". */
+  const [pickedPetId, setPetId] = useState<string | null>(null)
+  const petId = pickedPetId ?? (pets.length === 1 ? pets[0].id : "")
   const [slot, setSlot] = useState(defaultSlot())
   const [note, setNote] = useState("")
   const [busy, setBusy] = useState(false)
