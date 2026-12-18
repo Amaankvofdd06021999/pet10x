@@ -57,7 +57,7 @@ export const TAB_ROOTS: ReadonlySet<ScreenKey> = new Set<ScreenKey>([
  * (`DETAIL_TABS` in pet-detail-screen, the `lost | events | feed` check in
  * community-screen), so a URL can round-trip any tab the app pushes.
  */
-const SETTINGS_TABS = ["bylaws", "fines", "rules", "staff"] as const
+const SETTINGS_TABS = ["bylaws", "fines", "rules", "staff", "compliance"] as const
 
 const SCREEN_TABS: Partial<Record<ScreenKey, readonly string[]>> = {
   ...TAB_BEARING,
