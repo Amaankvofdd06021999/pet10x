@@ -365,7 +365,7 @@ export function SignInScreen({
           <div className="px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-6">
             <BrandLogo className="h-11" />
             <h1 className="mt-4 text-display text-foreground">Welcome to Pet10x</h1>
-            <p className="mt-1 text-body text-muted-foreground">Pet governance &amp; community for your building</p>
+            <p className="mt-1 text-body text-muted-foreground">Everything for life with pets in your building</p>
             <div className="mt-6 flex flex-col gap-3">
               <Button size="lg" onClick={() => openForm("signup")}>
                 Create account
@@ -397,7 +397,7 @@ export function SignInScreen({
         <h1 className="text-display text-foreground">
           {!supabaseEnabled ? "Welcome to Pet10x" : mode === "signup" ? "Create your account" : "Sign in"}
         </h1>
-        <p className="mb-6 mt-1 text-body text-muted-foreground">Pet governance &amp; community for your building</p>
+        <p className="mb-6 mt-1 text-body text-muted-foreground">Everything for life with pets in your building</p>
         {notice}
 
         {supabaseEnabled ? (

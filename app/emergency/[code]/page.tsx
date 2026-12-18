@@ -20,6 +20,8 @@ import { Button } from "@/components/ui/button"
 import {
   fetchEmergencyDirectory,
   isCaution,
+  likelyHomeCount,
+  orderFloorsForResponders,
   type EmergencyDirectory,
   type EmergencyPet,
 } from "@/lib/data/emergency"
@@ -41,7 +43,9 @@ export default function EmergencyPage({ params }: { params: Promise<{ code: stri
   const [checked, setChecked] = useState(false)
   const [retrying, setRetrying] = useState(false)
   const [remaining, setRemaining] = useState(0)
-  const [openFloor, setOpenFloor] = useState<number | null>(null)
+  // Null until the responder touches a floor: until then the caution floors are the open ones.
+  const [openFloors, setOpenFloors] = useState<Set<number> | null>(null)
+  const [disclaimerOpen, setDisclaimerOpen] = useState(false)
 
   const load = useCallback(async () => {
     const res = await fetchEmergencyDirectory(code)
@@ -136,6 +140,21 @@ export default function EmergencyPage({ params }: { params: Promise<{ code: stri
   const clock = `${hh}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`
   const urgent = remaining < 15 * 60
 
+  const floors = orderFloorsForResponders(data.floors)
+  const allPets = floors.flatMap((f) => f.units.flatMap((u) => u.pets))
+  const homeCount = likelyHomeCount(allPets)
+  const cautionCount = allPets.filter((p) => isCaution(p.notes)).length
+  const cautionFloors = floors.filter((f) => f.units.some((u) => u.pets.some((p) => isCaution(p.notes))))
+  const open = openFloors ?? new Set(cautionFloors.map((f) => f.floor))
+  const allOpen = floors.length > 0 && floors.every((f) => open.has(f.floor))
+
+  function toggleFloor(n: number) {
+    const next = new Set(open)
+    if (next.has(n)) next.delete(n)
+    else next.add(n)
+    setOpenFloors(next)
+  }
+
   return (
     <div className="min-h-dvh bg-background">
       <header className="sticky top-0 z-50 border-b border-border bg-background/95 pt-safe backdrop-blur-xl">
@@ -184,6 +203,15 @@ export default function EmergencyPage({ params }: { params: Promise<{ code: stri
           )}
         </section>
 
+        <section className="mb-3">
+          <p className="text-title text-foreground">
+            &asymp; {homeCount} pet{homeCount !== 1 ? "s" : ""} likely home &middot;{" "}
+            <span className={cautionCount > 0 ? "text-destructive" : undefined}>
+              {cautionCount} need{cautionCount === 1 ? "s" : ""} caution
+            </span>
+          </p>
+        </section>
+
         <section className="mb-4">
           <div className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-border bg-border">
             <Tally value={data.totals.total} label="Total pets" />
@@ -192,20 +220,49 @@ export default function EmergencyPage({ params }: { params: Promise<{ code: stri
           </div>
         </section>
 
-        <section className="mb-8">
+        <section className="mb-6">
           <div className="flex gap-3 rounded-lg border border-border bg-card p-4">
             <Info className="h-5 w-5 flex-shrink-0 text-destructive" />
             <p className="text-meta text-foreground">
-              Supplementary information only. Not a life-safety system. Pet presence is based on last known status and
-              may not reflect reality. Always follow standard fire and rescue protocols.
+              Supplementary information only.
+              {disclaimerOpen ? (
+                <>
+                  {" "}
+                  Not a life-safety system. Pet presence is based on last known status and may not reflect reality.
+                  Always follow standard fire and rescue protocols.
+                </>
+              ) : (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    onClick={() => setDisclaimerOpen(true)}
+                    aria-expanded={false}
+                    className="-my-3 inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4"
+                  >
+                    More
+                  </button>
+                </>
+              )}
             </p>
           </div>
         </section>
 
         <section>
-          <h2 className="mb-3 text-title text-foreground">Floor-by-floor pet presence</h2>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-title text-foreground">Floor-by-floor pet presence</h2>
+            {floors.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setOpenFloors(allOpen ? new Set() : new Set(floors.map((f) => f.floor)))}
+                className="min-h-11 flex-shrink-0 rounded-md px-2 text-meta font-semibold text-foreground underline underline-offset-4"
+              >
+                {allOpen ? "Collapse all" : "Expand all"}
+              </button>
+            )}
+          </div>
 
-          {data.floors.length === 0 ? (
+          {floors.length === 0 ? (
             <div className="rounded-lg border border-border bg-card p-8 text-center">
               <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-muted">
                 <PawPrint className="h-6 w-6 text-muted-foreground" />
@@ -217,15 +274,15 @@ export default function EmergencyPage({ params }: { params: Promise<{ code: stri
             </div>
           ) : (
             <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-              {data.floors.map((floor) => {
+              {floors.map((floor) => {
                 const pets = floor.units.flatMap((u) => u.pets)
-                const isOpen = openFloor === floor.floor
+                const isOpen = open.has(floor.floor)
                 const hasCaution = pets.some((p) => isCaution(p.notes))
 
                 return (
                   <div key={floor.floor}>
                     <button
-                      onClick={() => setOpenFloor(isOpen ? null : floor.floor)}
+                      onClick={() => toggleFloor(floor.floor)}
                       aria-expanded={isOpen}
                       className="flex w-full items-center gap-3 px-4 py-4 text-left active:bg-muted"
                     >

@@ -26,13 +26,23 @@ import { GuestReportScreen } from "@/components/screens/guest-report-screen"
  * another is usually not a resident and has nothing to sign in with.
  */
 function ReportContent() {
-  const { guestSession } = useAuth()
+  const { guestSession, signOut } = useAuth()
   const [view, setView] = useState<"choose" | "search" | "code" | "municipal">("choose")
   const [building, setBuilding] = useState<PublicBuilding | null>(null)
 
   // Derived, not stored: exiting the report clears the guest session, and this
   // returns to the chooser without a second piece of state to keep in step.
-  if (guestSession) return <GuestReportScreen />
+  if (guestSession) {
+    return (
+      <GuestReportScreen
+        // Leaving the guest session drops back to this page, on the municipal form.
+        onMunicipal={() => {
+          setView("municipal")
+          void signOut()
+        }}
+      />
+    )
+  }
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
@@ -321,8 +331,10 @@ function BuildingCodeStep({
         Continue
       </Button>
 
+      {/* The public search carries no contact details for a building, so the
+          honest pointer is the office itself rather than a manager's name. */}
       <p className="mt-5 text-meta text-muted-foreground">
-        Don&apos;t have the code? You can still{" "}
+        Don&apos;t have the code? Ask your building&apos;s management office for the code. You can still{" "}
         {/* Goes to the municipal form, not back to the chooser — the sentence
             offers a destination, so the link should be one. */}
         <button onClick={onMunicipal} className="font-semibold text-foreground underline underline-offset-2">

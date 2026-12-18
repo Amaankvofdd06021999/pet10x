@@ -55,6 +55,30 @@ export function isCaution(notes: string | null): boolean {
   return /aggress|caution|bite|reactive|muzzle|nervous/i.test(notes)
 }
 
+function floorHasCaution(floor: EmergencyFloor): boolean {
+  return floor.units.some((u) => u.pets.some((p) => isCaution(p.notes)))
+}
+
+/**
+ * The order a responder should read floors in: any floor with a caution pet
+ * first, then from the top down. Returns a new array.
+ */
+export function orderFloorsForResponders(floors: EmergencyFloor[]): EmergencyFloor[] {
+  return [...floors].sort((a, b) => {
+    const caution = Number(floorHasCaution(b)) - Number(floorHasCaution(a))
+    return caution || b.floor - a.floor
+  })
+}
+
+/**
+ * How many pets are probably in the building right now. Only a pet whose own
+ * status says "home" counts; away, at the vet, on vacation or anything else
+ * does not.
+ */
+export function likelyHomeCount(pets: EmergencyPet[]): number {
+  return pets.filter((p) => p.status === "home").length
+}
+
 /**
  * Fetch the directory for a token. Only the server's own answer that the token
  * is unknown, expired or revoked (`valid: false`) is "denied" — the caller

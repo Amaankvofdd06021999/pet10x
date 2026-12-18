@@ -31,7 +31,8 @@ export default function SetPasswordPage() {
       return
     }
     let unsub: (() => void) | undefined
-    const timer = setTimeout(() => setStatus((s) => (s === "verifying" ? "invalid" : s)), 5000)
+    // 15 s, not 5: a slow network exchanging the code is not an expired link.
+    const timer = setTimeout(() => setStatus((s) => (s === "verifying" ? "invalid" : s)), 15_000)
     ;(async () => {
       const code = new URL(window.location.href).searchParams.get("code")
       if (code) {
@@ -109,7 +110,7 @@ export default function SetPasswordPage() {
             <p className="mt-2 text-body text-muted-foreground">
               This link is no longer valid. Request a new invite or password reset.
             </p>
-            <Button variant="secondary" onClick={() => router.replace("/app")} className="mt-5 w-full">
+            <Button variant="secondary" onClick={() => router.replace("/login")} className="mt-5 w-full">
               Back to sign in
             </Button>
           </div>

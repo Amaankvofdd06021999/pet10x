@@ -24,7 +24,14 @@ import { myBuildingCode } from "@/lib/data/municipal"
  * second, flatter form of its own, and that fork is why the evidence step only
  * ever existed on the guest side.
  */
-export function ReportScreen({ onBack }: { onBack: () => void }) {
+export function ReportScreen({
+  onBack,
+  onNavigate,
+}: {
+  onBack: () => void
+  /** Lets an unlinked resident go straight to linking their building. */
+  onNavigate?: (screen: string) => void
+}) {
   const [view, setView] = useState<"choose" | "building" | "municipal">("choose")
   const [building, setBuilding] = useState<{ code: string; name: string } | null>(null)
   const [loading, setLoading] = useState(true)
@@ -73,6 +80,7 @@ export function ReportScreen({ onBack }: { onBack: () => void }) {
           defaultAnonymous
           onBack={() => setView("choose")}
           onDone={onBack}
+          onMunicipal={() => setView("municipal")}
         />
       </div>
     )
@@ -89,7 +97,12 @@ export function ReportScreen({ onBack }: { onBack: () => void }) {
         {view === "choose" && (
           <ReportChooser
             buildingName={building?.name ?? null}
+            needsLink={!building && onNavigate !== undefined}
             onBuilding={() => {
+              if (!building && onNavigate) {
+                onNavigate("link-building")
+                return
+              }
               if (!building) {
                 toast.error("You're not linked to a building yet", {
                   description: "Join one with a building code, or report to your municipality instead.",

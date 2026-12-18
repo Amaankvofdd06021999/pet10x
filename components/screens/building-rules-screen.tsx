@@ -72,6 +72,7 @@ import { useAuth } from "@/lib/auth-context"
 import { useMyBuildingLink, usePets } from "@/lib/data/live"
 import { useMyCompleteness } from "@/lib/data/completeness"
 import { requirementStatus } from "@/lib/data/building-rules-status"
+import { missingByPet, unmetFirst } from "@/lib/data/building-rules-missing"
 import { useMyBuildingRules, useBuildingPetRules } from "@/lib/data/building-rules-live"
 import {
   groupByCategory,
@@ -139,7 +140,15 @@ export function BuildingRulesScreen({
   const [filter, setFilter] = useState<BuildingRuleCategory | "all">("all")
 
   const groups = useMemo(() => groupByCategory(rules), [rules])
-  const requirements = useMemo(() => readRequirements(petRules), [petRules])
+  /* Unmet requirements first, so what needs doing is at the top of the list. */
+  const requirements = useMemo(() => {
+    const all = readRequirements(petRules)
+    return showPetStatus ? unmetFirst(all, pets, gaps) : all
+  }, [petRules, showPetStatus, pets, gaps])
+  const missing = useMemo(
+    () => (showPetStatus ? missingByPet(requirements, pets, gaps) : []),
+    [requirements, showPetStatus, pets, gaps],
+  )
   const shown = filter === "all" ? groups : groups.filter((g) => g.category === filter)
 
   /* `authLoading` is in here because the manager's building comes from the
@@ -169,14 +178,26 @@ export function BuildingRulesScreen({
           <NoBuilding onNavigate={onNavigate} pending={link?.status === "pending"} />
         ) : (
           <>
-            <Image
-              src="/site/maple-house.webp"
-              alt=""
-              width={1200}
-              height={600}
-              sizes="(min-width: 768px) 700px, 100vw"
-              className="mb-7 aspect-[2/1] w-full rounded-lg object-cover"
-            />
+            {/* What is missing leads, with the one tap that fixes it. */}
+            {missing.length > 0 && (
+              <ul className="mb-7 divide-y divide-border rounded-lg border border-border bg-card">
+                {missing.map(({ pet, count, first }) => (
+                  <li key={pet.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                    <p className="min-w-0 text-body font-semibold text-foreground">
+                      {`${count} thing${count !== 1 ? "s" : ""} missing for ${pet.name}`}
+                    </p>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => onNavigate?.(first.target.screen, first.target.id, undefined, first.target.tab)}
+                      aria-label={`Add what is missing for ${pet.name}`}
+                    >
+                      Add
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
 
             {/* SECTION 1 — machine-checked. */}
             <section className="mb-9">
@@ -314,6 +335,16 @@ export function BuildingRulesScreen({
                 </>
               )}
             </section>
+
+            {/* The photo is decoration, so it comes last. */}
+            <Image
+              src="/site/maple-house.webp"
+              alt=""
+              width={1200}
+              height={600}
+              sizes="(min-width: 768px) 700px, 100vw"
+              className="mt-9 aspect-[2/1] w-full rounded-lg object-cover"
+            />
           </>
         )}
       </main>

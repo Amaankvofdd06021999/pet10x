@@ -44,9 +44,9 @@ import { toast } from "sonner"
 import { useMyCases, fileDispute } from "@/lib/data/live"
 import { useMyNotices } from "@/lib/data/clinic/notices"
 import { stampOf } from "@/lib/data/case-timeline"
-import { longDate } from "@/lib/dates"
+import { longDate, shortDate } from "@/lib/dates"
 import { STAGE_LABEL, isTerminal } from "@/lib/data/violations"
-import { DISPUTE_WINDOW_DAYS, canDispute, describeWhyNot, disputeDeadline } from "@/lib/data/disputes"
+import { DISPUTE_WINDOW_DAYS, canDispute, describeWhyNot, disputeDeadline, owedSummary } from "@/lib/data/disputes"
 import type { ResidentCase, ViolationStage } from "@/lib/data/types"
 import {
   Check,
@@ -194,8 +194,6 @@ export function MyCasesScreen({
           </div>
         )}
 
-        <NoticesReceived />
-
         {!isLoading && !error && cases.length === 0 && (
           <div className="rounded-lg border border-border bg-card p-8 text-center">
             <ShieldCheck className="mx-auto h-7 w-7 text-success" />
@@ -223,6 +221,9 @@ export function MyCasesScreen({
             </div>
           </>
         )}
+
+        {/* The paperwork behind the cases sits under them: what is open comes first. */}
+        <NoticesReceived />
 
         {closed.length > 0 && (
           <>
@@ -290,6 +291,14 @@ function CaseCard({
     alreadyDisputedThisStage: disputeThisStage !== null,
   })
 
+  /* What is owed and by when, on the closed card, so nobody has to open it to find out. */
+  const owed = owedSummary(c.fines)
+  const summary = [
+    owed && `${owed.partlyPaid ? "Up to " : ""}${money(owed.amountCents, owed.currency)} owed`,
+    owed?.dueOn && `due ${shortDate(owed.dueOn)}`,
+    !openDispute && verdict.ok && `Appeal by ${shortDate(disputeDeadline(c.anchorIso))}`,
+  ].filter(Boolean)
+
   return (
     <div className="overflow-hidden rounded-lg card-raised">
       <button onClick={onToggle} aria-expanded={open} className="block w-full p-5 text-left">
@@ -307,6 +316,11 @@ function CaseCard({
           {c.type}
         </span>
         {c.petName && <span className="block text-meta text-muted-foreground">{c.petName}</span>}
+        {summary.length > 0 && (
+          <span className="mt-1.5 block text-meta font-semibold tabular-nums text-foreground">
+            {summary.join(" · ")}
+          </span>
+        )}
       </button>
 
       {open && (
@@ -317,9 +331,9 @@ function CaseCard({
             <p className="mt-1.5 text-body text-foreground">{`Outcome recorded: ${c.resolutionOutcome}`}</p>
           )}
 
-          <History c={c} />
           <Money c={c} />
           <DisputePanel c={c} verdict={verdict} onDispute={onDispute} />
+          <History c={c} />
         </div>
       )}
     </div>
@@ -330,21 +344,35 @@ function CaseCard({
 /* The history                                                         */
 /* ------------------------------------------------------------------ */
 
+/* The history comes last and starts folded: where the case stands, what is owed and the appeal come first. */
+function HistoryFold({ count, children }: { count: number; children: React.ReactNode }) {
+  return (
+    <details className="group mt-5 border-t border-border pt-2">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-body font-semibold text-foreground [&::-webkit-details-marker]:hidden">
+        <span>
+          What has happened
+          {count > 0 && <span className="ml-2 font-normal tabular-nums text-muted-foreground">{count}</span>}
+        </span>
+        <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      <div className="pb-1 pt-2">{children}</div>
+    </details>
+  )
+}
+
 function History({ c }: { c: ResidentCase }) {
   if (c.events.length === 0) {
     return (
-      <div className="mt-5 border-t border-border pt-5">
-        <SubHeading>What has happened</SubHeading>
+      <HistoryFold count={0}>
         <p className="text-meta text-muted-foreground">
           Nothing has been recorded on this case yet.
         </p>
-      </div>
+      </HistoryFold>
     )
   }
 
   return (
-    <div className="mt-5 border-t border-border pt-5">
-      <SubHeading>What has happened</SubHeading>
+    <HistoryFold count={c.events.length}>
       <ol>
         {c.events.map((e) => {
           /*
@@ -414,7 +442,7 @@ function History({ c }: { c: ResidentCase }) {
           )
         })}
       </ol>
-    </div>
+    </HistoryFold>
   )
 }
 
@@ -631,6 +659,14 @@ function DisputeSheet({
             )}
           </div>
 
+          <p className="mb-4 flex items-start gap-1.5 text-meta text-muted-foreground">
+            <Scale className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
+            <span>
+              You can dispute each stage of a case once. If the case later escalates, you can dispute that stage
+              separately.
+            </span>
+          </p>
+
           <label className="mb-1 block text-meta font-semibold text-foreground" htmlFor="dispute-reason">
             Why do you disagree?
           </label>
@@ -654,14 +690,6 @@ function DisputeSheet({
               {`${reason.length} / ${MAX_REASON}`}
             </span>
           </div>
-
-          <p className="mt-3 flex items-start gap-1.5 text-meta text-muted-foreground">
-            <Scale className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
-            <span>
-              You can dispute each stage of a case once. If the case later escalates, you can dispute that stage
-              separately.
-            </span>
-          </p>
 
           <Button onClick={submit} disabled={busy || blocked} className="mt-4 w-full">
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}

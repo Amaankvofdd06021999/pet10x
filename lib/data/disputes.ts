@@ -33,7 +33,7 @@
  */
 
 import { longDate } from "@/lib/dates"
-import type { ViolationStage } from "./types"
+import type { ResidentFine, ViolationStage } from "./types"
 
 /**
  * The outcome vocabulary, RE-EXPORTED rather than redeclared.
@@ -179,5 +179,42 @@ export function describeWhyNot(reason: DisputeBlockedReason, deadline?: Date): s
       return "You already have an appeal on this case waiting for a decision. The strata will respond to that one first."
     case "window":
       return `The ${DISPUTE_WINDOW_DAYS}-day window to dispute this closed on ${longDate(deadline ?? null, "an unknown date")}. Contact your strata directly if you still want to contest it.`
+  }
+}
+
+/**
+ * The fine statuses that still leave money owed, as a POSITIVE GRAMMAR: a new
+ * `fine_status` label is not counted as owed until somebody decides it is.
+ */
+export const OWED_FINE_STATUSES = ["issued", "partially_paid", "disputed"] as const
+
+export interface OwedSummary {
+  amountCents: number
+  currency: string
+  /** The earliest due date among the owed fines, or null when none has one. */
+  dueOn: string | null
+  /** A part-paid fine carries its full amount, so the total is an upper bound. */
+  partlyPaid: boolean
+}
+
+/**
+ * What a case's closed card says about money: the total still owed and the
+ * first date it is due. Null when nothing is owed, and null rather than a
+ * wrong number when the owed fines are in more than one currency — the
+ * expanded card lists each fine either way.
+ */
+export function owedSummary(fines: ResidentFine[]): OwedSummary | null {
+  const owed = fines.filter((f) => (OWED_FINE_STATUSES as readonly string[]).includes(f.status))
+  if (owed.length === 0) return null
+  const currency = owed[0].currency
+  if (owed.some((f) => f.currency !== currency)) return null
+
+  // Due dates are `YYYY-MM-DD`, so the earliest is also the smallest string.
+  const due = owed.map((f) => f.dueOn).filter((d): d is string => d !== null).sort()
+  return {
+    amountCents: owed.reduce((sum, f) => sum + f.amountCents, 0),
+    currency,
+    dueOn: due[0] ?? null,
+    partlyPaid: owed.some((f) => f.status === "partially_paid"),
   }
 }

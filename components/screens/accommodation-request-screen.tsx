@@ -29,6 +29,7 @@ import { isDirty } from "@/lib/unsaved"
 import { useUnsavedGuard } from "@/components/use-unsaved-guard"
 import Image from "next/image"
 import { Badge } from "@/components/ui/badge"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { IOSNavBar } from "@/components/ios-nav-bar"
 import { NavBackButton } from "@/components/nav-back-button"
 import { toast } from "sonner"
@@ -87,7 +88,7 @@ export function AccommodationRequestScreen({
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <IOSNavBar
-        title="Accommodation Requests"
+        title="Assistance animal requests"
         largeTitle={false}
         leftAction={<NavBackButton onClick={onBack} />}
       />
@@ -173,59 +174,19 @@ function RequestList({
     onOpen(id)
   }
 
+  /* Starting one comes first. The list of past requests only appears once
+     there is something in it, so a first-time visitor is not met by an empty box. */
   return (
     <div className="flex flex-col gap-8">
       <section>
         <h2 className="mb-3 text-title text-foreground">
-          Your requests
-        </h2>
-        {requests.length === 0 ? (
-          <p className="rounded-lg border border-border bg-card p-5 text-body text-muted-foreground">
-            You haven&apos;t asked {buildingName} for an accommodation yet.
-          </p>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {requests.map((r) => (
-              <button
-                key={r.id}
-                onClick={() => onOpen(r.id)}
-                className="w-full rounded-lg card-interactive p-4 text-left"
-              >
-                <div className="flex items-start gap-4">
-                  <span className="mt-0.5 flex-shrink-0">
-                    {r.type === "esa" ? (
-                      <Heart className="h-5 w-5 text-foreground" />
-                    ) : (
-                      <Shield className="h-5 w-5 text-foreground" />
-                    )}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="break-words text-body font-semibold text-foreground">
-                      {ACCOMMODATION_TYPE_LABEL[r.type]}
-                    </p>
-                    {(r.submittedAt || r.petName) && (
-                      <p className="break-words text-meta text-muted-foreground">
-                        {[r.petName, r.submittedAt ? `sent ${shortDate(r.submittedAt)}` : null].filter(Boolean).join(", ")}
-                      </p>
-                    )}
-                    <Badge variant={STATUS_VARIANT[r.status]} className="mt-1">{STATUS_LABEL[r.status]}</Badge>
-                    {r.decisionNote && (
-                      <p className="mt-1 whitespace-pre-wrap break-words text-caption text-foreground">
-                        {r.decisionNote}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section>
-        <h2 className="mb-3 text-title text-foreground">
           New request
         </h2>
+        {requests.length === 0 && (
+          <p className="mb-3 text-body text-muted-foreground">
+            You haven&apos;t asked {buildingName} for an accommodation yet.
+          </p>
+        )}
         <div className="flex flex-col gap-3">
           <TypeButton
             disabled={creating}
@@ -243,6 +204,58 @@ function RequestList({
           />
         </div>
       </section>
+
+      {requests.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-title text-foreground">
+            Your requests
+          </h2>
+          <div className="flex flex-col gap-3">
+            {requests.map((r) => (
+              <div key={r.id} className="w-full rounded-lg card-interactive">
+                <button
+                  onClick={() => onOpen(r.id)}
+                  className="w-full p-4 text-left"
+                >
+                  <div className="flex items-start gap-4">
+                    <span className="mt-0.5 flex-shrink-0">
+                      {r.type === "esa" ? (
+                        <Heart className="h-5 w-5 text-foreground" />
+                      ) : (
+                        <Shield className="h-5 w-5 text-foreground" />
+                      )}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-body font-semibold text-foreground">
+                        {ACCOMMODATION_TYPE_LABEL[r.type]}
+                      </p>
+                      {(r.submittedAt || r.petName) && (
+                        <p className="break-words text-meta text-muted-foreground">
+                          {[r.petName, r.submittedAt ? `sent ${shortDate(r.submittedAt)}` : null].filter(Boolean).join(", ")}
+                        </p>
+                      )}
+                      <Badge variant={STATUS_VARIANT[r.status]} className="mt-1">{STATUS_LABEL[r.status]}</Badge>
+                      {r.decisionNote && (
+                        <p className="mt-1 whitespace-pre-wrap break-words text-caption text-foreground">
+                          {r.decisionNote}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </button>
+                {/* The building asked for more: the way to answer sits on the note itself. */}
+                {r.status === "info_requested" && (
+                  <div className="px-4 pb-4 pl-[3.25rem]">
+                    <Button variant="secondary" size="sm" onClick={() => onOpen(r.id)}>
+                      Reply with documents
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   )
 }
@@ -358,17 +371,19 @@ function RequestEditor({
     onClose()
   }
 
-  async function withdraw() {
+  const [confirmingWithdraw, setConfirmingWithdraw] = useState(false)
+
+  /* Runs from the confirm dialog. A refusal keeps the dialog open with the
+     reason in it; success closes it and the request. */
+  async function withdraw(): Promise<{ error: string | null }> {
     setBusy(true)
     const res = await withdrawAccommodationRequest(request.id)
     setBusy(false)
-    if (!res.ok) {
-      toast.error("Couldn't withdraw that request", { description: res.error ?? undefined })
-      return
-    }
+    if (!res.ok) return { error: res.error ?? "Couldn't withdraw that request. Try again." }
     toast("Request withdrawn")
     refetchRequests()
     onClose()
+    return { error: null }
   }
 
   const kinds: DocKind[] = [...REQUIRED_KINDS[request.type], ...OPTIONAL_KINDS[request.type]]
@@ -510,10 +525,23 @@ function RequestEditor({
         </section>
       )}
 
+      {/* Its own row, well apart from "Send", and it asks first. */}
       {(editable || request.status === "pending") && (
-        <Button variant="link" onClick={() => void withdraw()} disabled={busy} className="self-start">
-          Withdraw this request
-        </Button>
+        <section className="border-t border-border pt-5">
+          <Button variant="link" onClick={() => setConfirmingWithdraw(true)} disabled={busy} className="self-start">
+            Withdraw this request
+          </Button>
+          <ConfirmDialog
+            open={confirmingWithdraw}
+            onOpenChange={setConfirmingWithdraw}
+            title="Withdraw this request?"
+            description="Your building manager will stop reviewing it. To ask again later, you would start a new request."
+            confirmLabel="Withdraw"
+            cancelLabel="Keep request"
+            tone="danger"
+            onConfirm={withdraw}
+          />
+        </section>
       )}
     </div>
   )
