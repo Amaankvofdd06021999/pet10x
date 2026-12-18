@@ -32,8 +32,8 @@ import { ErrorText } from "@/components/ui/error-text"
 const ACTION_LABEL: Record<InvoiceAction, string> = {
   send: "Send",
   record_payment: "Record payment",
-  // A $0 bill: taking a payment of nothing closes it as paid.
-  settle: "Take payment",
+  // A $0 bill has nothing to take, so the button just closes it as paid.
+  settle: "Close bill",
   convert: "Convert to invoice",
   void: "Void",
 }
