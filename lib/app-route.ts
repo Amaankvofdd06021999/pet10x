@@ -61,7 +61,7 @@ const SETTINGS_TABS = ["bylaws", "fines", "rules", "staff"] as const
 
 const SCREEN_TABS: Partial<Record<ScreenKey, readonly string[]>> = {
   ...TAB_BEARING,
-  "pet-detail": ["overview", "care", "vaccinations", "documents", "contacts"],
+  "pet-detail": ["overview", "care", "vaccinations", "documents", "contacts", "edit"],
   community: ["feed", "lost", "events"],
   /* The manager setup checklist's targets (BM-8): each opens the sheet or page
      in Settings that does the job. `fines` is the bylaws sheet, where the fine

@@ -601,7 +601,7 @@ function AppContent() {
           ) : currentScreen === "business-detail" ? (
             <BusinessDetailScreen businessId={selectedBusinessId} onBack={handleBack} onNavigate={handleNavigate} />
           ) : currentScreen === "report" ? (
-            <ReportScreen onBack={handleBack} />
+            <ReportScreen onBack={handleBack} onNavigate={handleNavigate} />
           ) : currentScreen === "shop" ? (
             <ShopScreen onBack={handleBack} />
           ) : currentScreen === "my-bookings" ? (

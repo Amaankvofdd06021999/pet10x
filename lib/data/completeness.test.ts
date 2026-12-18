@@ -93,10 +93,7 @@ describe("computeGaps", () => {
     expect(new Set(all.map((g) => g.key.split(":")[0]))).toEqual(
       new Set(["unit", "pet", "address", "contact", "rabies", "core_vaccines", "municipal_license", "liability_insurance", "spay_neuter"]),
     )
-    /* The spay/neuter gap opens the pet's Edit form, and `edit` is not yet a
-       tab lib/app-route.ts accepts from a URL. In the app it navigates in
-       place; only a reload of that screen falls back to Home. */
-    for (const g of all.filter((g) => g.target.tab !== "edit")) {
+    for (const g of all) {
       expect(searchToRoute(routeToSearch(g.target), "resident")).toEqual(g.target)
     }
   })
