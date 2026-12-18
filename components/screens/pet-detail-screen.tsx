@@ -133,7 +133,7 @@ export function PetDetailScreen({ onBack, petId, initialTab, onNavigate }: PetDe
   const [editFocus, setEditFocus] = useState<Gap["focus"]>(initialTab === "edit" ? "neutered" : undefined)
   /* A status chosen but not yet written: shown at once, written when its
      Undo toast runs out. Only the latest choice is ever written. */
-  const [pendingStatus, setPendingStatus] = useState<PetStatus | null>(null)
+  const [pendingStatus, setPendingStatus] = useState<{ next: PetStatus; from: PetStatus } | null>(null)
   const statusWrite = useRef<DeferredActionHandle | null>(null)
 
   // The form lives in Overview, so Edit from another tab goes there first.
@@ -179,7 +179,9 @@ export function PetDetailScreen({ onBack, petId, initialTab, onNavigate }: PetDe
     }
   }
 
-  const shownStatus = pendingStatus ?? pet.status
+  // The tapped status shows until the pet reloads with a different one, which
+  // means the write landed (or someone else changed it since).
+  const shownStatus = pendingStatus && pendingStatus.from === pet.status ? pendingStatus.next : pet.status
 
   /* One tap selects; the write waits out an Undo toast. A status saved on a
      single tap with no way back is how a pet read "At Vet" for a week. Undo
@@ -187,10 +189,11 @@ export function PetDetailScreen({ onBack, petId, initialTab, onNavigate }: PetDe
   function setStatus(next: PetStatus) {
     if (!pet || next === shownStatus) return
     const petId = pet.id
+    const from = pet.status
     // A second tap inside the window replaces the first, which is never sent.
     statusWrite.current?.undo()
     statusWrite.current = undoable(`Status set to ${STATUSES.find((s) => s.value === next)?.label}`, {
-      hide: () => setPendingStatus(next),
+      hide: () => setPendingStatus({ next, from }),
       restore: () => setPendingStatus(null),
       commit: async () => {
         const result = await updatePet(petId, { status: next })

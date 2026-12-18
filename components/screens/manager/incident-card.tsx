@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import Image from "next/image"
 import { canOptimize } from "@/lib/image-src"
 import { toast } from "sonner"
@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { undoable } from "@/components/undoable"
+import type { DeferredActionHandle } from "@/lib/deferred-action"
 import { MapPin, PawPrint } from "lucide-react"
 import {
   setIncidentStatus,
@@ -67,11 +68,15 @@ export function IncidentCard({
   buildingName?: string | null
 }) {
   const [busy, setBusy] = useState(false)
-  // A status shown ahead of the write while its Undo is up. Cleared by Undo,
-  // or by a refused write.
-  const [pending, setPending] = useState<IncidentStatus | null>(null)
+  // A status shown ahead of the write while its Undo is up, and the status it
+  // replaced. Once the list reloads with a different status the server has
+  // caught up and the real one shows again; Undo or a refused write clear it.
+  const [pending, setPending] = useState<{ next: IncidentStatus; from: IncidentStatus } | null>(null)
+  // The Undo still running, so any other action writes it first rather than
+  // being overwritten by it five seconds later.
+  const inFlight = useRef<DeferredActionHandle | null>(null)
   const [confirming, setConfirming] = useState<"dismiss" | "escalate" | null>(null)
-  const status = pending ?? incident.status
+  const status = pending && pending.from === incident.status ? pending.next : incident.status
   const open = isOpenIncident(status)
   // A case needs a subject: a report with no pet picked cannot become one.
   const canEscalate = incident.petId !== null
@@ -81,8 +86,16 @@ export function IncidentCard({
     notifyManagerQueueChanged()
   }
 
+  /** Write any Acknowledge/Resolve still inside its Undo window, now. */
+  async function settlePending() {
+    const handle = inFlight.current
+    inFlight.current = null
+    await handle?.flush()
+  }
+
   async function move(status: Parameters<typeof setIncidentStatus>[1], label: string) {
     setBusy(true)
+    await settlePending()
     const { error } = await setIncidentStatus(incident.id, status)
     setBusy(false)
     if (error) return toast.error("Couldn't update", { description: error })
@@ -92,20 +105,25 @@ export function IncidentCard({
 
   /* Acknowledge and Resolve: shown at once, written after the five-second
      Undo, and still written if the manager leaves the screen. */
-  function moveUndoable(next: "triaged" | "resolved", label: string) {
-    undoable(label, {
-      hide: () => setPending(next),
+  async function moveUndoable(next: "triaged" | "resolved", label: string) {
+    await settlePending()
+    const from = incident.status
+    const handle = undoable(label, {
+      hide: () => setPending({ next, from }),
       restore: () => setPending(null),
       commit: async () => {
         const res = await setIncidentStatus(incident.id, next)
+        if (inFlight.current === handle) inFlight.current = null
         if (!res.error) changed()
         return res
       },
     })
+    inFlight.current = handle
   }
 
   /** Dismiss and Escalate, once confirmed. A failure stays in the dialog. */
   async function confirm(): Promise<{ error: string | null }> {
+    await settlePending()
     if (confirming === "dismiss") {
       const { error } = await setIncidentStatus(incident.id, "dismissed")
       if (error) return { error }

@@ -263,7 +263,7 @@ export function ManagerViolationsScreen({ onNavigate }: { onNavigate?: (screen: 
         tabs={[
           { id: "cases", label: "Cases", count: active.data.length },
           { id: "resolved", label: "Closed", count: resolved.data.length },
-          { id: "incidents", label: "Linked reports", count: incidents.data.length },
+          { id: "incidents", label: "Incidents", count: incidents.data.length },
         ]}
       />
       {/* One line instead of a strip of tiles that repeated the tab counts:

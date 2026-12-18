@@ -91,6 +91,13 @@ describe("dashboardTasks", () => {
     expect(tasks.find((t) => t.id === "payment:done")).toMatchObject({ kind: "payment", bookingId: "done" })
   })
 
+  it("within one priority, the request waiting longest comes first", () => {
+    // The list arrives newest first; both are fresh (priority 1).
+    const tasks = dashboardTasks([booking("newer", "requested", 1), booking("older", "requested", 3)], [], NOW)
+    const ordered = [...tasks].sort((a, b) => a.priority - b.priority)
+    expect(ordered.map((t) => t.id)).toEqual(["request:older", "request:newer"])
+  })
+
   it("is empty when nothing waits", () => {
     expect(dashboardTasks([booking("x", "paid")], [], NOW)).toEqual([])
   })

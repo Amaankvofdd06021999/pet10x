@@ -65,7 +65,12 @@ type TaskReview = Pick<ReviewItem, "id" | "ownerReply" | "rating" | "authorName"
 
 export function dashboardTasks(bookings: TaskBooking[], reviews: TaskReview[], now: number = Date.now()): DashboardTask[] {
   const out: DashboardTask[] = []
-  for (const b of bookings) {
+  // Oldest first, so within one priority the request that has waited longest
+  // leads (the list arrives newest first).
+  const oldestFirst = [...bookings].sort(
+    (x, y) => new Date(x.createdAt).getTime() - new Date(y.createdAt).getTime(),
+  )
+  for (const b of oldestFirst) {
     if (b.status === "requested") {
       const hrs = (now - new Date(b.createdAt).getTime()) / 3_600_000
       const overdue = hrs > REPLY_TARGET_HOURS

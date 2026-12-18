@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useState } from "react"
+import { useCallback, useSyncExternalStore } from "react"
 
 import { undoable } from "@/components/undoable"
 
@@ -12,11 +12,34 @@ import { undoable } from "@/components/undoable"
  * React: leaving the page inside the window still deletes. A refused delete
  * puts the row back and says why.
  *
+ * The hidden ids live at module level, not in the tab: the pet page unmounts a
+ * tab when you switch away, and a tab that remounts inside the window fetches
+ * the row again (it has not been deleted yet). Every list asks this one set,
+ * and a deleted id stays hidden for the session, so the row cannot reappear
+ * whichever list instance happens to refetch.
+ *
  *   const { isHidden, remove } = useUndoableRemove()
  *   remove(v.id, "Vaccination removed", () => deletePetVaccination(v.id), refetch)
  */
+let hidden: ReadonlySet<string> = new Set()
+const listeners = new Set<() => void>()
+
+function setHidden(update: (prev: ReadonlySet<string>) => ReadonlySet<string>) {
+  hidden = update(hidden)
+  for (const l of listeners) l()
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+const snapshot = () => hidden
+
 export function useUndoableRemove() {
-  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set())
+  const current = useSyncExternalStore(subscribe, snapshot, snapshot)
 
   const remove = useCallback(
     (
@@ -43,7 +66,7 @@ export function useUndoableRemove() {
     [],
   )
 
-  const isHidden = useCallback((id: string) => hidden.has(id), [hidden])
+  const isHidden = useCallback((id: string) => current.has(id), [current])
 
   return { isHidden, remove }
 }

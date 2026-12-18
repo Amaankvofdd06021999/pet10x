@@ -182,8 +182,10 @@ export function ManagerDashboardScreen({ onNavigate }: DashboardScreenProps) {
         <NeedsYou
           className="mb-6"
           items={needsYou}
+          // One row per queue (six at most), each opening its own tab, so
+          // every queue shows: a "more" row could only point at one of them.
+          max={needsYou.length}
           loading={queue.loading}
-          onSeeAll={() => onNavigate?.("approvals")}
           emptyText={
             queue.failed.length > 0
               ? "Couldn't check every queue just now. Approvals, Residents and Violations each show their own."
