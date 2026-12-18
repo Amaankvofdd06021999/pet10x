@@ -6,6 +6,7 @@ import { useBuildingPets, useViolations, useResolvedViolations } from "@/lib/dat
 import { useOutstandingFines } from "@/lib/data/portfolio"
 import { toCsv, downloadCsv } from "@/lib/csv"
 import { complianceCensusCsv } from "@/lib/data/compliance-report"
+import { finesTone } from "@/lib/data/strata-scope"
 import { useStrata } from "./portal-context"
 import { SectionCard, Spinner, StatStrip, StatTile } from "./strata-ui"
 import { ArrowDownRight, ArrowUpRight } from "lucide-react"
@@ -24,7 +25,7 @@ interface Metric {
 }
 
 export function ReportsScreen() {
-  const { buildings } = useStrata()
+  const { buildings, inScope } = useStrata()
   const { data: pets, isLoading } = useBuildingPets()
   const { data: openV } = useViolations()
   const { data: resolvedV } = useResolvedViolations()
@@ -48,6 +49,11 @@ export function ReportsScreen() {
     })
   }, [buildings, pets, openV, resolvedV, fines])
 
+  // The building picker narrows the rows; the median stays the whole
+  // portfolio's, since it is the benchmark each building is measured against.
+  const shown = useMemo(() => metrics.filter((m) => inScope(m.id)), [metrics, inScope])
+  const finesTotal = shown.reduce((s, m) => s + m.finesOutstanding, 0)
+
   const median = useMemo(() => {
     const withPets = metrics.filter((m) => m.pets > 0).map((m) => m.compliance).sort((a, b) => a - b)
     if (!withPets.length) return 100
@@ -56,7 +62,7 @@ export function ReportsScreen() {
   }, [metrics])
 
   function exportPortfolio() {
-    const rows = metrics.map((m) => ({
+    const rows = shown.map((m) => ({
       building: m.name,
       code: m.code,
       compliance_pct: m.compliance,
@@ -98,12 +104,8 @@ export function ReportsScreen() {
     <div className="space-y-9">
       <StatStrip>
         <StatTile label="Portfolio median" value={`${median}%`} sub="benchmark line" tone="info" />
-        <StatTile label="Buildings" value={buildings.length} />
-        <StatTile
-          label="Total fines outstanding"
-          value={`$${metrics.reduce((s, m) => s + m.finesOutstanding, 0).toFixed(0)}`}
-          tone="destructive"
-        />
+        <StatTile label="Buildings" value={shown.length} />
+        <StatTile label="Total fines outstanding" value={`$${finesTotal.toFixed(0)}`} tone={finesTone(finesTotal)} />
       </StatStrip>
 
       <SectionCard
@@ -126,7 +128,7 @@ export function ReportsScreen() {
               </tr>
             </thead>
             <tbody>
-              {metrics.map((m) => {
+              {shown.map((m) => {
                 const delta = m.compliance - median
                 return (
                   <tr key={m.id} className="border-b border-border last:border-0">
@@ -158,7 +160,7 @@ export function ReportsScreen() {
 
       <SectionCard title="Board packs (per building)">
         <div className="divide-y divide-border">
-          {metrics.map((m) => (
+          {shown.map((m) => (
             <div key={m.id} className="flex items-center gap-3 py-4">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-body font-semibold text-foreground">{m.name}</p>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import { toast } from "sonner"
 import { approveResidentLink, denyResidentLink } from "@/lib/data"
 import { decideRegistration } from "@/lib/data/manager-queues"
@@ -9,7 +9,7 @@ import { setIncidentStatus, escalateIncident } from "@/lib/data/incidents"
 import { setFineStatus } from "@/lib/data/portfolio"
 import { SETTLEABLE_IN_CASE } from "@/lib/data/fine-actions"
 import type { FineStatus } from "@/lib/data/violations"
-import { useWorkQueue, type QueueItem, type Urgency } from "@/lib/data/work-queue"
+import type { QueueItem, Urgency } from "@/lib/data/work-queue"
 import { PetDocumentReviewControls } from "@/components/screens/manager/pet-document-review"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Button } from "@/components/ui/button"
@@ -35,7 +35,7 @@ const KIND_ICON = {
   fine: DollarSign,
 } as const
 
-interface RowAction {
+export interface RowAction {
   label: string
   tone: "approve" | "deny" | "neutral" | "escalate"
   /** `reason` is what the confirm dialog collected, or null when it asked for none. */
@@ -53,7 +53,7 @@ interface RowAction {
   }
 }
 
-function actionsFor(item: QueueItem): RowAction[] {
+export function actionsFor(item: QueueItem): RowAction[] {
   switch (item.kind) {
     case "registration":
       return [
@@ -92,8 +92,29 @@ function actionsFor(item: QueueItem): RowAction[] {
     case "incident":
       return [
         { label: "Investigate", tone: "neutral", run: () => setIncidentStatus(item.refId, "investigating") },
-        { label: "Escalate", tone: "escalate", run: () => escalateIncident(item.refId) },
-        { label: "Dismiss", tone: "deny", run: () => setIncidentStatus(item.refId, "dismissed") },
+        // Escalating opens a case and dismissing closes the report: neither
+        // is taken back from here, so each asks first.
+        {
+          label: "Escalate",
+          tone: "escalate",
+          confirm: {
+            title: "Escalate this incident to a violation?",
+            description: "This opens a violation case from the report, keeping the two linked.",
+            confirmLabel: "Escalate",
+          },
+          run: () => escalateIncident(item.refId),
+        },
+        {
+          label: "Dismiss",
+          tone: "deny",
+          confirm: {
+            title: "Dismiss this incident?",
+            description: "The report leaves the queue as needing no action.",
+            confirmLabel: "Dismiss incident",
+            danger: true,
+          },
+          run: () => setIncidentStatus(item.refId, "dismissed"),
+        },
       ]
     case "accommodation":
       /* NO ACTIONS HERE, DELIBERATELY, since Phase 7. This row is a pointer to
@@ -162,29 +183,31 @@ const TONE_VARIANT: Record<RowAction["tone"], "primary" | "secondary"> = {
   escalate: "secondary",
 }
 
-export function WorkQueueScreen({ scopeOverride }: { scopeOverride?: string } = {}) {
-  const { items, isLoading, error, refetchAll } = useWorkQueue()
-  const { selectedBuildingId, nameFor } = useStrata()
+/**
+ * Running a row's action, with its confirm dialog when it has one. Shared by
+ * the Queue and the Overview's "Needs you", so a row's action means the same
+ * thing in both. Render `dialog` once, anywhere in the screen.
+ */
+export function useQueueActions(onDone: () => void): {
+  busy: string | null
+  runAction: (item: QueueItem, action: RowAction) => Promise<void>
+  dialog: ReactNode
+} {
   const [busy, setBusy] = useState<string | null>(null)
-  const [bulkBusy, setBulkBusy] = useState(false)
-  const [bulkOpen, setBulkOpen] = useState(false)
   // The row action whose confirm dialog is open.
   const [confirming, setConfirming] = useState<{ item: QueueItem; action: RowAction } | null>(null)
-
-  // A scopeOverride (from a building drill-down) wins over the global switcher.
-  const effectiveScope = scopeOverride ?? selectedBuildingId
-  const inScope = (id: string | null | undefined) => effectiveScope === "all" || id === effectiveScope
-  const scoped = useMemo(() => items.filter((i) => inScope(i.buildingId)), [items, effectiveScope])
-  const safe = scoped.filter((i) => i.safeToBulk)
 
   async function runAction(item: QueueItem, action: RowAction) {
     if (action.confirm) return setConfirming({ item, action })
     setBusy(item.key)
     const { error: e } = await action.run(null)
     setBusy(null)
-    if (e) return toast.error(`${action.label} failed`, { description: e })
+    if (e) {
+      toast.error(`${action.label} failed`, { description: e })
+      return
+    }
     toast.success(`${action.label} · ${item.title}`)
-    refetchAll()
+    onDone()
   }
 
   /** The confirmed half of runAction: a failure stays in the dialog, beside the reason. */
@@ -196,9 +219,40 @@ export function WorkQueueScreen({ scopeOverride }: { scopeOverride?: string } = 
     setBusy(null)
     if (e) return { error: e }
     toast.success(`${action.label} · ${item.title}`)
-    refetchAll()
+    onDone()
     return { error: null }
   }
+
+  const dialog = (
+    <ConfirmDialog
+      open={confirming !== null}
+      onOpenChange={(open) => {
+        if (!open) setConfirming(null)
+      }}
+      title={confirming?.action.confirm?.title ?? ""}
+      description={confirming?.action.confirm?.description ?? ""}
+      confirmLabel={confirming?.action.confirm?.confirmLabel ?? "Confirm"}
+      tone={confirming?.action.confirm?.danger ? "danger" : "default"}
+      reason={confirming?.action.confirm?.reason}
+      onConfirm={runConfirmed}
+    />
+  )
+
+  return { busy, runAction, dialog }
+}
+
+export function WorkQueueScreen({ scopeOverride }: { scopeOverride?: string } = {}) {
+  const { queue, selectedBuildingId, nameFor } = useStrata()
+  const { items, isLoading, error, refetchAll } = queue
+  const { busy, runAction, dialog } = useQueueActions(refetchAll)
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const [bulkOpen, setBulkOpen] = useState(false)
+
+  // A scopeOverride (from a building drill-down) wins over the global switcher.
+  const effectiveScope = scopeOverride ?? selectedBuildingId
+  const inScope = (id: string | null | undefined) => effectiveScope === "all" || id === effectiveScope
+  const scoped = useMemo(() => items.filter((i) => inScope(i.buildingId)), [items, effectiveScope])
+  const safe = scoped.filter((i) => i.safeToBulk)
 
   /** The confirmed bulk approve. Each failure keeps its own sentence (decisionError). */
   async function bulkApprove() {
@@ -277,7 +331,7 @@ export function WorkQueueScreen({ scopeOverride }: { scopeOverride?: string } = 
                         key={a.label}
                         variant={TONE_VARIANT[a.tone]}
                         size="sm"
-                        onClick={() => runAction(item, a)}
+                        onClick={() => void runAction(item, a)}
                         loading={rowBusy}
                       >
                         {a.label}
@@ -317,18 +371,7 @@ export function WorkQueueScreen({ scopeOverride }: { scopeOverride?: string } = 
         onConfirm={bulkApprove}
       />
 
-      <ConfirmDialog
-        open={confirming !== null}
-        onOpenChange={(open) => {
-          if (!open) setConfirming(null)
-        }}
-        title={confirming?.action.confirm?.title ?? ""}
-        description={confirming?.action.confirm?.description ?? ""}
-        confirmLabel={confirming?.action.confirm?.confirmLabel ?? "Confirm"}
-        tone={confirming?.action.confirm?.danger ? "danger" : "default"}
-        reason={confirming?.action.confirm?.reason}
-        onConfirm={runConfirmed}
-      />
+      {dialog}
     </div>
   )
 }

@@ -23,7 +23,7 @@ interface Template {
 const STORE_KEY = "pet10x.strata.bylaw_templates"
 
 export function BylawsScreen() {
-  const { buildings, isLoading, error, refetch } = useStrata()
+  const { buildings, isLoading, error, refetch, inScope } = useStrata()
   const { data: inputs, isLoading: inputsLoading, refetch: refetchInputs } = useComplianceInputs()
   const [openId, setOpenId] = useState<string | null>(null)
   const [templates, setTemplates] = useState<Template[]>([])
@@ -60,23 +60,15 @@ export function BylawsScreen() {
   if (isLoading || inputsLoading) return <Spinner />
   if (error) return <LoadError message={error} onRetry={refetch} />
 
+  // The header's building picker narrows the bylaws and the buildings a
+  // template can be applied to; a template can still be copied from any.
+  const scopedBuildings = buildings.filter((b) => inScope(b.id))
+
   return (
     <div className="space-y-9">
-      <BulkApply
-        buildings={buildings}
-        templates={templates}
-        petsByBuilding={petsByBuilding}
-        onSaveTemplate={(t) => persist([...templates.filter((x) => x.name !== t.name), t])}
-        onDeleteTemplate={(name) => persist(templates.filter((x) => x.name !== name))}
-        onApplied={() => {
-          refetch()
-          refetchInputs()
-        }}
-      />
-
       <SectionCard title="Per-building bylaws">
         <div className="divide-y divide-border">
-          {buildings.map((b) => {
+          {scopedBuildings.map((b) => {
             const open = openId === b.id
             return (
               <div key={b.id}>
@@ -125,12 +117,28 @@ export function BylawsScreen() {
           })}
         </div>
       </SectionCard>
+
+      {/* Templates come after the per-building bylaws: most visits change one
+          building, and a template is a browser-only convenience on top. */}
+      <BulkApply
+        buildings={scopedBuildings}
+        sources={buildings}
+        templates={templates}
+        petsByBuilding={petsByBuilding}
+        onSaveTemplate={(t) => persist([...templates.filter((x) => x.name !== t.name), t])}
+        onDeleteTemplate={(name) => persist(templates.filter((x) => x.name !== name))}
+        onApplied={() => {
+          refetch()
+          refetchInputs()
+        }}
+      />
     </div>
   )
 }
 
 function BulkApply({
   buildings,
+  sources,
   templates,
   petsByBuilding,
   onSaveTemplate,
@@ -138,6 +146,8 @@ function BulkApply({
   onApplied,
 }: {
   buildings: ReturnType<typeof useStrata>["buildings"]
+  /** Where a template's rules may be copied from: every building, whatever the scope. */
+  sources: ReturnType<typeof useStrata>["buildings"]
   templates: Template[]
   petsByBuilding: Map<string, PetComplianceInput[]>
   onSaveTemplate: (t: Template) => void
@@ -147,8 +157,12 @@ function BulkApply({
   const [templateName, setTemplateName] = useState("")
   const [sourceId, setSourceId] = useState<string>("")
   const [selectedTemplate, setSelectedTemplate] = useState<string>("")
-  const [targets, setTargets] = useState<Set<string>>(new Set())
+  const [picked, setPicked] = useState<Set<string>>(new Set())
   const [applying, setApplying] = useState(false)
+  // Only buildings still in scope: one picked before the header's picker
+  // changed must not be written to while out of sight.
+  const targets = useMemo(() => new Set([...picked].filter((id) => buildings.some((b) => b.id === id))), [picked, buildings])
+  const setTargets = setPicked
 
   const template = templates.find((t) => t.name === selectedTemplate) ?? null
 
@@ -167,7 +181,7 @@ function BulkApply({
   }, [template, targets, buildings, petsByBuilding])
 
   function saveTemplate() {
-    const src = buildings.find((b) => b.id === sourceId)
+    const src = sources.find((b) => b.id === sourceId)
     if (!templateName.trim() || !src) return toast.error("Name the template and pick a source building.")
     /* The fine schedule never travels in a template.
      *
@@ -219,7 +233,7 @@ function BulkApply({
           className="sm:w-60"
         >
           <option value="">Copy rules from…</option>
-          {buildings.map((b) => (
+          {sources.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}
             </option>

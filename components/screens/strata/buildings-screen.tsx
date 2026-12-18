@@ -1,19 +1,23 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useMemo } from "react"
 import { useBuildingPets } from "@/lib/data"
-import { useWorkQueue } from "@/lib/data/work-queue"
 import { useStrata } from "./portal-context"
 import { BuildingDetail } from "./building-detail"
 import { Spinner, LoadError, buildingState, STATE_LABEL, STATE_BADGE } from "./strata-ui"
 import { Badge } from "@/components/ui/badge"
 import { ChevronRight } from "lucide-react"
 
-export function BuildingsScreen() {
-  const { buildings, isLoading: bLoading, error: bError, refetch } = useStrata()
+/**
+ * The portfolio's buildings, worst compliance first; one opens its detail. The
+ * open building is held by the page, so an Overview row can open one too. The
+ * header's building picker narrows the list like every other tab.
+ */
+export function BuildingsScreen({ openId, onOpen }: { openId: string | null; onOpen: (id: string | null) => void }) {
+  const { buildings, isLoading: bLoading, error: bError, refetch, inScope, queue: queueResult } = useStrata()
   const { data: pets, isLoading: pLoading, error: pError, refetch: refetchPets } = useBuildingPets()
-  const { items: queue } = useWorkQueue()
-  const [openId, setOpenId] = useState<string | null>(null)
+  const queue = queueResult.items
+  const setOpenId = onOpen
 
   const cards = useMemo(() => {
     const comp = new Map<string, { pets: number; sum: number }>()
@@ -30,6 +34,7 @@ export function BuildingsScreen() {
       queueByBuilding.set(q.buildingId, (queueByBuilding.get(q.buildingId) ?? 0) + 1)
     }
     return buildings
+      .filter((b) => inScope(b.id))
       .map((b) => {
         const c = comp.get(b.id)
         return {
@@ -40,7 +45,7 @@ export function BuildingsScreen() {
         }
       })
       .sort((a, b) => a.compliance - b.compliance)
-  }, [buildings, pets, queue])
+  }, [buildings, pets, queue, inScope])
 
   if (openId) return <BuildingDetail buildingId={openId} onBack={() => setOpenId(null)} />
 

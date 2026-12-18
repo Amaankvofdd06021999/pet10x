@@ -41,7 +41,9 @@ import { useStrata } from "./portal-context"
 import { WorkQueueScreen } from "./queue-screen"
 import { BuildingBylawsEditor } from "./bylaws-editor"
 import { StatStrip, StatTile, SectionCard, Spinner, EmptyState } from "./strata-ui"
-import { ArrowLeft, Copy, Ban } from "lucide-react"
+import { ArrowLeft, Copy, Ban, ChevronDown } from "lucide-react"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { splitDetailTabs } from "@/lib/data/strata-scope"
 import { MunicipalReportsList } from "@/components/screens/manager/municipal-reports-list"
 
 const DETAIL_TABS = [
@@ -52,12 +54,16 @@ const DETAIL_TABS = [
   { id: "emergency", label: "Emergency" },
   { id: "municipal", label: "Municipal" },
 ] as const
+type DetailTab = (typeof DETAIL_TABS)[number]["id"]
+// Four fit on a phone's row; Emergency and Municipal go under "More".
+const { shown: MAIN_TABS, more: MORE_TABS } = splitDetailTabs(DETAIL_TABS, 4)
 
 export function BuildingDetail({ buildingId, onBack }: { buildingId: string; onBack: () => void }) {
   const { buildings } = useStrata()
   const building = buildings.find((b) => b.id === buildingId)
   const { data: pets } = useBuildingPets()
-  const [tab, setTab] = useState<(typeof DETAIL_TABS)[number]["id"]>("work")
+  const [tab, setTab] = useState<DetailTab>("work")
+  const inMore = MORE_TABS.find((t) => t.id === tab)
 
   const scopedPets = pets.filter((p) => p.buildingId === buildingId)
   const compliance = scopedPets.length
@@ -98,7 +104,29 @@ export function BuildingDetail({ buildingId, onBack }: { buildingId: string; onB
       </StatStrip>
 
       {/* Sub-tabs */}
-      <SegmentedTabs label="Building" active={tab} onChange={setTab} tabs={[...DETAIL_TABS]} />
+      <div className="flex items-end gap-3 border-b border-border">
+        <div className="-mb-px min-w-0 flex-1">
+          {/* A section opened from More joins the row while it is open, so the
+              tablist always has its selected tab and stays reachable by keyboard. */}
+          <SegmentedTabs label="Building" active={tab} onChange={setTab} tabs={inMore ? [...MAIN_TABS, inMore] : [...MAIN_TABS]} />
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label="More building sections"
+            className="-mb-px flex min-h-11 shrink-0 items-center gap-1 border-b-2 border-transparent text-body text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          >
+            More
+            <ChevronDown className="h-4 w-4" aria-hidden="true" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {MORE_TABS.map((t) => (
+              <DropdownMenuItem key={t.id} onSelect={() => setTab(t.id)}>
+                {t.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
 
       {tab === "work" && <WorkQueueScreen scopeOverride={buildingId} />}
       {tab === "residents" && <ResidentsPanel buildingId={buildingId} />}
@@ -704,6 +732,8 @@ function BylawsPanel({ buildingId }: { buildingId: string }) {
 function EmergencyPanel({ buildingId }: { buildingId: string }) {
   const { data: tokens, isLoading, refetch } = useEmergencyTokens(buildingId)
   const [busy, setBusy] = useState(false)
+  // A crew may be using the link right now, so revoking asks first.
+  const [revoking, setRevoking] = useState<string | null>(null)
 
   async function issue() {
     setBusy(true)
@@ -713,11 +743,13 @@ function EmergencyPanel({ buildingId }: { buildingId: string }) {
     toast.success("4-hour emergency link issued")
     refetch()
   }
-  async function revoke(id: string) {
+  /* The dialog keeps a failure on screen, so only success toasts. */
+  async function revoke(id: string): Promise<{ error: string | null }> {
     const { error } = await revokeEmergencyToken(id)
-    if (error) return toast.error("Couldn't revoke", { description: error })
+    if (error) return { error }
     toast.success("Token revoked")
     refetch()
+    return { error: null }
   }
   function copy(token: string) {
     const url = `${window.location.origin}/emergency/${token}`
@@ -760,7 +792,7 @@ function EmergencyPanel({ buildingId }: { buildingId: string }) {
                   <Button variant="quiet" size="icon-sm" onClick={() => copy(t.token)} title="Copy link" aria-label="Copy link">
                     <Copy />
                   </Button>
-                  <Button variant="secondary" size="sm" onClick={() => revoke(t.id)}>
+                  <Button variant="secondary" size="sm" onClick={() => setRevoking(t.id)}>
                     Revoke
                   </Button>
                 </>
@@ -769,6 +801,15 @@ function EmergencyPanel({ buildingId }: { buildingId: string }) {
           ))}
         </div>
       )}
+      <ConfirmDialog
+        open={revoking !== null}
+        onOpenChange={(o) => !o && setRevoking(null)}
+        title="Revoke this emergency link?"
+        description="It stops working at once, for anyone holding it — including a crew using it now. You can issue a new one."
+        confirmLabel="Revoke link"
+        tone="danger"
+        onConfirm={() => (revoking ? revoke(revoking) : Promise.resolve({ error: null }))}
+      />
     </SectionCard>
   )
 }

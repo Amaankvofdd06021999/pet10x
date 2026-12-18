@@ -45,6 +45,7 @@ import {
   type AdminMunicipality,
   type AdminManager,
   type AdminBusiness,
+  type AdminMunicipalReport,
   type PetRules,
 } from "@/lib/data/admin"
 import { BUSINESS_TIERS, awaitingReview, isTierDowngrade, tierDescription, tierLabel, type BusinessTier } from "@/lib/data/business-tier"
@@ -65,6 +66,12 @@ import { LoadError } from "@/components/ui/load-error"
 import { MunicipalitiesTab } from "@/components/admin/municipalities-tab"
 import { ActivityTab } from "@/components/admin/activity-tab"
 import { parseAdminTab, type AdminTabId } from "@/lib/admin-tab"
+import { adminBadge, adminWaiting, approveGate, matchesName, rulesImpactSentence } from "@/lib/admin-overview"
+import { fetchBuildingComplianceInputs } from "@/lib/admin-building-pets"
+import { impactOf } from "@/components/screens/strata/bylaws-editor"
+import { NeedsYou } from "@/components/ui/needs-you"
+import type { NeedsYouItem } from "@/lib/needs-you"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import {
   Building2,
   Loader2,
@@ -192,6 +199,10 @@ const ADMIN_TABS = [
   { id: "activity", label: "Activity", icon: ScrollText },
 ] as const satisfies readonly { id: AdminTabId; label: string; icon: unknown }[]
 type AdminTab = AdminTabId
+type BusinessFilter = "review" | "all"
+type ReportFilter = "new" | "all"
+/** A list read once in Portal and handed to the tabs that show it. */
+type ListQuery<T> = { data: T[]; isLoading: boolean; error: string | null; refetch: () => void }
 
 function Portal() {
   const { user, signOut } = useAuth()
@@ -210,10 +221,27 @@ function Portal() {
     window.history.replaceState(historyStateWithout(window.history.state), "", url)
   }
 
+  // The two queues that wait on an admin are read once, here, so the overview,
+  // the tab badges and the tabs themselves always show the same rows.
+  const businesses = useAdminBusinesses()
+  const reports = useAdminMunicipalReports()
+  const waiting = adminWaiting(businesses.data, reports.data)
+  const [businessFilter, setBusinessFilter] = useState<BusinessFilter>("review")
+  const [reportFilter, setReportFilter] = useState<ReportFilter>("all")
+  const items = ADMIN_TABS.map((t) => ({
+    ...t,
+    badge:
+      t.id === "businesses"
+        ? adminBadge(waiting.businesses, businesses)
+        : t.id === "reports"
+          ? adminBadge(waiting.reports, reports)
+          : undefined,
+  }))
+
   return (
     <PortalShell
       area="Admin"
-      items={[...ADMIN_TABS]}
+      items={items}
       phoneTabs={["overview", "users", "buildings", "businesses"]}
       active={tab}
       onSelect={(id) => pickTab(id as AdminTab)}
@@ -227,7 +255,16 @@ function Portal() {
       subtitle={tab === "overview" ? "Pet10x Admin" : undefined}
     >
         {tab === "overview" ? (
-          <Overview />
+          <Overview
+            businesses={businesses}
+            reports={reports}
+            waiting={waiting}
+            onOpen={(t, filter) => {
+              if (t === "businesses" && filter) setBusinessFilter(filter as BusinessFilter)
+              if (t === "reports" && filter) setReportFilter(filter as ReportFilter)
+              pickTab(t)
+            }}
+          />
         ) : tab === "users" ? (
           <UsersTab />
         ) : tab === "buildings" ? (
@@ -235,9 +272,9 @@ function Portal() {
         ) : tab === "managers" ? (
           <Managers />
         ) : tab === "businesses" ? (
-          <Businesses />
+          <Businesses query={businesses} filter={businessFilter} setFilter={setBusinessFilter} />
         ) : tab === "reports" ? (
-          <MunicipalReports />
+          <MunicipalReports query={reports} filter={reportFilter} setFilter={setReportFilter} />
         ) : tab === "municipalities" ? (
           <MunicipalitiesTab />
         ) : (
@@ -265,6 +302,8 @@ function Buildings() {
   const [form, setForm] = useState(EMPTY_FORM)
   const [rules, setRules] = useState<PetRules>({ requires_registry: true })
   const [saving, setSaving] = useState(false)
+  const [search, setSearch] = useState("")
+  const shown = buildings.filter((b) => matchesName(search, b.name))
 
   async function create() {
     if (!form.name.trim() || !form.code.trim()) {
@@ -292,6 +331,7 @@ function Buildings() {
         <div className="mb-8 flex max-w-2xl flex-col gap-4 rounded-lg border border-border bg-card p-4 sm:p-6">
           <AdminInput placeholder="Building name" value={form.name} onChange={(v) => setForm((p) => ({ ...p, name: v }))} />
           <AdminInput
+            label="Building code"
             placeholder="Building code (e.g. MCR2026)"
             value={form.code}
             onChange={(v) => setForm((p) => ({ ...p, code: v.toUpperCase() }))}
@@ -299,7 +339,7 @@ function Buildings() {
           <AdminInput placeholder="Address" value={form.address} onChange={(v) => setForm((p) => ({ ...p, address: v }))} />
           <div className="grid grid-cols-2 gap-4">
             <AdminInput placeholder="City" value={form.city} onChange={(v) => setForm((p) => ({ ...p, city: v }))} />
-            <AdminInput placeholder="Region (e.g. BC)" value={form.region} onChange={(v) => setForm((p) => ({ ...p, region: v }))} />
+            <AdminInput label="Region" placeholder="Region (e.g. BC)" value={form.region} onChange={(v) => setForm((p) => ({ ...p, region: v }))} />
           </div>
           <div>
             <p className="mt-2 font-headline text-title font-semibold text-foreground">Pet rules</p>
@@ -324,11 +364,18 @@ function Buildings() {
       ) : buildings.length === 0 ? (
         <p className="py-8 text-center text-meta text-muted-foreground">No buildings yet.</p>
       ) : (
-        <div className="divide-y divide-border rounded-lg border border-border bg-card">
-          {buildings.map((b) => (
-            <BuildingCard key={b.id} building={b} municipalities={municipalities} onChange={refetch} />
-          ))}
-        </div>
+        <>
+          <SearchField value={search} onChange={setSearch} placeholder="Search buildings by name" />
+          {shown.length === 0 ? (
+            <p className="py-8 text-center text-meta text-muted-foreground">No building matches “{search.trim()}”.</p>
+          ) : (
+            <div className="divide-y divide-border rounded-lg border border-border bg-card">
+              {shown.map((b) => (
+                <BuildingCard key={b.id} building={b} municipalities={municipalities} onChange={refetch} />
+              ))}
+            </div>
+          )}
+        </>
       )}
     </div>
   )
@@ -397,13 +444,33 @@ function BuildingCard({
     onChange()
   }
 
-  async function saveRules() {
+  // "Save rules" changes every resident's compliance in the building at once,
+  // so it asks first, with the same impact preview the strata bylaw editor
+  // shows. A failure stays in the dialog.
+  async function saveRules(): Promise<{ error: string | null }> {
     setBusy(true)
     const { error } = await updateBuildingRules(building.id, rules)
     setBusy(false)
-    if (error) return toast.error("Couldn't save rules", { description: error })
+    if (error) return { error }
     toast.success("Rules updated")
     onChange()
+    return { error: null }
+  }
+
+  const [preview, setPreview] = useState<
+    { state: "loading" } | { state: "error"; message: string } | { state: "ready"; sentence: string }
+  >({ state: "loading" })
+  const previewRequest = useRef(0)
+  async function loadPreview() {
+    const ticket = ++previewRequest.current
+    setPreview({ state: "loading" })
+    const { data, error } = await fetchBuildingComplianceInputs(building.id)
+    if (ticket !== previewRequest.current) return
+    setPreview(
+      data
+        ? { state: "ready", sentence: rulesImpactSentence(impactOf(data, building.rules, rules)) }
+        : { state: "error", message: error ?? "Couldn't load this building's pets." },
+    )
   }
 
   async function saveDetails() {
@@ -424,7 +491,7 @@ function BuildingCard({
   }
 
   // One dialog at a time: which question is being asked of this building.
-  const [asking, setAsking] = useState<"delete" | "archive" | "restore" | null>(null)
+  const [asking, setAsking] = useState<"delete" | "archive" | "restore" | "rules" | null>(null)
   const summary = building.counts ? buildingSummary(building.counts) : null
 
   async function remove(): Promise<{ error: string | null }> {
@@ -529,7 +596,16 @@ function BuildingCard({
                 <ToggleRow key={r.key} label={r.label} checked={!!rules[r.key]} onChange={() => setRules((p) => ({ ...p, [r.key]: !p[r.key] }))} />
               ))}
             </div>
-            <Button variant="secondary" size="sm" onClick={saveRules} disabled={busy} className="mt-3">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setAsking("rules")
+                void loadPreview()
+              }}
+              disabled={busy}
+              className="mt-3"
+            >
               Save rules
             </Button>
           </div>
@@ -565,7 +641,38 @@ function BuildingCard({
           )}
         </div>
       )}
-      {asking && (
+      {asking === "rules" && (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) setAsking(null)
+          }}
+          title={`Save pet rules for ${building.name}?`}
+          description={
+            preview.state === "loading" ? (
+              <span className="flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin" /> Checking what this changes for its pets…
+              </span>
+            ) : preview.state === "error" ? (
+              <span className="flex flex-col items-start gap-1.5">
+                <span>{preview.message} The preview is missing, but you can still save.</span>
+                <Button variant="secondary" size="sm" onClick={() => void loadPreview()}>
+                  Try again
+                </Button>
+              </span>
+            ) : (
+              <span className="flex flex-col gap-2">
+                <span className="font-semibold text-foreground">{preview.sentence}</span>
+                <span>Pets in this building are checked against the new rules straight away.</span>
+              </span>
+            )
+          }
+          confirmLabel="Save rules"
+          confirmDisabled={preview.state === "loading"}
+          onConfirm={saveRules}
+        />
+      )}
+      {asking && asking !== "rules" && (
         <ConfirmDialog
           open
           onOpenChange={(o) => {
@@ -781,10 +888,18 @@ function Managers() {
  * clinic sees on its banner. "Awaiting review" is the queue: open requests and
  * businesses nobody has listed yet.
  */
-function Businesses() {
-  const { data: businesses, isLoading, error, refetch } = useAdminBusinesses()
+function Businesses({
+  query,
+  filter,
+  setFilter,
+}: {
+  query: ListQuery<AdminBusiness>
+  filter: BusinessFilter
+  setFilter: (f: BusinessFilter) => void
+}) {
+  const { data: businesses, isLoading, error, refetch } = query
   const [busy, setBusy] = useState<string | null>(null)
-  const [filter, setFilter] = useState<"review" | "all">("review")
+  const [search, setSearch] = useState("")
 
   // The card decides whether a note is owed (a downgrade) and what to show on
   // failure; this only writes and reports.
@@ -882,10 +997,11 @@ function Businesses() {
   if (businesses.length === 0) return <p className="py-8 text-center text-meta text-muted-foreground">No businesses yet.</p>
 
   const waiting = businesses.filter((b) => awaitingReview({ tier: b.tier, openRequest: b.openRequest !== null }))
-  const shown = filter === "review" ? waiting : businesses
+  const shown = (filter === "review" ? waiting : businesses).filter((b) => matchesName(search, b.name))
 
   return (
     <div>
+      <SearchField value={search} onChange={setSearch} placeholder="Search businesses by name" />
       <div className="mb-6 flex flex-wrap gap-2">
         {(
           [
@@ -899,7 +1015,9 @@ function Businesses() {
         ))}
       </div>
       {shown.length === 0 && (
-        <p className="py-8 text-center text-meta text-muted-foreground">Nothing is waiting for review.</p>
+        <p className="py-8 text-center text-meta text-muted-foreground">
+          {search.trim() ? `No business matches “${search.trim()}”.` : "Nothing is waiting for review."}
+        </p>
       )}
       {shown.length > 0 && (
       <div className="divide-y divide-border rounded-lg border border-border bg-card">
@@ -1026,6 +1144,12 @@ function BusinessCard({
   const req = b.openRequest
   // Verified unlocks shared medical records, so it needs something to verify.
   const hasLicence = Boolean(req?.licenceNumber?.trim())
+  // Nothing uploads a verification document yet (lib/data/clinic/verification.ts:
+  // no storage bucket admits one, so document_path stays null), and there is
+  // no signed-URL path to open one with. So there is no "View document" here:
+  // Approve asks first instead, saying there is nothing to look at. When a
+  // bucket and a signer exist, set `viewable` and Approve waits for the open.
+  const gate = approveGate({ attached: Boolean(req?.documentPath), viewable: false, opened: false })
 
   return (
     <div className="px-4 py-5 sm:px-5">
@@ -1068,9 +1192,20 @@ function BusinessCard({
               Apply
             </Button>
           )}
-          <Button variant="secondary" size="sm" onClick={onRemove} disabled={busy} aria-label={`Delete ${b.name}…`}>
-            Delete…
-          </Button>
+          {/* Delete sits behind More, away from Apply and the verify buttons.
+              Not modal, so the delete dialog it opens takes focus cleanly. */}
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild disabled={busy}>
+              <Button variant="secondary" size="sm" aria-label={`More actions for ${b.name}`}>
+                More <ChevronDown aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem variant="destructive" onSelect={onRemove} aria-label={`Delete ${b.name}…`}>
+                <Trash2 aria-hidden="true" /> Delete…
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
       <p className="mt-2 text-meta text-muted-foreground">{tierDescription(b.tier)}</p>
@@ -1092,7 +1227,11 @@ function BusinessCard({
             <RequestFact label="Issuing body" value={b.openRequest.issuingBody} />
             <RequestFact label="Contact" value={b.openRequest.contactName} />
             <RequestFact label="Phone" value={b.openRequest.contactPhone} />
-            <RequestFact label="Document" value={b.openRequest.documentPath ? "Attached" : null} empty="None uploaded" />
+            <RequestFact
+              label="Document"
+              value={b.openRequest.documentPath ? "Attached — can't be opened here yet" : null}
+              empty="None uploaded"
+            />
             <RequestFact label="Owner" value={b.owner?.name ?? null} empty="Not available" />
             <RequestFact label="Owner email" value={b.owner?.email || null} empty="Not available" />
           </dl>
@@ -1129,8 +1268,8 @@ function BusinessCard({
               <Button
                 size="sm"
                 onClick={() => setApproving(true)}
-                disabled={busy || !hasLicence}
-                aria-describedby={hasLicence ? undefined : `need-licence-${b.id}`}
+                disabled={busy || !hasLicence || gate === "open-first"}
+                aria-describedby={!hasLicence || gate === "open-first" ? `need-licence-${b.id}` : undefined}
               >
                 Approve — verify
               </Button>
@@ -1144,9 +1283,9 @@ function BusinessCard({
               </Button>
             </div>
           )}
-          {!rejecting && !hasLicence && (
+          {!rejecting && (!hasLicence || gate === "open-first") && (
             <p id={`need-licence-${b.id}`} className="mt-1 text-meta text-muted-foreground">
-              Needs a licence number
+              {!hasLicence ? "Needs a licence number" : "Open the licence first"}
             </p>
           )}
         </div>
@@ -1156,7 +1295,23 @@ function BusinessCard({
           open
           onOpenChange={setApproving}
           title={`Verify ${b.name}?`}
-          description="Verified clinics can receive shared medical records and emergency access."
+          description={
+            gate === "ready" ? (
+              "Verified clinics can receive shared medical records and emergency access."
+            ) : (
+              <span className="flex flex-col gap-2">
+                <span className="flex items-start gap-1.5 font-semibold text-foreground">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-warning-foreground" aria-hidden="true" />
+                  {gate === "confirm-unopenable" ? "The licence document can't be opened here" : "No licence uploaded"}
+                </span>
+                <span>
+                  Check licence {req?.licenceNumber ?? ""}
+                  {req?.issuingBody ? ` with ${req.issuingBody}` : " with the issuing body"} before you verify.
+                </span>
+                <span>Verified clinics can receive shared medical records and emergency access.</span>
+              </span>
+            )
+          }
           confirmLabel="Verify"
           onConfirm={() => onReview(true)}
         />
@@ -1213,17 +1368,33 @@ function RequestFact({ label, value, empty = "Not given" }: { label: string; val
  * (closed). Forward only — a closed report is not reopened from here. Building
  * managers see these read-only, without the reporter; so does this list.
  */
-function MunicipalReports() {
-  const { data: reports, isLoading, error, refetch } = useAdminMunicipalReports()
+function MunicipalReports({
+  query,
+  filter,
+  setFilter,
+}: {
+  query: ListQuery<AdminMunicipalReport>
+  filter: ReportFilter
+  setFilter: (f: ReportFilter) => void
+}) {
+  const { data: reports, isLoading, error, refetch } = query
   const [busy, setBusy] = useState<string | null>(null)
+  // Closing is forward only — a closed report isn't reopened from here — so it asks first.
+  const [closing, setClosing] = useState<string | null>(null)
 
-  async function move(id: string, status: "acknowledged" | "closed") {
+  async function move(id: string, status: "acknowledged" | "closed"): Promise<{ error: string | null }> {
     setBusy(id)
     const { error: err } = await setMunicipalReportStatus(id, status)
     setBusy(null)
-    if (err) return toast.error("Couldn't update the report", { description: err })
+    if (err) return { error: err }
     toast.success(status === "acknowledged" ? "Report acknowledged" : "Report closed")
     refetch()
+    return { error: null }
+  }
+
+  async function acknowledge(id: string) {
+    const { error: err } = await move(id, "acknowledged")
+    if (err) toast.error("Couldn't update the report", { description: err })
   }
 
   if (isLoading)
@@ -1235,35 +1406,68 @@ function MunicipalReports() {
   if (error) return <LoadError message={error} onRetry={refetch} />
   if (reports.length === 0) return <p className="py-8 text-center text-meta text-muted-foreground">No city reports yet.</p>
 
+  const fresh = reports.filter((r) => r.status === "submitted")
+  const shown = filter === "new" ? fresh : reports
+
   return (
-    <div className="divide-y divide-border rounded-lg border border-border bg-card">
-      {reports.map((r) => (
-        <div key={r.id} className="px-4 py-4 sm:px-5">
-          <div className="flex flex-wrap items-center gap-x-3">
-            <span className="text-body font-semibold text-foreground">{municipalTypeLabel(r.type)}</span>
-            <span className="text-meta text-muted-foreground">
-              {new Date(r.createdAt).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" })}
-              {r.municipality ? ` · ${r.municipality}` : " · No city matched"}
-              {r.reference ? ` · ${r.reference}` : ""}
-            </span>
-            <Badge className="ml-auto capitalize">{r.status}</Badge>
-          </div>
-          <p className="mt-1.5 line-clamp-3 text-meta text-foreground">{r.description}</p>
-          {r.location && <p className="mt-1 text-meta text-muted-foreground">{r.location}</p>}
-          {r.status !== "closed" && (
-            <div className="mt-3 flex gap-2">
-              {r.status === "submitted" && (
-                <Button variant="secondary" size="sm" onClick={() => move(r.id, "acknowledged")} disabled={busy === r.id}>
-                  Acknowledge
-                </Button>
+    <div>
+      <div className="mb-6 flex flex-wrap gap-2">
+        {(
+          [
+            ["new", `New (${fresh.length})`],
+            ["all", `All (${reports.length})`],
+          ] as const
+        ).map(([id, label]) => (
+          <ChoiceChip key={id} selected={filter === id} onClick={() => setFilter(id)}>
+            {label}
+          </ChoiceChip>
+        ))}
+      </div>
+      {shown.length === 0 ? (
+        <p className="py-8 text-center text-meta text-muted-foreground">No new city reports.</p>
+      ) : (
+        <div className="divide-y divide-border rounded-lg border border-border bg-card">
+          {shown.map((r) => (
+            <div key={r.id} className="px-4 py-4 sm:px-5">
+              <div className="flex flex-wrap items-center gap-x-3">
+                <span className="text-body font-semibold text-foreground">{municipalTypeLabel(r.type)}</span>
+                <span className="text-meta text-muted-foreground">
+                  {new Date(r.createdAt).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" })}
+                  {r.municipality ? ` · ${r.municipality}` : " · No city matched"}
+                  {r.reference ? ` · ${r.reference}` : ""}
+                </span>
+                <Badge className="ml-auto capitalize">{r.status}</Badge>
+              </div>
+              <p className="mt-1.5 line-clamp-3 text-meta text-foreground">{r.description}</p>
+              {r.location && <p className="mt-1 text-meta text-muted-foreground">{r.location}</p>}
+              {r.status !== "closed" && (
+                <div className="mt-3 flex gap-2">
+                  {r.status === "submitted" && (
+                    <Button variant="secondary" size="sm" onClick={() => void acknowledge(r.id)} disabled={busy === r.id}>
+                      Acknowledge
+                    </Button>
+                  )}
+                  <Button variant="secondary" size="sm" onClick={() => setClosing(r.id)} disabled={busy === r.id}>
+                    Close
+                  </Button>
+                </div>
               )}
-              <Button variant="secondary" size="sm" onClick={() => move(r.id, "closed")} disabled={busy === r.id}>
-                Close
-              </Button>
             </div>
-          )}
+          ))}
         </div>
-      ))}
+      )}
+      {closing && (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) setClosing(null)
+          }}
+          title="Close this city report?"
+          description="It is marked finished with. A closed report isn't reopened from here."
+          confirmLabel="Close report"
+          onConfirm={() => move(closing, "closed")}
+        />
+      )}
     </div>
   )
 }
@@ -1272,24 +1476,94 @@ function MunicipalReports() {
 /* Overview                                                            */
 /* ------------------------------------------------------------------ */
 
-function Overview() {
+/**
+ * The overview leads with what waits on an admin — businesses to review and
+ * city reports nobody has looked at — each opening its tab already filtered.
+ * The platform figures follow; those with a tab of their own open it.
+ */
+function Overview({
+  businesses,
+  reports,
+  waiting,
+  onOpen,
+}: {
+  businesses: ListQuery<AdminBusiness>
+  reports: ListQuery<AdminMunicipalReport>
+  waiting: { businesses: number; reports: number }
+  onOpen: (tab: AdminTab, filter?: BusinessFilter | ReportFilter) => void
+}) {
   const { data: stats, isLoading, error, refetch } = usePlatformStats()
-  if (isLoading && !stats)
-    return (
-      <div className="flex justify-center py-10">
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-      </div>
-    )
-  if (error || !stats) return <LoadError message={error ?? "Couldn't load platform statistics."} onRetry={refetch} />
 
-  const tiles: { label: string; value: number; sub?: string }[] = [
-    { label: "Users", value: stats.users },
+  const needs: NeedsYouItem[] = []
+  if (businesses.error) {
+    needs.push({
+      id: "businesses-error",
+      label: "Couldn't load businesses awaiting review",
+      action: { label: "Try again", onClick: businesses.refetch },
+    })
+  } else if (waiting.businesses > 0) {
+    const open = () => onOpen("businesses", "review")
+    needs.push({
+      id: "businesses",
+      label: "Businesses awaiting review",
+      detail: `${waiting.businesses} waiting — verification requests and new businesses`,
+      state: "needs-review",
+      action: { label: "Review", onClick: open },
+      onOpen: open,
+    })
+  }
+  if (reports.error) {
+    needs.push({
+      id: "reports-error",
+      label: "Couldn't load city reports",
+      action: { label: "Try again", onClick: reports.refetch },
+    })
+  } else if (waiting.reports > 0) {
+    const open = () => onOpen("reports", "new")
+    needs.push({
+      id: "reports",
+      label: "New city reports",
+      detail: `${waiting.reports} not yet acknowledged`,
+      state: "needs-review",
+      action: { label: "Open", onClick: open },
+      onOpen: open,
+    })
+  }
+
+  return (
+    <div className="space-y-9">
+      <NeedsYou items={needs} loading={businesses.isLoading || reports.isLoading} />
+      {isLoading && !stats ? (
+        <div className="flex justify-center py-10">
+          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        </div>
+      ) : error || !stats ? (
+        <LoadError message={error ?? "Couldn't load platform statistics."} onRetry={refetch} />
+      ) : (
+        <PlatformTiles stats={stats} onOpen={onOpen} />
+      )}
+    </div>
+  )
+}
+
+function PlatformTiles({
+  stats,
+  onOpen,
+}: {
+  stats: NonNullable<ReturnType<typeof usePlatformStats>["data"]>
+  onOpen: (tab: AdminTab, filter?: BusinessFilter | ReportFilter) => void
+}) {
+  // Only a figure with a tab of its own links through; the rest have nowhere
+  // honest to go yet, so they stay plain.
+  const tiles: { label: string; value: number; sub?: string; open?: () => void }[] = [
+    { label: "Users", value: stats.users, open: () => onOpen("users") },
     { label: "Pets", value: stats.pets, sub: "active" },
-    { label: "Buildings", value: stats.buildingsActive, sub: `${stats.buildingsArchived} archived` },
+    { label: "Buildings", value: stats.buildingsActive, sub: `${stats.buildingsArchived} archived`, open: () => onOpen("buildings") },
     {
       label: "Businesses",
       value: stats.businessesByTier.registered + stats.businessesByTier.listed + stats.businessesByTier.verified,
       sub: `${stats.businessesByTier.verified} verified · ${stats.businessesByTier.listed} listed · ${stats.businessesByTier.registered} registered`,
+      open: () => onOpen("businesses", "all"),
     },
     { label: "Open violations", value: stats.openViolations },
     { label: "Incidents", value: stats.incidents30d, sub: "last 30 days" },
@@ -1299,7 +1573,7 @@ function Overview() {
   return (
     <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border lg:grid-cols-4">
       {tiles.map((t) => (
-        <StatTile key={t.label} label={t.label} value={t.value.toLocaleString("en-CA")} hint={t.sub} />
+        <StatTile key={t.label} label={t.label} value={t.value.toLocaleString("en-CA")} hint={t.sub} onClick={t.open} />
       ))}
     </div>
   )
@@ -1518,5 +1792,22 @@ function AdminInput({
       <span className={AUTH_LABEL}>{label ?? placeholder}</span>
       <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={label ? placeholder : undefined} />
     </label>
+  )
+}
+
+/** A name search over a list already loaded, in the Users tab's search field style. */
+function SearchField({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  return (
+    <div className="mb-6 flex h-12 items-center gap-3 rounded-full border border-input bg-card px-4 focus-within:border-foreground">
+      <Search className="h-5 w-5 flex-shrink-0 text-foreground" aria-hidden="true" />
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        className="w-full min-w-0 bg-transparent text-body text-foreground placeholder:text-muted-foreground focus:outline-none"
+      />
+    </div>
   )
 }

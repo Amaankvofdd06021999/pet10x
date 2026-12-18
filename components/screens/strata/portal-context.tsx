@@ -2,6 +2,8 @@
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react"
 import { usePortfolioBuildings, type PortfolioBuilding } from "@/lib/data/portfolio"
+import { useWorkQueue, type UseWorkQueueResult } from "@/lib/data/work-queue"
+import { inScope as inScopeOf } from "@/lib/data/strata-scope"
 import { Building2, Check, ChevronDown } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
@@ -18,6 +20,12 @@ interface StrataCtx {
   nameFor: (id: string | null | undefined) => string
   /** True when a row's building matches the current scope. */
   inScope: (id: string | null | undefined) => boolean
+  /**
+   * The work queue, read once for the whole portal so the Queue tab's badge,
+   * the Overview's "Needs you" and the Queue itself always agree — an action
+   * taken in one refreshes all three.
+   */
+  queue: UseWorkQueueResult
 }
 
 const Ctx = createContext<StrataCtx | null>(null)
@@ -25,6 +33,7 @@ const Ctx = createContext<StrataCtx | null>(null)
 export function StrataProvider({ children }: { children: ReactNode }) {
   const { data: buildings, isLoading, error, refetch } = usePortfolioBuildings()
   const [selectedBuildingId, setSelectedBuildingId] = useState<string | "all">("all")
+  const { items: queueItems, isLoading: queueLoading, error: queueError, refetchAll } = useWorkQueue()
 
   const value = useMemo<StrataCtx>(() => {
     const byId = new Map(buildings.map((b) => [b.id, b]))
@@ -37,9 +46,10 @@ export function StrataProvider({ children }: { children: ReactNode }) {
       setSelectedBuildingId,
       selectedBuilding: selectedBuildingId === "all" ? null : byId.get(selectedBuildingId) ?? null,
       nameFor: (id) => (id ? byId.get(id)?.name ?? "—" : "—"),
-      inScope: (id) => selectedBuildingId === "all" || id === selectedBuildingId,
+      inScope: (id) => inScopeOf(selectedBuildingId, id),
+      queue: { items: queueItems, isLoading: queueLoading, error: queueError, refetchAll },
     }
-  }, [buildings, isLoading, error, refetch, selectedBuildingId])
+  }, [buildings, isLoading, error, refetch, selectedBuildingId, queueItems, queueLoading, queueError, refetchAll])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

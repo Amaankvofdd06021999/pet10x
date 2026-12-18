@@ -3,8 +3,11 @@
 import { useMemo } from "react"
 import { useBuildingPets, useViolations } from "@/lib/data"
 import { useOutstandingFines } from "@/lib/data/portfolio"
-import { useWorkQueue } from "@/lib/data/work-queue"
+import { finesTone } from "@/lib/data/strata-scope"
+import type { NeedsYouItem } from "@/lib/needs-you"
+import { NeedsYou } from "@/components/ui/needs-you"
 import { useStrata } from "./portal-context"
+import { actionsFor, useQueueActions } from "./queue-screen"
 import {
   StatStrip,
   StatTile,
@@ -18,6 +21,8 @@ import {
 import { Badge } from "@/components/ui/badge"
 
 const TARGET = 90
+/** The Overview shows the top of the queue; the rest are one tap away. */
+const NEEDS_YOU_ROWS = 3
 
 interface BuildingRow {
   id: string
@@ -28,12 +33,19 @@ interface BuildingRow {
   nonCompliant: number
 }
 
-export function PortfolioOverviewScreen({ onOpenTab }: { onOpenTab: (tab: "queue" | "buildings") => void }) {
-  const { buildings, selectedBuildingId, inScope } = useStrata()
+export function PortfolioOverviewScreen({
+  onOpenTab,
+  onOpenBuilding,
+}: {
+  onOpenTab: (tab: "queue" | "buildings") => void
+  onOpenBuilding: (id: string) => void
+}) {
+  const { buildings, selectedBuildingId, inScope, nameFor, queue: queueResult } = useStrata()
   const { data: pets, isLoading: petsLoading, error: petsError, refetch } = useBuildingPets()
   const { data: violations } = useViolations()
   const { data: fines } = useOutstandingFines()
-  const { items: queue } = useWorkQueue()
+  const queue = queueResult.items
+  const { runAction, dialog } = useQueueActions(queueResult.refetchAll)
 
   const rows = useMemo<BuildingRow[]>(() => {
     const acc = new Map<string, { name: string; code: string; pets: number; sum: number; non: number }>()
@@ -70,11 +82,42 @@ export function PortfolioOverviewScreen({ onOpenTab }: { onOpenTab: (tab: "queue
   const scopedFines = fines.filter((f) => inScope(f.buildingId))
   const finesTotal = scopedFines.reduce((s, f) => s + f.amount, 0)
 
+  // The top of the queue, each with its first action (Approve, Investigate,
+  // Mark paid) — the same action, and the same confirm, as on the Queue. Rows
+  // whose decision needs the full view (a document, an accommodation) open it.
+  const needs: NeedsYouItem[] = scopedQueue.map((item) => {
+    const first = actionsFor(item)[0]
+    return {
+      id: item.key,
+      label: item.title,
+      detail: `${nameFor(item.buildingId)} · ${item.ageLabel}`,
+      state: item.urgency === "high" ? "at-risk" : "needs-review",
+      action: first
+        ? { label: first.label, onClick: () => void runAction(item, first) }
+        : { label: "Review", onClick: () => onOpenTab("queue") },
+      onOpen: () => onOpenTab("queue"),
+    }
+  })
+
   if (petsLoading) return <Spinner />
   if (petsError) return <LoadError message={petsError} onRetry={refetch} />
 
   return (
     <div className="space-y-9">
+      {/* What waits on you comes first; the figures follow. */}
+      {queueResult.error ? (
+        <LoadError message={queueResult.error} onRetry={queueResult.refetchAll} />
+      ) : (
+        <NeedsYou
+          items={needs}
+          max={NEEDS_YOU_ROWS}
+          loading={queueResult.isLoading}
+          onSeeAll={() => onOpenTab("queue")}
+          emptyText="Nothing is waiting on you in this scope."
+        />
+      )}
+      {dialog}
+
       {/* KPI tiles */}
       <StatStrip>
         <StatTile
@@ -83,20 +126,12 @@ export function PortfolioOverviewScreen({ onOpenTab }: { onOpenTab: (tab: "queue
           sub={selectedBuildingId === "all" ? `across ${withPets.length} building${withPets.length === 1 ? "" : "s"}` : "this building"}
           tone={portfolioCompliance < 75 ? "destructive" : portfolioCompliance < 90 ? "warning" : "success"}
         />
-        <StatTile
-          label="Needs your action"
-          value={scopedQueue.length}
-          sub="open work items"
-          tone="info"
-          onClick={() => onOpenTab("queue")}
-        />
         <StatTile label="Open violations" value={openViolations} sub="unresolved" tone={openViolations ? "warning" : "default"} />
-        <StatTile label="Pets tracked" value={scopedPets.length} sub="registered + pending" />
         <StatTile
           label="Fines outstanding"
           value={`$${finesTotal.toLocaleString(undefined, { minimumFractionDigits: 0 })}`}
           sub={`${scopedFines.length} unpaid`}
-          tone={finesTotal ? "destructive" : "default"}
+          tone={finesTone(finesTotal)}
         />
       </StatStrip>
 
@@ -106,6 +141,19 @@ export function PortfolioOverviewScreen({ onOpenTab }: { onOpenTab: (tab: "queue
           <div>
             <h2 className="text-title text-foreground">Compliance by building — worst first</h2>
             <p className="text-meta text-muted-foreground">Portfolio detail. The line on each bar is the portfolio target, {TARGET}%.</p>
+            {/* The two figures that left the tiles, said once in the header line. */}
+            <p className="text-meta text-muted-foreground">
+              Pets tracked: <span className="font-semibold tabular-nums text-foreground">{scopedPets.length}</span>{" "}
+              registered + pending ·{" "}
+              <button
+                type="button"
+                onClick={() => onOpenTab("queue")}
+                className="-my-3 inline-flex min-h-11 items-center underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Needs your action:&nbsp;<span className="font-semibold tabular-nums text-foreground">{scopedQueue.length}</span>
+                &nbsp;open work items
+              </button>
+            </p>
           </div>
           <button
             type="button"
@@ -147,9 +195,23 @@ export function PortfolioOverviewScreen({ onOpenTab }: { onOpenTab: (tab: "queue
                     </span>
                   )
                   return (
-                    <tr key={r.id} className="border-b border-border last:border-0">
+                    <tr
+                      key={r.id}
+                      onClick={() => onOpenBuilding(r.id)}
+                      className="cursor-pointer border-b border-border transition-colors last:border-0 hover:bg-muted"
+                    >
                       <td className="py-4 pr-4 align-middle">
-                        <span className="block text-body font-semibold text-foreground">{r.name}</span>
+                        {/* The name is the row's button, so a keyboard reaches it too. */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onOpenBuilding(r.id)
+                          }}
+                          className="block text-left text-body font-semibold text-foreground underline-offset-4 outline-none hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {r.name}
+                        </button>
                         <span className="block text-meta text-muted-foreground">{r.code}</span>
                         <span className="block text-meta text-muted-foreground sm:hidden">
                           {r.pets} pets, {r.nonCompliant} non-compliant
