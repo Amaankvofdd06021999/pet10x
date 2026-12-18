@@ -5926,10 +5926,25 @@ body:has(.site dialog[open]) {
   width: 16px;
   height: 16px;
 }
+/* The page column stops growing at ~1184px but the heading kept growing with
+   the viewport, so from ~1700px wide each half of it wrapped and the heading
+   broke onto four lines. The lead column is now a size container and the
+   heading is capped to what fits it: "Life with pets," is about 6.5em wide,
+   so 14cqi leaves room for the wider display face. */
+.site .lp-hero-lead {
+  min-width: 0;
+  container-type: inline-size;
+}
+@media (min-width: 1400px) {
+  .site .lp-hero-copy {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 64px;
+  }
+}
 .site .lp-hero h1 {
   margin: 0;
   color: #fff;
-  font-size: clamp(3rem, 1rem + 5.6vw, 7rem);
+  font-size: min(clamp(3rem, 1rem + 5.6vw, 7rem), 14cqi);
   line-height: 1;
   text-shadow: 0 2px 28px rgb(20 50 12 / 0.25);
 }
