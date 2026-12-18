@@ -38,7 +38,7 @@ import {
   type BuildingRule,
   type BuildingRuleCategory,
 } from "@/lib/data/building-rules"
-import { Loader2, Plus, ArrowUp, ArrowDown, Eye, EyeOff, Pencil, X, FileText, ExternalLink } from "lucide-react"
+import { Loader2, Plus, X, FileText, ExternalLink } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -182,12 +182,12 @@ export function BuildingRulesEditor({
               original keys are untouched — no automatic migration, no silent
               display of prose nobody chose to publish. */}
           {offerLegacy && (
-            <div className="rounded-xl border border-info bg-info-soft p-3">
+            <div className="rounded-lg border border-border bg-card p-4">
               <div className="mb-1 flex items-center gap-2">
-                <FileText className="h-4 w-4 flex-shrink-0 text-info" />
+                <FileText className="h-5 w-5 flex-shrink-0 text-foreground" />
                 <p className="text-meta font-semibold text-foreground">There is note text stored with the bylaws</p>
               </div>
-              <p className="mb-2 text-caption leading-relaxed text-muted-foreground">
+              <p className="mb-2 text-meta text-muted-foreground">
                 This building keeps some written notes inside its compliance settings, where no resident screen shows
                 them. Copy them into a rule you can edit and publish?
               </p>
@@ -236,7 +236,7 @@ export function BuildingRulesEditor({
           )}
 
           {groups.length === 0 && draft === null && (
-            <p className="rounded-lg bg-muted px-3 py-3 text-caption text-muted-foreground">
+            <p className="text-meta text-muted-foreground">
               No house rules yet{buildingName ? ` for ${buildingName}` : ""}. Residents see an honest empty state
               until you publish one.
             </p>
@@ -244,10 +244,10 @@ export function BuildingRulesEditor({
 
           {groups.map((group) => (
             <div key={group.category}>
-              <h5 className="mb-1.5 px-0.5 text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+              <h5 className="font-headline text-title font-semibold text-foreground">
                 {group.label}
               </h5>
-              <div className="space-y-2">
+              <div className="divide-y divide-border">
                 {group.rules.map((rule, i) => (
                   <RuleCard
                     key={rule.id}
@@ -268,14 +268,14 @@ export function BuildingRulesEditor({
           ))}
 
           {rules.length > 0 && (
-            <label className="flex items-start gap-2 rounded-lg bg-muted px-3 py-2">
+            <label className="flex items-start gap-3 border-t border-border pt-4">
               <input
                 type="checkbox"
                 checked={notify}
                 onChange={(e) => setNotify(e.target.checked)}
-                className="mt-0.5 h-4 w-4 flex-shrink-0 accent-primary"
+                className="mt-0.5 h-5 w-5 flex-shrink-0 accent-primary"
               />
-              <span className="text-caption leading-relaxed text-foreground">
+              <span className="text-meta text-foreground">
                 Notify residents when I publish
                 {typeof residentCount === "number" && (
                   <span className="text-muted-foreground">
@@ -312,22 +312,22 @@ function Composer({
   bodyOver: boolean
 }) {
   return (
-    <div className="rounded-xl border border-border p-3">
-      <div className="mb-2 flex items-center justify-between">
-        <p className="text-meta font-semibold text-foreground">{draft.id ? "Edit rule" : "New rule"}</p>
+    <div className="rounded-lg border border-border p-4">
+      <div className="mb-3 flex items-center justify-between">
+        <p className="font-headline text-title font-semibold text-foreground">{draft.id ? "Edit rule" : "New rule"}</p>
         <Button variant="quiet" size="icon-sm" onClick={onCancel} aria-label="Cancel">
           <X className="h-4 w-4" />
         </Button>
       </div>
 
-      <label className="mb-1 block text-caption font-semibold text-muted-foreground" htmlFor="rule-category">
+      <label className="mb-1 block text-meta font-semibold text-foreground" htmlFor="rule-category">
         Category
       </label>
       <NativeSelect
         id="rule-category"
         value={draft.category}
         onChange={(e) => onChange({ ...draft, category: e.target.value as BuildingRuleCategory })}
-        className="mb-2.5"
+        className="mb-5"
       >
         {CATEGORY_ORDER.map((c) => (
           <option key={c} value={c}>
@@ -337,7 +337,7 @@ function Composer({
       </NativeSelect>
 
       <div className="mb-1 flex items-baseline justify-between">
-        <label className="text-caption font-semibold text-muted-foreground" htmlFor="rule-title">
+        <label className="text-meta font-semibold text-foreground" htmlFor="rule-title">
           Title
         </label>
         <span className={`text-caption ${titleOver ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
@@ -350,11 +350,11 @@ function Composer({
         onChange={(e) => onChange({ ...draft, title: e.target.value })}
         placeholder="Visitor parking"
         aria-invalid={titleOver ? true : undefined}
-        className="mb-2.5"
+        className="mb-5"
       />
 
       <div className="mb-1 flex items-baseline justify-between">
-        <label className="text-caption font-semibold text-muted-foreground" htmlFor="rule-body">
+        <label className="text-meta font-semibold text-foreground" htmlFor="rule-body">
           Rule text
         </label>
         <span className={`text-caption ${bodyOver ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
@@ -378,14 +378,14 @@ function Composer({
       </p>
 
       {draft.body.trim() !== "" && (
-        <div className="mt-2.5 rounded-lg bg-muted p-3">
-          <p className="mb-1 text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+        <div className="mt-4 rounded-md border border-border p-4">
+          <p className="mb-1 text-meta text-muted-foreground">
             What a resident will see
           </p>
-          <p className="break-words text-meta font-semibold text-foreground">{draft.title || "Untitled"}</p>
+          <p className="break-words text-body font-semibold text-foreground">{draft.title || "Untitled"}</p>
           {/* The SAME rendering the resident screen uses. If this and that ever
               differ, the preview is a lie about the thing it is previewing. */}
-          <p className="mt-1 whitespace-pre-wrap break-words text-meta leading-relaxed text-foreground">{draft.body}</p>
+          <p className="mt-1 whitespace-pre-wrap break-words text-body text-foreground">{draft.body}</p>
         </div>
       )}
 
@@ -421,28 +421,28 @@ function RuleCard({
   onMove: (delta: number) => void
 }) {
   return (
-    <div className="rounded-xl border border-border p-3">
+    <div className="py-4">
       <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 flex-1 break-words text-meta font-semibold text-foreground">{rule.title}</p>
-        <Badge variant={rule.isPublished ? "success" : "neutral"} className="flex-shrink-0">
+        <p className="min-w-0 flex-1 break-words text-body font-semibold text-foreground">{rule.title}</p>
+        <Badge variant={rule.isPublished ? "success" : "idle"} className="flex-shrink-0">
           {rule.isPublished ? "Published" : "Draft"}
         </Badge>
       </div>
       {/* The entire body, `whitespace-pre-wrap`, shortened by nothing — the
           same rendering the resident screen uses. A collapsed bylaw is a bylaw
           nobody read, and "show more" is a cut with a nicer name. */}
-      <p className="mt-1 whitespace-pre-wrap break-words text-caption leading-relaxed text-muted-foreground">{rule.body}</p>
+      <p className="mt-1 whitespace-pre-wrap break-words text-body text-foreground">{rule.body}</p>
 
-      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        <SmallButton onClick={onEdit} disabled={busy} icon={Pencil} label="Edit" />
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <SmallButton onClick={onEdit} disabled={busy} label="Edit" />
         {rule.isPublished ? (
-          <SmallButton onClick={onUnpublish} disabled={busy} icon={EyeOff} label="Unpublish" />
+          <SmallButton onClick={onUnpublish} disabled={busy} label="Unpublish" />
         ) : (
-          <SmallButton onClick={onPublish} disabled={busy} icon={Eye} label="Publish" primary />
+          <SmallButton onClick={onPublish} disabled={busy} label="Publish" primary />
         )}
-        {rule.isPublished && <SmallButton onClick={onPublish} disabled={busy} icon={Eye} label="Re-publish" />}
-        <SmallButton onClick={() => onMove(-1)} disabled={busy || !canMoveUp} icon={ArrowUp} label="Up" />
-        <SmallButton onClick={() => onMove(1)} disabled={busy || !canMoveDown} icon={ArrowDown} label="Down" />
+        {rule.isPublished && <SmallButton onClick={onPublish} disabled={busy} label="Re-publish" />}
+        <SmallButton onClick={() => onMove(-1)} disabled={busy || !canMoveUp} label="Up" />
+        <SmallButton onClick={() => onMove(1)} disabled={busy || !canMoveDown} label="Down" />
         {busy && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
       </div>
       {/* There is deliberately no Delete. A published rule is a statement
@@ -455,19 +455,17 @@ function RuleCard({
 function SmallButton({
   onClick,
   disabled,
-  icon: Icon,
   label,
   primary,
 }: {
   onClick: () => void
   disabled?: boolean
-  icon: typeof Eye
   label: string
   primary?: boolean
 }) {
   return (
     <Button size="sm" variant={primary ? "primary" : "secondary"} onClick={onClick} disabled={disabled}>
-      <Icon className="h-3.5 w-3.5" /> {label}
+      {label}
     </Button>
   )
 }

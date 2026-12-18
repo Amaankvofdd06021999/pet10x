@@ -15,7 +15,7 @@ export function ArchivedBuildingBanner({ name }: { name: string }) {
       <Archive className="mt-0.5 h-5 w-5 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
       <div>
         <p className="text-body font-semibold text-foreground">{name} is archived</p>
-        <p className="mt-0.5 text-caption leading-relaxed text-muted-foreground">
+        <p className="mt-0.5 text-meta text-muted-foreground">
           A Pet10x admin took this building off Pet10x. Its code no longer works for joining or reporting, and its
           settings can&apos;t be changed. Its residents, pets and records are kept and stay readable here. Ask a Pet10x
           admin to restore it.

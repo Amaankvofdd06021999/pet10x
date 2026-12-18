@@ -81,12 +81,13 @@ export function EmptyState({ icon, title, sub }: { icon: ReactNode; title: strin
   return <UiEmptyState icon={icon} title={title} detail={sub} />
 }
 
+export { StatStrip } from "@/components/ui/stat-tile"
 export { LoadError } from "@/components/ui/load-error"
 export { Spinner } from "@/components/ui/spinner"
 
 export function BuildingTag({ name }: { name: string }) {
   return (
-    <span className="whitespace-nowrap rounded-md border border-border bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+    <span className="whitespace-nowrap rounded-md border border-border bg-muted px-1.5 py-0.5 text-caption font-medium text-muted-foreground">
       {name}
     </span>
   )

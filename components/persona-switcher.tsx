@@ -91,20 +91,14 @@ export function PersonaSwitcher({
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-label={`Viewing as ${PERSONA_LABEL[current]}. Switch view`}
-        className={`flex items-center gap-2 rounded-xl card-interactive text-left transition-colors active:bg-muted ${
+        className={`flex items-center gap-2 rounded-lg card-interactive text-left transition-colors active:bg-muted ${
           compact ? "px-2 py-1.5" : "px-3 py-2"
         } ${className}`}
       >
-        <span
-          className={`flex flex-shrink-0 items-center justify-center rounded-lg bg-primary-soft ${
-            compact ? "h-6 w-6" : "h-7 w-7"
-          }`}
-        >
-          <CurrentIcon className={compact ? "h-3.5 w-3.5 text-primary" : "h-4 w-4 text-primary"} />
-        </span>
+        <CurrentIcon className={compact ? "h-4 w-4 flex-shrink-0" : "h-5 w-5 flex-shrink-0"} strokeWidth={1.7} />
         <span className="min-w-0 flex-1">
           {!compact && (
-            <span className="block text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="block text-caption text-muted-foreground">
               Viewing as
             </span>
           )}
@@ -122,7 +116,7 @@ export function PersonaSwitcher({
         open={open}
         onOpenChange={setOpen}
         overlayClassName="flex items-end justify-center bg-black/40 backdrop-blur-[2px] sm:items-center"
-        className="relative w-full max-w-md rounded-t-3xl bg-card shadow-float p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-3xl sm:pb-5"
+        className="relative w-full max-w-md rounded-t-lg bg-card shadow-float p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-lg sm:pb-5"
       >
               <div className="mb-4 flex items-center justify-between gap-3">
                 <DialogTitle className="text-title font-semibold leading-normal text-foreground">Switch view</DialogTitle>
@@ -144,22 +138,16 @@ export function PersonaSwitcher({
                       key={p}
                       onClick={() => choose(p)}
                       aria-current={active ? "true" : undefined}
-                      className={`flex items-center gap-3 rounded-2xl border p-3 text-left transition-colors ${
-                        active ? "border-primary bg-primary-soft" : "border-border bg-card active:bg-muted"
+                      className={`flex items-center gap-3 rounded-lg border p-3 text-left transition-colors ${
+                        active ? "border-foreground bg-card" : "border-border bg-card active:bg-muted"
                       }`}
                     >
-                      <span
-                        className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${
-                          active ? "bg-primary-soft text-primary" : "bg-muted text-muted-foreground"
-                        }`}
-                      >
-                        <Icon className="h-5 w-5" />
-                      </span>
+                      <Icon className="mx-1 h-6 w-6 flex-shrink-0 text-foreground" strokeWidth={1.6} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-body font-semibold text-foreground">{PERSONA_LABEL[p]}</span>
                         <span className="block truncate text-caption text-muted-foreground">{PERSONA_BLURB[p]}</span>
                       </span>
-                      {active && <Check className="h-4.5 w-4.5 flex-shrink-0 text-primary" />}
+                      {active && <Check className="h-5 w-5 flex-shrink-0 text-foreground" />}
                     </button>
                   )
                 })}
@@ -169,7 +157,7 @@ export function PersonaSwitcher({
                   to pick between, which is what makes someone strata. */}
               {managedBuildings.length > 1 && (
                 <div className="mt-5">
-                  <h3 className="mb-2 text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+                  <h3 className="mb-2 text-caption text-muted-foreground">
                     Active building
                   </h3>
                   <div className="flex flex-col gap-1.5">
@@ -182,12 +170,12 @@ export function PersonaSwitcher({
                             setActiveBuilding(b.id)
                             setOpen(false)
                           }}
-                          className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors ${
-                            active ? "bg-primary-soft" : "active:bg-muted"
+                          className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-left transition-colors ${
+                            active ? "bg-muted" : "active:bg-muted"
                           }`}
                         >
                           <Building2
-                            className={`h-4 w-4 flex-shrink-0 ${active ? "text-primary" : "text-muted-foreground"}`}
+                            className={`h-4 w-4 flex-shrink-0 ${active ? "text-foreground" : "text-muted-foreground"}`}
                           />
                           <span className="min-w-0 flex-1 truncate text-meta font-medium text-foreground">
                             {b.name}
@@ -197,7 +185,7 @@ export function PersonaSwitcher({
                               Primary
                             </Badge>
                           )}
-                          {active && <Check className="h-4 w-4 flex-shrink-0 text-primary" />}
+                          {active && <Check className="h-4 w-4 flex-shrink-0 text-foreground" />}
                         </button>
                       )
                     })}
@@ -205,7 +193,7 @@ export function PersonaSwitcher({
                 </div>
               )}
 
-              <p className="mt-4 text-center text-caption leading-relaxed text-muted-foreground">
+              <p className="mt-4 text-center text-meta text-muted-foreground">
                 Switching changes what you see, not what you can access. Your permissions are unchanged.
               </p>
       </DialogLayer>

@@ -5,8 +5,7 @@ import { useUnreadNotificationCount } from "@/lib/data"
 import {
   Home,
   Users,
-  ShoppingBag,
-  Bell,
+  Store,
   User,
   LayoutDashboard,
   Gavel,
@@ -21,16 +20,15 @@ interface TabBarProps {
 }
 
 /**
- * `emphasis` marks the centre slot from the design reference: the assistant
- * gets a tinted circular well rather than a bare glyph. It is a SCREEN, not a
- * tab — `handleTabChange` routes "ai-chat" through navigate so the previous
- * tab stays the back destination — so it never shows as selected.
+ * "Ask" is a SCREEN, not a tab: `handleTabChange` routes "ai-chat" through
+ * navigate so the previous tab stays the back destination. The shell passes it
+ * as `activeTab` while it is open, so it still shows as selected.
  */
 const ownerTabs = [
   { id: "home", label: "Home", icon: Home },
   { id: "community", label: "Community", icon: Users },
-  { id: "ai-chat", label: "AI", icon: Sparkles, emphasis: true },
-  { id: "services", label: "Services", icon: ShoppingBag },
+  { id: "ai-chat", label: "Ask", icon: Sparkles },
+  { id: "services", label: "Services", icon: Store },
   { id: "profile", label: "Profile", icon: User },
 ]
 
@@ -51,9 +49,6 @@ export function IOSTabBar({ activeTab, onTabChange }: TabBarProps) {
   const unreadCount = useUnreadNotificationCount()
   const badges: Record<string, number> = { alerts: unreadCount }
   const tabs = isManager ? managerTabs : ownerTabs
-  // The active tab is an orange icon with a dark label, for both roles.
-  // Managers used to get `--info` (iOS system blue), which is not a Pet10x
-  // colour and made their half of the app look like a different product.
 
   return (
     <nav
@@ -69,7 +64,6 @@ export function IOSTabBar({ activeTab, onTabChange }: TabBarProps) {
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id
           const Icon = tab.icon
-          const emphasis = "emphasis" in tab && tab.emphasis
 
           return (
             <button
@@ -78,36 +72,24 @@ export function IOSTabBar({ activeTab, onTabChange }: TabBarProps) {
               aria-selected={isActive}
               aria-label={tab.label}
               onClick={() => onTabChange(tab.id)}
-              className="relative flex w-16 flex-col items-center gap-0.5 transition-colors"
+              className={`relative flex min-h-12 w-16 flex-col items-center justify-center gap-1 rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
+                isActive ? "text-primary" : "text-muted-foreground"
+              }`}
             >
-              <span
-                className={
-                  emphasis
-                    ? "flex h-10 w-10 items-center justify-center rounded-full bg-primary-soft text-primary transition-colors"
-                    : "relative"
-                }
-              >
+              <span className="relative">
                 <Icon
-                  className={`h-6 w-6 transition-colors ${
-                    emphasis ? "" : isActive ? "text-primary" : "text-muted-foreground"
-                  }`}
-                  strokeWidth={emphasis ? 2 : isActive ? 2.5 : 1.5}
-                  fill={!emphasis && isActive ? "currentColor" : "none"}
+                  className="size-6"
+                  strokeWidth={isActive ? 2 : 1.6}
+                  fill={isActive ? "currentColor" : "none"}
+                  aria-hidden="true"
                 />
                 {badges[tab.id] > 0 && (
-                  <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-caption font-semibold text-destructive-foreground">
+                  <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-caption font-semibold text-primary-foreground">
                     {badges[tab.id]}
                   </span>
                 )}
               </span>
-
-              <span
-                className={`text-caption font-medium transition-colors ${
-                  emphasis || isActive ? "text-foreground" : "text-muted-foreground"
-                }`}
-              >
-                {tab.label}
-              </span>
+              <span className={`text-caption leading-none ${isActive ? "font-semibold" : "font-medium"}`}>{tab.label}</span>
             </button>
           )
         })}

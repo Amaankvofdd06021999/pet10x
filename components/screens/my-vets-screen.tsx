@@ -1,12 +1,9 @@
 "use client"
 
 import { ErrorText } from "@/components/ui/error-text"
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { toast } from "sonner"
-import {
-  ArrowLeft, ShieldCheck, ShieldOff, KeyRound, Stethoscope, Check, X,
-  CalendarPlus, Copy, Receipt, ChevronDown,
-} from "lucide-react"
+import { Check, ChevronDown, Copy, ShieldCheck, X } from "lucide-react"
 import { usePets } from "@/lib/data"
 import {
   useMyVetShares, useVetDirectory, usePendingLinkRequests, usePendingShareRequests,
@@ -27,7 +24,6 @@ import {
 import { MY_VETS_TABS, type MyVetsTab } from "@/lib/navigation"
 import { useAppointmentTypes, useAvailableSlots } from "@/lib/data/clinic/schedule"
 import { formatDateShort, formatTime, formatMoney, todayISO, addDaysISO } from "@/lib/data/clinic/time"
-import { SectionCard } from "@/components/ui/section-card"
 import { Spinner } from "@/components/ui/spinner"
 import { LoadError } from "@/components/ui/load-error"
 import { EmptyState } from "@/components/ui/empty"
@@ -36,21 +32,25 @@ import { Modal } from "@/components/ui/dialog"
 import { Field } from "@/components/ui/field"
 import { NativeSelect } from "@/components/ui/select"
 import { Input } from "@/components/ui/input"
-import { SegmentedTabs } from "@/components/ui/segmented-tabs"
-import { Toolbar } from "@/components/ui/toolbar"
+import { IOSNavBar } from "@/components/ios-nav-bar"
+import { NavBackButton } from "@/components/nav-back-button"
 
-type View = MyVetsTab
+const TEXT_ACTION =
+  "-my-2 flex min-h-11 flex-shrink-0 items-center text-meta font-semibold text-foreground underline underline-offset-4"
+
+/** "Vaccinations, medications, visit notes": what a practice may see, in words. */
+const scopeList = (scopes: string[]) => scopes.map((s) => SCOPE_LABELS[s]?.label ?? s).join(", ")
 
 /**
  * "Who can see my dog's records?" answered in three seconds, and undone in one
  * tap. Everything a practice can see is a row with a scope list and an expiry.
  *
  * `initialTab` is how a `my-vets:bills` notification lands on Bills
- * (`lib/navigation.ts`); anything else opens on Sharing.
+ * (`lib/navigation.ts`): it scrolls that part of the page into view.
  *
  * `practiceId` is a vet's page in Services asking to book there ("Book an
- * appointment"): the screen opens on Appointments with the booking picker
- * already on that practice.
+ * appointment"): the screen opens with the booking picker already on
+ * that practice.
  */
 export function MyVetsScreen({
   onBack,
@@ -61,9 +61,6 @@ export function MyVetsScreen({
   initialTab?: string
   practiceId?: string
 }) {
-  const [view, setView] = useState<View>(
-    MY_VETS_TABS.includes(initialTab as View) ? (initialTab as View) : practiceId ? "visits" : "sharing",
-  )
   const pets = usePets()
   const shares = useMyVetShares()
   const links = usePendingLinkRequests()
@@ -86,6 +83,14 @@ export function MyVetsScreen({
   const [now] = useState(() => new Date())
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
 
+  /* A notification can point at one part of the page. Scrolled to once, after
+     the parts above it have their real height. */
+  const settled = !shares.isLoading && !records.isLoading && !appts.isLoading && !bills.isLoading
+  const target = MY_VETS_TABS.includes(initialTab as MyVetsTab) ? (initialTab as MyVetsTab) : null
+  useEffect(() => {
+    if (settled && target) document.getElementById(`vets-${target}`)?.scrollIntoView({ block: "start" })
+  }, [settled, target])
+
   const pending = links.data.length + shareReqs.data.length
 
   async function stopSharing(s: VetShare): Promise<{ error: string | null }> {
@@ -105,53 +110,99 @@ export function MyVetsScreen({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 px-4 pb-8 pt-4">
-      <header className="flex items-center gap-2">
-        {onBack && (
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label="Back"
-            className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
-          >
-            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-          </button>
-        )}
-        <div>
-          <h1 className="text-heading font-semibold text-foreground">My vets</h1>
-          <p className="text-meta text-muted-foreground">
-            What each practice can see, and how to stop it.
-          </p>
-        </div>
-      </header>
+    <div className="flex min-w-0 flex-col">
+      <IOSNavBar title="My vets" leftAction={onBack ? <NavBackButton onClick={onBack} /> : <span />} />
 
-      {notice && (
-        <div role="alert" className="flex items-start justify-between gap-3 rounded-xl bg-destructive-soft px-3 py-2 text-caption text-foreground">
-          <span>{notice}</span>
-          <button
-            type="button"
-            onClick={() => setNotice(null)}
-            aria-label="Dismiss"
-            className="flex-shrink-0 text-destructive"
-          >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      )}
+      <div className="flex flex-col gap-9 px-4 pb-24 pt-1 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-12">
+        {/* The code is the one thing people need at the counter, so on a phone
+            it comes first. */}
+        <aside className="flex min-w-0 flex-col gap-4 lg:order-2">
+          <section className="rounded-lg border border-border bg-card p-5">
+            <h2 className="text-title text-foreground">At the desk</h2>
+            <p className="text-meta text-muted-foreground">Read a one-time code to reception</p>
+            {code ? (
+              <div className="my-4 flex items-center justify-center gap-1">
+                <span className="font-headline text-display font-semibold tabular-nums tracking-wide text-foreground">{code}</span>
+                <button
+                  type="button"
+                  aria-label="Copy code"
+                  onClick={() => void navigator.clipboard?.writeText(code)}
+                  className="flex h-11 w-11 items-center justify-center rounded-full text-foreground hover:bg-muted"
+                >
+                  <Copy className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
+            ) : (
+              <div className="mt-4 flex items-center gap-2">
+                <label htmlFor="deskpet" className="sr-only">
+                  Pet
+                </label>
+                <NativeSelect
+                  id="deskpet"
+                  value={codeFor ?? ""}
+                  onChange={(e) => setCodeFor(e.target.value || null)}
+                  className="min-w-0 flex-1"
+                >
+                  <option value="">Choose a pet…</option>
+                  {pets.data.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+                <Button
+                  disabled={!codeFor}
+                  onClick={async () => {
+                    if (!codeFor) return
+                    const res = await createDeskCode(codeFor)
+                    if (res.error) setNotice(res.error)
+                    else setCode(res.code ?? null)
+                  }}
+                >
+                  Get a code
+                </Button>
+              </div>
+            )}
+            <p className="mt-3 text-meta text-muted-foreground">
+              Single use, valid for ten minutes, and only a verified practice can redeem it.
+            </p>
+            {code && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCode(null)
+                  setCodeFor(null)
+                }}
+                className={TEXT_ACTION}
+              >
+                Get another code
+              </button>
+            )}
+          </section>
+        </aside>
 
-      {pending > 0 && (
-        <SectionCard title="Waiting on you" subtitle="A practice has asked for something">
-          <ul className="flex flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-9">
+          {notice && (
+            <div role="alert" className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-4 text-body text-foreground">
+              <span>{notice}</span>
+              <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss" className="-m-2 flex-shrink-0 p-2">
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          {pending > 0 && (
+            <Section title="Waiting on you" subtitle="A practice has asked for something">
+          <ul className="divide-y divide-border rounded-lg border border-border bg-card px-5">
             {links.data.map((r) => (
-              <li key={r.id} className="rounded-xl border border-border p-3">
-                <p className="text-meta font-semibold text-foreground">
+              <li key={r.id} className="py-4">
+                <p className="text-body font-semibold text-foreground">
                   {r.businessName} says they treat {r.patientName}
                 </p>
-                <p className="text-caption text-muted-foreground">
+                <p className="text-meta text-muted-foreground">
                   Linking lets you see their records for your pet. It does not share anything yet.
                 </p>
-                <Toolbar>
-                  <div className="mt-2 flex gap-2">
+                <div className="mt-3 flex flex-wrap gap-2">
                     <PetPickerButton
                       pets={pets.data.map((p) => ({ id: p.id, name: p.name }))}
                       label="That's my pet"
@@ -167,7 +218,7 @@ export function MyVetsScreen({
                     />
                     <Button
                       size="sm"
-                      variant="quiet"
+                      variant="secondary"
                       onClick={async () => {
                         const res = await decideLinkRequest(r.id, false)
                         if (res.error) setNotice(res.error)
@@ -177,24 +228,15 @@ export function MyVetsScreen({
                       Not mine
                     </Button>
                   </div>
-                </Toolbar>
               </li>
             ))}
             {shareReqs.data.map((r) => (
-              <li key={r.id} className="rounded-xl border border-border p-3">
-                <p className="text-meta font-semibold text-foreground">
+              <li key={r.id} className="py-4">
+                <p className="text-body font-semibold text-foreground">
                   {r.businessName} would like to see {r.petName}&apos;s records
                 </p>
-                <ul className="mt-1 flex flex-wrap gap-1.5">
-                  {r.scopes.map((s) => (
-                    <li key={s}>
-                      <Badge variant={TONE_VARIANT[SCOPE_LABELS[s]?.sensitive ? "warn" : "neutral"]}>
-                        {SCOPE_LABELS[s]?.label ?? s}
-                      </Badge>
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-2 flex gap-2">
+                <p className="text-meta text-muted-foreground">{scopeList(r.scopes)}</p>
+                <div className="mt-3 flex gap-2">
                   <Button
                     size="sm"
                     onClick={async () => {
@@ -206,208 +248,141 @@ export function MyVetsScreen({
                       }
                     }}
                   >
-                    <Check className="h-3.5 w-3.5" aria-hidden="true" /> Allow
+                    Allow
                   </Button>
                   <Button
                     size="sm"
-                    variant="quiet"
+                    variant="secondary"
                     onClick={async () => {
                       const res = await decideShareRequest(r.id, false)
                       if (res.error) setNotice(res.error)
                       else shareReqs.refetch()
                     }}
                   >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" /> No
+                    No
                   </Button>
                 </div>
               </li>
             ))}
           </ul>
-        </SectionCard>
-      )}
+            </Section>
+          )}
 
-      <Toolbar>
-        <SegmentedTabs
-          label="Vet sections"
-          active={view}
-          onChange={setView}
-          tabs={[
-            { id: "sharing", label: "Sharing", count: shares.data.length },
-            { id: "records", label: "Records", count: records.data.length },
-            { id: "visits", label: "Appointments", count: appts.data.length },
-            { id: "bills", label: "Bills", count: bills.data.length },
-          ]}
-        />
-        <div className="ml-auto flex gap-2">
-          <Button size="sm" variant="secondary" onClick={() => setBookOpen(true)}>
-            <CalendarPlus className="h-4 w-4" aria-hidden="true" /> Book
-          </Button>
-          <Button size="sm" onClick={() => setShareOpen(true)}>
-            Share with a vet
-          </Button>
-        </div>
-      </Toolbar>
-
-      {view === "sharing" && (
-        <>
-          {shares.isLoading ? (
-            <Spinner />
-          ) : shares.error ? (
-            <LoadError message={shares.error} onRetry={shares.refetch} />
-          ) : shares.data.length === 0 ? (
-            <EmptyState
-              title="No practice can see anything"
-              detail="Share with your vet so they arrive at your appointment already knowing your pet's history."
-              icon={<ShieldOff className="h-5 w-5" aria-hidden="true" />}
-              action={<Button size="sm" onClick={() => setShareOpen(true)}>Share with a vet</Button>}
-            />
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {shares.data.map((s) => (
-                <li key={s.shareId} className="rounded-2xl border border-border bg-card p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="flex flex-wrap items-center gap-2 text-body font-semibold text-foreground">
-                        <Stethoscope className="h-4 w-4 text-primary" aria-hidden="true" />
-                        {s.businessName}
-                        <Badge variant="brand">{s.petName}</Badge>
+          <Section
+            id="vets-visits"
+            title="Appointments"
+            action={
+              <button type="button" onClick={() => setBookOpen(true)} className={TEXT_ACTION}>
+                Book with a vet
+              </button>
+            }
+          >
+            {appts.isLoading ? (
+              <Spinner />
+            ) : appts.data.length === 0 ? (
+              <EmptyLine
+                title="No appointments"
+                detail="Book a visit at any practice on Pet10x. It shows here once you send the request."
+              />
+            ) : (
+              <ul className="divide-y divide-border">
+                {appts.data.map((a) => (
+                  <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-4 first:pt-0">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-body text-foreground">
+                        {a.reason ?? "Appointment"}, {a.petName}
                       </p>
-                      <p className="mt-0.5 text-caption text-muted-foreground">
+                      <p className="text-meta text-muted-foreground">
+                        {a.businessName}, {formatDateShort(a.startsAt)} at {formatTime(a.startsAt, tz)}
+                      </p>
+                      {canOwnerCancel(a.status, a.startsAt, now) && (
+                        <button type="button" onClick={() => setCancelling(a)} className={`${TEXT_ACTION} mt-0`}>
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+                    <Badge variant={TONE_VARIANT[appointmentTone(a.status)]}>{appointmentLabel(a.status)}</Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+
+          <div id="vets-bills" className="scroll-mt-20">
+            <BillsView bills={bills} />
+          </div>
+
+          <Section
+            id="vets-sharing"
+            title="Sharing"
+            subtitle="What each practice can see, and how to stop it."
+            action={
+              <button type="button" onClick={() => setShareOpen(true)} className={TEXT_ACTION}>
+                Share with a vet
+              </button>
+            }
+          >
+            {shares.isLoading ? (
+              <Spinner />
+            ) : shares.error ? (
+              <LoadError message={shares.error} onRetry={shares.refetch} />
+            ) : shares.data.length === 0 ? (
+              <EmptyLine
+                title="No practice can see anything"
+                detail="Share with your vet so they arrive at your appointment already knowing your pet's history."
+              />
+            ) : (
+              <ul className="divide-y divide-border">
+                {shares.data.map((s) => (
+                  <li key={s.shareId} className="flex items-start justify-between gap-4 py-4 first:pt-0">
+                    <div className="min-w-0">
+                      <p className="text-body text-foreground">
+                        {s.petName}, {s.businessName}
+                      </p>
+                      <p className="text-meta text-muted-foreground">{scopeList(s.scopes)}</p>
+                      <p className="text-meta text-muted-foreground">
                         Shared {formatDateShort(s.grantedAt)}
                         {s.expiresAt ? ` · access ends ${formatDateShort(s.expiresAt)}` : " · no end date"}
                       </p>
-                      <ul className="mt-2 flex flex-wrap gap-1.5">
-                        {s.scopes.map((sc) => (
-                          <li key={sc}>
-                            <Badge variant={TONE_VARIANT[SCOPE_LABELS[sc]?.sensitive ? "warn" : "good"]}>
-                              {SCOPE_LABELS[sc]?.label ?? sc}
-                            </Badge>
-                          </li>
-                        ))}
-                      </ul>
                     </div>
-                    <Button size="sm" variant="secondary" onClick={() => setStopping(s)}>
+                    <Button size="sm" variant="secondary" onClick={() => setStopping(s)} className="flex-shrink-0">
                       Stop sharing
                     </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <SectionCard title="At the desk" subtitle="Read a one-time code to reception">
-            <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor="deskpet" className="sr-only">
-                Pet
-              </label>
-              <NativeSelect id="deskpet" value={codeFor ?? ""} onChange={(e) => setCodeFor(e.target.value || null)} className="w-auto">
-                <option value="">Choose a pet…</option>
-                {pets.data.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
+                  </li>
                 ))}
-              </NativeSelect>
-              <Button
-                size="sm"
-                disabled={!codeFor}
-                onClick={async () => {
-                  if (!codeFor) return
-                  const res = await createDeskCode(codeFor)
-                  if (res.error) setNotice(res.error)
-                  else setCode(res.code ?? null)
-                }}
-              >
-                <KeyRound className="h-4 w-4" aria-hidden="true" /> Get a code
-              </Button>
-              {code && (
-                <span className="flex items-center gap-2 rounded-xl bg-primary-soft px-3 py-2">
-                  <span className="font-mono text-title font-semibold tracking-[0.25em] text-foreground">{code}</span>
-                  <button
-                    type="button"
-                    aria-label="Copy code"
-                    onClick={() => void navigator.clipboard?.writeText(code)}
-                    className="text-muted-foreground hover:text-foreground"
-                  >
-                    <Copy className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </span>
-              )}
-            </div>
-            <p className="mt-2 text-caption text-muted-foreground">
-              Single use, valid for ten minutes, and only a verified practice can redeem it.
-            </p>
-          </SectionCard>
-        </>
-      )}
+              </ul>
+            )}
+          </Section>
 
-      {view === "records" &&
-        (records.isLoading ? (
-          <Spinner />
-        ) : records.data.length === 0 ? (
-          <EmptyState
-            title="No records from a practice yet"
-            detail="When your vet hands a record back, it appears here carrying their name."
-            icon={<ShieldCheck className="h-5 w-5" aria-hidden="true" />}
-          />
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {records.data.map((r) => (
-              <li key={r.id} className="rounded-2xl border border-border bg-card p-4">
-                <p className="flex flex-wrap items-center gap-2 text-body font-semibold text-foreground">
-                  {r.title}
-                  <Badge variant="success">
-                    <ShieldCheck className="h-3 w-3" aria-hidden="true" /> Vet confirmed
-                  </Badge>
-                </p>
-                {r.summary && <p className="mt-1 text-caption text-muted-foreground">{r.summary}</p>}
-                <p className="mt-1 text-caption text-muted-foreground">
-                  {r.petName} · {r.businessName} · {formatDateShort(r.publishedAt)}
-                </p>
-              </li>
-            ))}
-          </ul>
-        ))}
-
-      {view === "visits" &&
-        (appts.isLoading ? (
-          <Spinner />
-        ) : appts.data.length === 0 ? (
-          <EmptyState
-            title="No appointments"
-            detail="Book a visit at any practice on Pet10x. It shows here once you send the request."
-            action={
-              <Button size="sm" onClick={() => setBookOpen(true)}>
-                <CalendarPlus className="h-4 w-4" aria-hidden="true" /> Book
-              </Button>
-            }
-          />
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {appts.data.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card p-4">
-                <div className="min-w-0">
-                  <p className="text-body font-semibold text-foreground">
-                    {a.petName} · {a.reason ?? "Appointment"}
-                  </p>
-                  <p className="text-caption text-muted-foreground">
-                    {a.businessName} · {formatDateShort(a.startsAt)} at {formatTime(a.startsAt, tz)}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge variant={TONE_VARIANT[appointmentTone(a.status)]}>{appointmentLabel(a.status)}</Badge>
-                  {canOwnerCancel(a.status, a.startsAt, now) && (
-                    <Button size="sm" variant="secondary" onClick={() => setCancelling(a)}>
-                      Cancel
-                    </Button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        ))}
-
-      {view === "bills" && <BillsView bills={bills} />}
+          <Section id="vets-records" title="Records">
+            {records.isLoading ? (
+              <Spinner />
+            ) : records.data.length === 0 ? (
+              <EmptyLine
+                title="No records from a practice yet"
+                detail="When your vet hands a record back, it appears here carrying their name."
+              />
+            ) : (
+              <ul className="divide-y divide-border">
+                {records.data.map((r) => (
+                  <li key={r.id} className="flex items-start justify-between gap-4 py-4 first:pt-0">
+                    <div className="min-w-0">
+                      <p className="text-body text-foreground">{r.title}</p>
+                      {r.summary && <p className="text-meta text-foreground">{r.summary}</p>}
+                      <p className="text-meta text-muted-foreground">
+                        {r.petName}, {r.businessName}, {formatDateShort(r.publishedAt)}
+                      </p>
+                    </div>
+                    <Badge variant="success">
+                      <ShieldCheck className="h-3 w-3" aria-hidden="true" /> Vet confirmed
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        </div>
+      </div>
 
       <ShareModal
         open={shareOpen}
@@ -426,7 +401,6 @@ export function MyVetsScreen({
         initialPracticeId={practiceId}
         onBooked={() => {
           setBookOpen(false)
-          setView("visits")
           appts.refetch()
           shares.refetch()
         }}
@@ -478,11 +452,9 @@ function BillsView({ bills }: { bills: ReturnType<typeof useMyInvoices> }) {
   if (bills.error) return <LoadError message={bills.error} onRetry={bills.refetch} />
   if (bills.data.length === 0) {
     return (
-      <EmptyState
-        title="No bills from a practice"
-        detail="Estimates and invoices your vet sends through Pet10x appear here."
-        icon={<Receipt className="h-5 w-5" aria-hidden="true" />}
-      />
+      <Section title="Estimates and bills">
+        <EmptyLine title="No bills from a practice" detail="Estimates and invoices your vet sends through Pet10x appear here." />
+      </Section>
     )
   }
 
@@ -508,7 +480,7 @@ function BillsView({ bills }: { bills: ReturnType<typeof useMyInvoices> }) {
   return (
     <div className="flex flex-col gap-4">
       {awaiting.length > 0 && (
-        <SectionCard title="Estimates to approve" subtitle="Your practice is waiting for your go-ahead">
+        <Section title="Estimates to approve" subtitle="Your practice is waiting for your go-ahead">
           <ul className="flex flex-col gap-2">
             {awaiting.map((b) => (
               <BillRow
@@ -518,24 +490,26 @@ function BillsView({ bills }: { bills: ReturnType<typeof useMyInvoices> }) {
                 action={
                   <>
                     <Button size="sm" variant="secondary" onClick={() => setDeclining(b)}>
-                      <X className="h-3.5 w-3.5" aria-hidden="true" /> Decline
+                      Decline
                     </Button>
                     <Button size="sm" onClick={() => setApproving(b)}>
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" /> Approve estimate
+                      Approve estimate
                     </Button>
                   </>
                 }
               />
             ))}
           </ul>
-        </SectionCard>
+        </Section>
       )}
       {others.length > 0 && (
-        <ul className="flex flex-col gap-2">
+        <Section title="Bills">
+          <ul className="flex flex-col gap-2">
           {others.map((b) => (
             <BillRow key={b.id} bill={b} />
           ))}
         </ul>
+        </Section>
       )}
 
       <ConfirmDialog
@@ -580,6 +554,43 @@ function BillsView({ bills }: { bills: ReturnType<typeof useMyInvoices> }) {
   )
 }
 
+/** One part of the page: heading on the ground, content under it. */
+function Section({
+  id,
+  title,
+  subtitle,
+  action,
+  children,
+}: {
+  id?: string
+  title: string
+  subtitle?: string
+  action?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <section id={id} className="scroll-mt-20">
+      <div className="mb-3 flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-title text-foreground">{title}</h2>
+          {subtitle && <p className="text-meta text-muted-foreground">{subtitle}</p>}
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function EmptyLine({ title, detail }: { title: string; detail: string }) {
+  return (
+    <div>
+      <p className="text-body text-foreground">{title}</p>
+      <p className="text-meta text-muted-foreground">{detail}</p>
+    </div>
+  )
+}
+
 function BillRow({
   bill: b,
   action,
@@ -594,28 +605,22 @@ function BillRow({
   const linesId = `bill-lines-${b.id}`
   const status = ownerBillStatus(b)
   return (
-    <li className="rounded-2xl border border-border bg-card p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <li className="rounded-lg border border-border bg-card p-5">
+      <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2 text-body font-semibold text-foreground">
-            {billLabel(b)}
-            <Badge variant={TONE_VARIANT[status.tone]}>{status.label}</Badge>
-            <Badge variant="brand">{b.petName}</Badge>
+          <Badge variant={TONE_VARIANT[status.tone]}>{status.label}</Badge>
+          <p className="text-body font-semibold text-foreground">
+            {billLabel(b)}, {b.petName}
           </p>
-          <p className="mt-0.5 text-caption text-muted-foreground">
-            {b.businessName} · {formatDateShort(b.issuedOn ?? b.createdAt)}
+          <p className="text-meta text-muted-foreground">
+            {b.businessName}, {formatDateShort(b.issuedOn ?? b.createdAt)}
             {b.ownerApprovedAt ? ` · you approved ${formatDateShort(b.ownerApprovedAt)}` : ""}
           </p>
-          {isUnpaid(b) && (
-            <p className="mt-1 text-caption font-medium text-foreground">Pay the clinic directly.</p>
-          )}
+          {isUnpaid(b) && <p className="mt-1 text-meta font-medium text-foreground">Pay the clinic directly.</p>}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-body font-semibold tabular-nums text-foreground">
-            {formatMoney(b.totalCents, b.currency)}
-          </span>
-          {action}
-        </div>
+        <span className="font-headline text-title font-semibold tabular-nums text-foreground">
+          {formatMoney(b.totalCents, b.currency)}
+        </span>
       </div>
       {b.lines.length > 0 && (
         <>
@@ -624,7 +629,7 @@ function BillRow({
             aria-expanded={open}
             aria-controls={linesId}
             onClick={() => setOpen((v) => !v)}
-            className="mt-2 flex items-center gap-1 text-caption font-semibold text-foreground"
+            className="mt-1 flex min-h-11 items-center gap-1 text-meta font-semibold text-foreground"
           >
             <ChevronDown
               className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`}
@@ -633,9 +638,9 @@ function BillRow({
             {open ? "Hide" : "Show"} {b.lines.length} item{b.lines.length === 1 ? "" : "s"}
           </button>
           {open && (
-            <ul id={linesId} className="mt-2 flex flex-col divide-y divide-border rounded-xl border border-border">
+            <ul id={linesId} className="flex flex-col divide-y divide-border border-t border-border">
               {b.lines.map((l) => (
-                <li key={l.id} className="flex items-center justify-between gap-3 px-3 py-2 text-caption">
+                <li key={l.id} className="flex items-center justify-between gap-3 py-2.5 text-meta">
                   <span className="min-w-0 text-foreground">
                     {l.description}
                     {l.quantity !== 1 && (
@@ -654,6 +659,7 @@ function BillRow({
           )}
         </>
       )}
+      {action && <div className="mt-3 flex flex-wrap gap-2">{action}</div>}
     </li>
   )
 }
@@ -731,7 +737,7 @@ function ShareModal({
         </>
       }
     >
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-4">
         <Field label="Pet" required>
           {(p) => (
             <NativeSelect {...p} value={petId} onChange={(e) => setPetId(e.target.value)}>
@@ -758,18 +764,18 @@ function ShareModal({
             </NativeSelect>
           )}
         </Field>
-        <fieldset className="rounded-xl border border-border p-3">
-          <legend className="px-1 text-caption font-semibold text-foreground">What they may see</legend>
+        <fieldset className="rounded-md border border-border p-4">
+          <legend className="px-1 text-meta font-semibold text-foreground">What they may see</legend>
           <div className="flex flex-col gap-2">
             {Object.entries(SCOPE_LABELS).map(([key, meta]) => (
-              <label key={key} className="flex items-start gap-2 text-caption">
+              <label key={key} className="flex items-start gap-3 text-meta">
                 <input
                   type="checkbox"
                   checked={scopes.includes(key)}
                   onChange={(e) =>
                     setScopes((prev) => (e.target.checked ? [...prev, key] : prev.filter((s) => s !== key)))
                   }
-                  className="mt-0.5"
+                  className="mt-0.5 h-5 w-5 accent-primary"
                 />
                 <span>
                   <span className="font-semibold text-foreground">{meta.label}</span>
@@ -780,7 +786,7 @@ function ShareModal({
             ))}
           </div>
         </fieldset>
-        <p className="rounded-xl bg-secondary p-3 text-caption text-muted-foreground">
+        <p className="text-meta text-muted-foreground">
           Stopping a share prevents anything new being seen. It does not remove the appointment history
           and notes the practice keeps in its own system — by law, they keep those.
         </p>
@@ -905,8 +911,8 @@ function BookVetModal({
     >
       {step.kind === "done" ? (
         <div role="status" className="flex flex-col items-center gap-3 py-4 text-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-success-soft">
-            <Check className="h-6 w-6 text-success" aria-hidden="true" />
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-success">
+            <Check className="h-6 w-6 text-success-foreground" aria-hidden="true" />
           </span>
           {/* owner_book_appointment books outright when the practice's visit
               type needs no confirmation; saying "will confirm" then would be
@@ -916,11 +922,11 @@ function BookVetModal({
               ? `Booked. ${practiceName} has you down for ${formatDateShort(step.startsAt)} at ${formatTime(step.startsAt, tz)}.`
               : `Request sent. ${practiceName} will confirm.`}
           </p>
-          <p className="text-caption text-muted-foreground">You&apos;ll find it under Appointments.</p>
+          <p className="text-meta text-muted-foreground">You&apos;ll find it under Appointments.</p>
         </div>
       ) : step.kind === "review" ? (
-        <div className="flex flex-col gap-3">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl border border-border p-3 text-meta">
+        <div className="flex flex-col gap-4">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-md border border-border p-4 text-meta">
             <dt className="text-muted-foreground">Practice</dt>
             <dd className="font-semibold text-foreground">{practiceName}</dd>
             <dt className="text-muted-foreground">Pet</dt>
@@ -946,8 +952,8 @@ function BookVetModal({
               </>
             )}
           </dl>
-          <label className="flex items-start gap-2 text-caption">
-            <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} className="mt-0.5" />
+          <label className="flex items-start gap-3 text-meta">
+            <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} className="mt-0.5 h-5 w-5 accent-primary" />
             <span>
               <span className="font-semibold text-foreground">Share the basics with this practice</span>
               <span className="block text-muted-foreground">
@@ -963,7 +969,7 @@ function BookVetModal({
           )}
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4">
           <Field label="Practice" required>
             {(p) => (
               <NativeSelect {...p} value={bizId} onChange={(e) => { setBizId(e.target.value); setTypeId("") }}>
@@ -1025,11 +1031,11 @@ function BookVetModal({
               </div>
             )
           ) : bizId && !types.isLoading && bookable.length === 0 ? (
-            <p className="text-caption text-muted-foreground">
+            <p className="text-meta text-muted-foreground">
               This practice doesn&apos;t take online bookings yet. Call them to book.
             </p>
           ) : (
-            <p className="text-caption text-muted-foreground">Choose a practice and a reason to see times.</p>
+            <p className="text-meta text-muted-foreground">Choose a practice and a reason to see times.</p>
           )}
         </div>
       )}

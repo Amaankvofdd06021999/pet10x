@@ -56,10 +56,10 @@ export function RemovePetSheet({
       }}
       described
       overlayClassName="flex items-end justify-center bg-black/40 sm:items-center"
-      className="w-full max-w-md rounded-t-3xl bg-card p-5 shadow-float sm:rounded-3xl"
+      className="w-full max-w-md rounded-t-lg bg-card p-5 shadow-float sm:rounded-lg"
     >
           <DialogTitle className="text-title font-semibold leading-normal text-foreground">Remove {petName}?</DialogTitle>
-          <DialogDescription className="mt-1 text-meta leading-relaxed text-muted-foreground">
+          <DialogDescription className="mt-1 text-meta text-muted-foreground">
             {petName} will leave your pets, and their care reminders and any records you share with a vet will stop.
           </DialogDescription>
 
@@ -71,8 +71,8 @@ export function RemovePetSheet({
                 aria-checked={reason === r}
                 onClick={() => setReason(r)}
                 disabled={busy}
-                className={`rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
-                  reason === r ? "border-destructive bg-destructive-soft" : "border-border bg-card"
+                className={`rounded-lg border px-3.5 py-2.5 text-left transition-colors ${
+                  reason === r ? "border-foreground ring-1 ring-inset ring-foreground" : "border-border bg-card"
                 }`}
               >
                 <span className="block text-body font-semibold text-foreground">{ARCHIVE_REASON_LABEL[r]}</span>

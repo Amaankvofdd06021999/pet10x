@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Bell, BellOff, CheckCheck, Settings2, X } from "lucide-react"
+import { Bell, BellOff, Settings2, X } from "lucide-react"
 import { toast } from "sonner"
 import { DialogLayer, DialogTitle } from "@/components/ui/dialog"
 import { NotificationRow } from "@/components/notifications/notification-row"
@@ -74,7 +74,7 @@ export function ConsoleInbox({
         aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
         className={`relative ${className}`}
       >
-        <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+        <Bell className="h-5 w-5" aria-hidden="true" />
         <span className="hidden sm:inline">Notifications</span>
         {unread > 0 && (
           <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-caption font-bold leading-none text-destructive-foreground">
@@ -88,14 +88,14 @@ export function ConsoleInbox({
         open={open}
         onOpenChange={setOpen}
         overlayClassName="flex items-end justify-center bg-black/40 sm:items-start sm:justify-end sm:p-4"
-        className="flex max-h-[85dvh] w-full flex-col rounded-t-2xl bg-card shadow-float sm:mt-12 sm:w-[400px] sm:rounded-2xl"
+        className="flex max-h-[85dvh] w-full flex-col rounded-t-lg bg-card shadow-float sm:mt-12 sm:w-[420px] sm:rounded-lg"
       >
               <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-                <DialogTitle className="text-body font-semibold leading-normal text-foreground">Notifications</DialogTitle>
+                <DialogTitle className="text-title text-foreground">Notifications</DialogTitle>
                 <div className="flex items-center gap-1">
                   {unread > 0 && (
                     <Button variant="secondary" size="sm" onClick={readAll}>
-                      <CheckCheck className="h-3.5 w-3.5" /> Mark all read
+                      Mark all read
                     </Button>
                   )}
                   <Button
@@ -107,10 +107,10 @@ export function ConsoleInbox({
                     }}
                     aria-label="Email and push settings"
                   >
-                    <Settings2 className="h-4 w-4" aria-hidden="true" />
+                    <Settings2 className="h-5 w-5" aria-hidden="true" />
                   </Button>
                   <Button variant="quiet" size="icon-sm" onClick={() => setOpen(false)} aria-label="Close">
-                    <X className="h-4 w-4" aria-hidden="true" />
+                    <X className="h-5 w-5" aria-hidden="true" />
                   </Button>
                 </div>
               </div>
@@ -118,7 +118,7 @@ export function ConsoleInbox({
               {/* Focusable (not tabbable), and outside the list so it is still
                   here once the last row is snoozed or deleted: where focus
                   lands then. */}
-              <div data-notification-list="" tabIndex={-1} className="flex-1 overflow-y-auto p-3 outline-none">
+              <div data-notification-list="" tabIndex={-1} className="flex-1 overflow-y-auto outline-none">
                 {error ? (
                   // A failed load is said as one — never as "all caught up".
                   <LoadError message={error} onRetry={() => void refreshNotifications()} />
@@ -126,10 +126,10 @@ export function ConsoleInbox({
                   <div className="py-10 text-center">
                     <BellOff className="mx-auto h-6 w-6 text-muted-foreground" />
                     <p className="mt-2 text-meta font-semibold text-foreground">You&apos;re all caught up</p>
-                    <p className="mt-0.5 text-caption text-muted-foreground">New bookings and updates will appear here.</p>
+                    <p className="mt-0.5 text-meta text-muted-foreground">New bookings and updates will appear here.</p>
                   </div>
                 ) : (
-                  <div className="flex flex-col gap-2">
+                  <div className="divide-y divide-border">
                     {items.map((n) => {
                       const route = resolveConsoleTarget(n.actionTarget)
                       const tab = route?.console === consoleName ? route.tab : undefined
@@ -137,8 +137,8 @@ export function ConsoleInbox({
                         <NotificationRow
                           key={n.id}
                           notification={n}
-                          className="rounded-xl border border-border"
-                          contentClassName="p-3"
+                          className=""
+                          contentClassName="px-4 py-4"
                           onOpen={() => read(n.id)}
                           onAction={
                             tab

@@ -36,11 +36,11 @@ export function SpeciesTiles({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(s.id)}
-            className={`flex flex-col items-center gap-2 rounded-xl border-2 p-4 transition-all active:scale-[0.97] ${
-              active ? "border-primary bg-primary-soft" : "border-border bg-card"
+            className={`flex flex-col items-center gap-2 rounded-lg border p-4 transition-colors ${
+              active ? "border-foreground bg-card ring-1 ring-inset ring-foreground" : "border-border bg-card"
             }`}
           >
-            <Icon className={`h-6 w-6 ${active ? "text-primary" : "text-muted-foreground"}`} />
+            <Icon className="h-6 w-6 text-foreground" />
             <span className={"text-meta font-semibold text-foreground"}>{s.label}</span>
           </button>
         )

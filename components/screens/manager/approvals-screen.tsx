@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react"
 import { IOSNavBar } from "@/components/ios-nav-bar"
-import { useRegistrations, useDocumentsReview } from "@/lib/data"
+import { useDocumentsReview } from "@/lib/data"
 import { useRegistrationsLive, decideRegistration } from "@/lib/data/manager-queues"
 import {
   useOpenAccommodations,
@@ -47,6 +47,7 @@ import {
   ChevronUp,
   AlertTriangle,
 } from "lucide-react"
+import { InitialAvatar } from "@/components/initial-avatar"
 import { Badge } from "@/components/ui/badge"
 import { DialogDescription, DialogLayer, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -57,7 +58,7 @@ type ApprovalTab = ApprovalsTabId
 /** A row's building, as a small line under its title; only for a manager of more than one. */
 function BuildingLine({ name }: { name: string | null }) {
   if (!name) return null
-  return <p className="truncate text-caption font-semibold text-muted-foreground">{name}</p>
+  return <p className="truncate text-meta text-muted-foreground">{name}</p>
 }
 
 /**
@@ -201,24 +202,13 @@ export function ManagerApprovalsScreen({
         largeTitle={false}
       />
 
-      {/* Tabs */}
-      <div className="sticky top-16 z-30 bg-background px-4 pb-3">
-        <div className="flex flex-wrap gap-2">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`rounded-full px-3 py-1.5 text-caption font-semibold transition-all ${
-                activeTab === tab.id
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-muted-foreground"
-              }`}
-            >
-              {tab.label}
-              <span className="ml-1 opacity-70">({tabReady[tab.id] ? tab.count : "…"})</span>
-            </button>
-          ))}
-        </div>
+      <div className="sticky top-16 z-30 bg-background px-4 pb-4">
+        <SegmentedTabs
+          label="Approvals"
+          active={activeTab}
+          onChange={setActiveTab}
+          tabs={TABS.map((t) => ({ ...t, count: tabReady[t.id] ? t.count : undefined }))}
+        />
       </div>
 
       <main className="ios-scroll flex-1 px-4 pb-24">
@@ -242,78 +232,72 @@ export function ManagerApprovalsScreen({
             }
           >
             {(rows) => (
-          <div className="grid gap-2.5 lg:grid-cols-2 lg:items-start">
+          <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
             {rows.map((reg) => {
-              const isOpen = expandedReg === reg.id
+              // The first one starts open: it is the next decision to make.
+              const isOpen = (expandedReg ?? rows[0].id) === reg.id
               return (
-                <div key={reg.id} className="rounded-xl card-raised overflow-hidden">
+                <div key={reg.id} className="overflow-hidden rounded-lg border border-border bg-card">
                   <button
-                    onClick={() => setExpandedReg(isOpen ? null : reg.id)}
-                    className="flex w-full items-center gap-3 p-3 text-left active:bg-muted"
+                    onClick={() => setExpandedReg(isOpen ? "" : reg.id)}
+                    aria-expanded={isOpen}
+                    className="flex w-full items-center gap-4 p-5 text-left"
                   >
-                    <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary-soft">
-                      <SpeciesIcon species={reg.species} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-body font-semibold text-foreground">{reg.name} — Unit {reg.unit}</p>
+                    {reg.photo ? (
+                      <InitialAvatar name={reg.name} src={reg.photo} size={72} />
+                    ) : (
+                      <span className="flex h-[72px] w-[72px] flex-shrink-0 items-center justify-center rounded-full bg-muted">
+                        <SpeciesIcon species={reg.species} />
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-headline text-heading font-semibold text-foreground">{reg.name}</span>
+                      <span className="block text-meta text-muted-foreground">{reg.breed}, {reg.weight}, {reg.age}</span>
+                      <span className="block text-meta text-muted-foreground">{reg.resident}, Unit {reg.unit}</span>
                       <BuildingLine name={labelFor(reg.buildingId)} />
-                      <p className="text-caption text-muted-foreground">{reg.breed} &middot; {reg.weight} &middot; {reg.age}</p>
-                    </div>
-                    {isOpen ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
+                    </span>
+                    {isOpen ? <ChevronUp className="h-5 w-5 text-muted-foreground" /> : <ChevronDown className="h-5 w-5 text-muted-foreground" />}
                   </button>
 
                   {isOpen && (
-                    <div className="border-t border-border bg-muted px-3 pb-3 pt-2.5">
-                      <p className="text-caption text-muted-foreground mb-2">Submitted by {reg.resident} on {reg.submitted}</p>
+                    <div className="px-5 pb-5">
+                      <p className="text-meta text-muted-foreground">Submitted by {reg.resident} on {reg.submitted}</p>
 
-                      {/* Flags */}
-                      {reg.flags.length > 0 && (
-                        <div className="mb-3 flex flex-col gap-1.5">
-                          {reg.flags.map((flag, i) => (
-                            <div key={i} className="flex items-start gap-2 rounded-lg bg-warning-soft border border-warning p-2">
-                              <AlertTriangle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0 text-warning" />
-                              <span className="text-caption text-foreground">{flag}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                      {reg.flags.map((flag, i) => (
+                        <p key={i} className="mt-3 flex items-start gap-3 text-body text-foreground">
+                          <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-warning-foreground" />
+                          {flag}
+                        </p>
+                      ))}
 
-                      {/* Document Checklist */}
-                      <p className="mb-1.5 text-caption font-semibold uppercase text-muted-foreground">Documents</p>
-                      <div className="flex flex-col gap-1 mb-3">
+                      <p className="mt-5 text-body font-semibold text-foreground">Documents</p>
+                      <div className="mb-5 divide-y divide-border">
                         {Object.entries(reg.documents).map(([key, ok]) => (
-                          <div key={key} className="flex items-center gap-2">
-                            {ok ? (
-                              <CheckCircle2 className="h-3.5 w-3.5 text-success" />
-                            ) : (
-                              <XCircle className="h-3.5 w-3.5 text-destructive" />
-                            )}
-                            <span className="text-caption text-foreground capitalize">{key.replace(/([A-Z])/g, " $1")}</span>
+                          <div key={key} className="flex items-center justify-between gap-3 py-3">
+                            <span className="text-body text-foreground first-letter:uppercase">{key.replace(/([A-Z])/g, " $1")}</span>
+                            <Badge variant={ok ? "success" : "danger"}>{ok ? "On file" : "Missing"}</Badge>
                           </div>
                         ))}
                       </div>
 
-                      {/* Actions */}
-                      <div className="flex gap-2">
+                      {/* Actions. A deny needs a reason the owner reads — the
+                          function refuses one without (20261015000001) — so it
+                          asks first instead of firing on the tap. */}
+                      <div className="flex gap-3">
                         <Button
                           className="flex-1"
-                          size="sm"
-                          onClick={() => approveRegistration(reg.id, reg.name)}
-                          disabled={regBusy === reg.id}
-                        >
-                          Approve
-                        </Button>
-                        {/* A deny needs a reason the owner reads — the function
-                            refuses one without (20261015000001) — so it asks
-                            first instead of firing on the tap. */}
-                        <Button
-                          className="flex-1"
-                          size="sm"
                           variant="secondary"
                           onClick={() => setDenying({ id: reg.id, name: reg.name })}
                           disabled={regBusy === reg.id}
                         >
-                          <XCircle className="h-3.5 w-3.5 text-destructive" /> Deny
+                          Deny
+                        </Button>
+                        <Button
+                          className="flex-1"
+                          onClick={() => approveRegistration(reg.id, reg.name)}
+                          disabled={regBusy === reg.id}
+                        >
+                          Approve
                         </Button>
                         {/* No "Request Info" here.
                             It toasted "Messaging the resident isn't built yet",
@@ -391,40 +375,30 @@ export function ManagerApprovalsScreen({
             }
           >
             {(rows) => (
-          <div className="flex flex-col gap-2.5">
-            {/* Expiring Soon Header */}
-            <div className="mb-1">
-              <p className="text-caption font-semibold text-muted-foreground">
-                Documents awaiting your verdict — approved or rejected ones leave this list
-              </p>
-            </div>
+          <div>
+            <p className="mb-3 text-meta text-muted-foreground">
+              Documents awaiting your verdict — approved or rejected ones leave this list
+            </p>
+            <div className="divide-y divide-border rounded-lg border border-border bg-card px-5">
             {rows.map((doc) => (
-              <div key={doc.id} className="flex flex-col gap-2.5 rounded-xl card-raised p-3">
-                <div className="flex items-center gap-3">
-                  <div className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full ${
-                    doc.status === "expiring" ? "bg-warning-soft" : "bg-info-soft"
-                  }`}>
-                    {doc.status === "expiring" ? (
-                      <Clock className="h-4 w-4 text-warning" />
-                    ) : (
-                      <Shield className="h-4 w-4 text-info" />
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="truncate text-meta font-semibold text-foreground">{doc.type}</p>
-                    <p className="text-caption text-muted-foreground">{doc.pet} &middot; Unit {doc.unit}</p>
+              <div key={doc.id} className="flex flex-col gap-3 py-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="truncate text-body font-semibold text-foreground">{doc.type}</p>
+                    <p className="text-meta text-muted-foreground">{doc.pet}, Unit {doc.unit}</p>
                     <BuildingLine name={labelFor(doc.buildingId)} />
                   </div>
-                  <div className="text-right flex-shrink-0">
+                  <div className="flex flex-shrink-0 flex-col items-end">
                     <Badge variant={doc.status === "expiring" ? "warning" : "info"}>
                       {doc.status === "expiring" ? "Expiring" : "To review"}
                     </Badge>
-                    <p className="mt-0.5 text-caption text-muted-foreground">{doc.expiring}</p>
+                    <p className="text-meta text-muted-foreground">{doc.expiring}</p>
                   </div>
                 </div>
                 <PetDocumentReviewControls doc={doc} onDone={refetchDocs} />
               </div>
             ))}
+            </div>
           </div>
             )}
           </TabBody>
@@ -525,7 +499,7 @@ function IncidentsTab({
   const closedQ = { ...scopeQuery(closedRaw), isLoadingMore: closedRaw.isLoadingMore, hasMore: closedRaw.hasMore, loadMore: closedRaw.loadMore, refetch: closedRaw.refetch }
 
   const cards = (rows: ManagerIncident[]) => (
-    <div className="grid gap-2.5 lg:grid-cols-2 lg:items-start">
+    <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
       {rows.map((incident) => (
         <IncidentCard
           key={incident.id}
@@ -541,7 +515,7 @@ function IncidentsTab({
   )
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <OpenClosedSwitch label="Incident view" view={view} onChange={setView} openCount={approvalsState(q) === "loading" || approvalsState(q) === "error" ? undefined : q.data.length} />
       {view === "open" ? (
         <TabBody
@@ -606,7 +580,7 @@ function AccommodationsTab({
   const closedQ = { ...scopeQuery(closedRaw), isLoadingMore: closedRaw.isLoadingMore, hasMore: closedRaw.hasMore, loadMore: closedRaw.loadMore, refetch: closedRaw.refetch }
 
   const cards = (requests: AccommodationRequestView[]) => (
-    <div className="grid gap-2.5 lg:grid-cols-2 lg:items-start">
+    <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
       {requests.map((req) => (
         <AccommodationCard
           key={req.id}
@@ -624,7 +598,7 @@ function AccommodationsTab({
   )
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <OpenClosedSwitch label="Accommodation view" view={view} onChange={setView} openCount={approvalsState(q) === "loading" || approvalsState(q) === "error" ? undefined : q.data.length} />
       {view === "open" ? (
         <TabBody q={q} onRetry={refetch} empty={<EmptyState title="Nothing waiting." />}>
@@ -652,6 +626,15 @@ const DESC_WORD: Record<ChecklistItem["state"], string> = {
   provided: "Provided",
   rejected: "Provided",
   missing: "Not provided",
+}
+
+const ACCOM_VARIANT: Record<AccommodationRequestView["status"], "idle" | "warning" | "success" | "danger"> = {
+  draft: "idle",
+  pending: "warning",
+  approved: "success",
+  denied: "danger",
+  info_requested: "warning",
+  withdrawn: "idle",
 }
 
 function AccommodationCard({
@@ -706,22 +689,21 @@ function AccommodationCard({
   }
 
   return (
-    <div className={`rounded-xl card-raised overflow-hidden ${request.status === "withdrawn" ? "opacity-60" : ""}`}>
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
       <button
         onClick={onToggle}
-        className="flex w-full items-center gap-3 p-3 text-left active:bg-muted"
+        aria-expanded={isOpen}
+        className="flex w-full items-start gap-4 p-5 text-left"
       >
-        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary-soft">
-          {request.type === "esa" ? <Heart className="h-5 w-5 text-primary" /> : <Shield className="h-5 w-5 text-primary" />}
-        </div>
+        <span className="mt-0.5 flex-shrink-0">{request.type === "esa" ? <Heart className="h-5 w-5 text-foreground" /> : <Shield className="h-5 w-5 text-foreground" />}</span>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
             <p className="text-body font-semibold text-foreground break-words">
               {ACCOMMODATION_TYPE_LABEL[request.type]}
             </p>
-            <Badge variant="brand">{STATUS_LABEL[request.status]}</Badge>
+            <Badge variant={ACCOM_VARIANT[request.status]}>{STATUS_LABEL[request.status]}</Badge>
           </div>
-          <p className="text-caption text-muted-foreground break-words">
+          <p className="text-meta text-muted-foreground break-words">
             {/* Three different facts, said as three different things. A request
                 may name no pet at all; it may name one whose record this
                 manager cannot read (measured: a live MCR request names a pet
@@ -737,70 +719,70 @@ function AccommodationCard({
           <BuildingLine name={buildingName} />
         </div>
         {isOpen ? (
-          <ChevronUp className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+          <ChevronUp className="h-5 w-5 flex-shrink-0 text-muted-foreground" />
         ) : (
-          <ChevronDown className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+          <ChevronDown className="h-5 w-5 flex-shrink-0 text-muted-foreground" />
         )}
       </button>
 
       {isOpen && (
-        <div className="border-t border-border bg-muted px-3 pb-3 pt-2.5">
-          <p className="mb-2 text-caption text-muted-foreground break-words">
+        <div className="px-5 pb-5">
+          <p className="mb-2 text-meta text-muted-foreground break-words">
             {request.residentName}
             {request.submittedAt ? ` · submitted ${shortDate(request.submittedAt)}` : ""}
             {request.withdrawnAt ? ` · withdrawn ${shortDate(request.withdrawnAt)}` : ""}
           </p>
 
           {request.animalDesc && (
-            <div className="mb-3 rounded-lg border border-border bg-background p-2.5">
-              <p className="text-caption font-semibold uppercase text-muted-foreground">In the resident&apos;s words</p>
+            <div className="mb-3 rounded-md border border-border p-4">
+              <p className="text-meta font-semibold text-muted-foreground">In the resident&apos;s words</p>
               {/* break-words, not pre-wrap alone. `whitespace-pre-wrap` wraps at
                   spaces only, and Phase 6 clipped 3526px of a resident's text
                   out of view because the clipping ancestor is overflow-x:auto. */}
-              <p className="mt-1 whitespace-pre-wrap break-words text-caption leading-relaxed text-foreground">
+              <p className="mt-1 whitespace-pre-wrap break-words text-meta text-foreground">
                 {request.animalDesc}
               </p>
             </div>
           )}
 
           {request.legalNote && (
-            <div className="mb-3 rounded-lg border border-primary bg-primary-soft p-2.5">
+            <div className="mb-3 rounded-md border border-border p-4">
               <div className="flex items-start gap-2">
-                <Scale className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
+                <Scale className="mt-0.5 h-4 w-4 flex-shrink-0 text-foreground" />
                 <div className="min-w-0">
-                  <p className="text-caption font-semibold text-foreground">Guidance (the resident can read this)</p>
-                  <p className="mt-0.5 break-words text-caption leading-relaxed text-foreground">{request.legalNote}</p>
+                  <p className="text-meta font-semibold text-foreground">Guidance (the resident can read this)</p>
+                  <p className="mt-0.5 break-words text-meta text-foreground">{request.legalNote}</p>
                 </div>
               </div>
             </div>
           )}
 
-          <p className="mb-1.5 text-caption font-semibold uppercase text-muted-foreground">Documentation</p>
-          <div className="mb-3 flex flex-col gap-1.5">
+          <p className="mb-1.5 text-meta font-semibold text-foreground">Documentation</p>
+          <div className="mb-4 divide-y divide-border">
             {items.map((item) => {
               const doc = item.documentId ? documents.find((d) => d.id === item.documentId) : undefined
               return (
-                <div key={item.kind} className="rounded-lg border border-border bg-background p-2">
-                  <div className="flex items-start gap-2">
+                <div key={item.kind} className="py-3">
+                  <div className="flex items-start gap-3">
                     {item.state === "verified" ? (
-                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-success" />
+                      <CheckCircle2 className="mt-0.5 h-5 w-5 flex-shrink-0 text-success" />
                     ) : item.state === "rejected" ? (
-                      <XCircle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-destructive" />
+                      <XCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-destructive" />
                     ) : item.state === "provided" ? (
-                      <Clock className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-warning" />
+                      <Clock className="mt-0.5 h-5 w-5 flex-shrink-0 text-warning" />
                     ) : (
-                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
+                      <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-muted-foreground" />
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className="break-words text-caption font-medium text-foreground">
+                      <p className="break-words text-body text-foreground">
                         {item.label}
                         {item.required ? "" : " (optional)"}
                       </p>
-                      <p className={`text-caption ${item.state === "missing" ? "text-muted-foreground" : "text-foreground"}`}>
+                      <p className={`text-meta ${item.state === "missing" ? "text-muted-foreground" : "text-foreground"}`}>
                         {item.kind === "animal_desc" ? DESC_WORD[item.state] : CHECK_WORD[item.state]}
                       </p>
                       {doc && (
-                        <p className="mt-0.5 break-words text-caption text-muted-foreground">
+                        <p className="mt-0.5 break-words text-meta text-muted-foreground">
                           {doc.label ?? "Untitled"} &middot; {fileSize(doc.sizeBytes)}
                           {doc.uploadedAt ? ` · ${shortDate(doc.uploadedAt)}` : ""}
                         </p>
@@ -820,7 +802,7 @@ function AccommodationCard({
           {isOpenRequest ? (
             <>
               {!readyToApprove && (
-                <p className="mb-2 break-words text-caption text-muted-foreground">
+                <p className="mb-2 break-words text-meta text-muted-foreground">
                   {missing.length > 0
                     ? `Approve is unavailable until this is provided: ${missing.join(", ")}.`
                     : "Approve is unavailable until every required document is verified. Open each one and record a verdict."}
@@ -829,28 +811,25 @@ function AccommodationCard({
               <div className="flex flex-wrap gap-2">
                 <Button
                   className="flex-1"
-                  size="sm"
-                  disabled={!readyToApprove || busy}
+                                    disabled={!readyToApprove || busy}
                   onClick={() => runDecision("approved", "")}
                 >
                   Approve
                 </Button>
                 <Button
                   className="flex-1"
-                  size="sm"
-                  variant="secondary"
+                                    variant="secondary"
                   disabled={busy}
                   onClick={() => setDecision("denied")}
                 >
-                  <XCircle className="h-3.5 w-3.5 text-destructive" /> Deny
+                  Deny
                 </Button>
                 {/* Was "Verify Docs". It never verified anything — it set
                     info_requested. Renamed to what it does, and it now carries
                     the note that makes "we need more" actionable. */}
                 <Button
                   className="flex-1"
-                  size="sm"
-                  variant="secondary"
+                                    variant="secondary"
                   disabled={busy}
                   onClick={() => setDecision("info_requested")}
                 >
@@ -859,13 +838,13 @@ function AccommodationCard({
               </div>
             </>
           ) : (
-            <div className="rounded-lg border border-border bg-background p-2.5">
-              <p className="text-caption font-semibold text-muted-foreground">
+            <div className="rounded-md border border-border p-4">
+              <p className="text-meta font-semibold text-muted-foreground">
                 {STATUS_LABEL[request.status]}
                 {request.decidedAt ? ` · ${shortDate(request.decidedAt)}` : ""}
               </p>
               {request.decisionNote && (
-                <p className="mt-1 whitespace-pre-wrap break-words text-caption text-foreground">
+                <p className="mt-1 whitespace-pre-wrap break-words text-meta text-foreground">
                   {request.decisionNote}
                 </p>
               )}
@@ -946,17 +925,17 @@ function DecisionSheet({
       }}
       described
       overlayClassName="flex items-end justify-center bg-black/50 sm:items-center"
-      className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-card p-5 sm:rounded-2xl"
+      className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-lg bg-card p-5 sm:rounded-lg"
     >
           <DialogTitle className="text-title font-semibold leading-normal text-foreground">
             {outcome === "denied" ? "Deny this request" : "Ask for more information"}
           </DialogTitle>
-          <DialogDescription className="mt-1 break-words text-caption leading-relaxed text-muted-foreground">
+          <DialogDescription className="mt-1 break-words text-meta text-muted-foreground">
             {outcome === "denied"
               ? "The reasoning is what defends this decision. The resident will be able to read it."
               : "Say what is still needed. The resident will be able to read it."}
           </DialogDescription>
-          <label htmlFor="accom-decision-note" className="mt-3 mb-1 block text-caption font-semibold text-muted-foreground">
+          <label htmlFor="accom-decision-note" className="mt-3 mb-1 block text-meta font-semibold text-foreground">
             {needsNote ? "Reason (required)" : "What is needed"}
           </label>
           <Textarea

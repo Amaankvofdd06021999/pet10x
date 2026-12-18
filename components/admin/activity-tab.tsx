@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Loader2, ScrollText } from "lucide-react"
+import { ChoiceChip } from "@/components/ui/choice-chip"
 import { Button } from "@/components/ui/button"
 import { LoadError } from "@/components/ui/load-error"
 import { getSupabaseBrowserClient } from "@/lib/supabase/client"
@@ -98,21 +99,14 @@ export function ActivityTab() {
 
   return (
     <div>
-      <p className="mb-3 text-[13px] leading-relaxed text-muted-foreground">
+      <p className="mb-4 text-meta text-muted-foreground">
         Every recorded change across Pet10x, newest first. Anonymous reports stay anonymous here.
       </p>
-      <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter by type">
+      <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="Filter by type">
         {[{ id: null, label: "All" } as { id: string | null; label: string }, ...ADMIN_AUDIT_AREAS].map((a) => (
-          <button
-            key={a.label}
-            onClick={() => setArea(a.id)}
-            aria-pressed={area === a.id}
-            className={`rounded-full border px-3 py-1.5 text-[12px] font-semibold ${
-              area === a.id ? "border-primary bg-primary-soft text-foreground" : "border-transparent bg-muted text-muted-foreground"
-            }`}
-          >
+          <ChoiceChip key={a.label} selected={area === a.id} onClick={() => setArea(a.id)}>
             {a.label}
-          </button>
+          </ChoiceChip>
         ))}
       </div>
 
@@ -125,19 +119,19 @@ export function ActivityTab() {
           <LoadError message={error} onRetry={() => void load(lastCursor())} />
         </div>
       ) : entries.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center">
+        <div className="rounded-lg border border-border bg-card p-8 text-center">
           <ScrollText className="mx-auto h-6 w-6 text-muted-foreground" />
-          <p className="mt-2 text-[13px] text-muted-foreground">Nothing recorded here yet.</p>
+          <p className="mt-2 text-meta text-muted-foreground">Nothing recorded here yet.</p>
         </div>
       ) : (
         <>
-          <ol className="overflow-hidden rounded-2xl card-raised">
-            {entries.map((e, i) => (
-              <li key={e.id} className={`px-3.5 py-2.5 ${i === entries.length - 1 ? "" : "border-b border-border"}`}>
-                <p className="text-[13.5px] leading-snug text-foreground">
+          <ol className="divide-y divide-border rounded-lg border border-border bg-card">
+            {entries.map((e) => (
+              <li key={e.id} className="px-4 py-4 sm:px-5">
+                <p className="text-body text-foreground">
                   <span className="font-semibold">{e.actor}</span> {e.sentence}
                 </p>
-                <time dateTime={e.at} className="text-[11.5px] text-muted-foreground">
+                <time dateTime={e.at} className="text-meta text-muted-foreground">
                   {new Date(e.at).toLocaleString("en-CA", {
                     month: "short",
                     day: "numeric",

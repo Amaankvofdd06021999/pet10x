@@ -3,8 +3,7 @@ import Link from "next/link"
 import Image from "next/image"
 import { notFound } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
-import { LandingNav } from "@/components/landing/landing-nav"
-import { SiteFooter } from "@/components/landing/site-footer"
+import { SiteChrome } from "@/components/site/site-shell"
 import { ARTICLES } from "@/lib/landing-content"
 
 type Props = { params: Promise<{ slug: string }> }
@@ -25,9 +24,8 @@ export default async function ArticlePage({ params }: Props) {
   if (!article) notFound()
 
   return (
-    <div className="min-h-dvh bg-card text-foreground">
-      <LandingNav />
-      <main className="px-5 pb-24 pt-32 sm:px-8 md:pt-44 lg:pt-36">
+    <SiteChrome>
+      <main className="px-5 pb-24 pt-14 sm:px-8 sm:pt-20">
         <article className="mx-auto max-w-2xl">
           <Link href="/journal" className="inline-flex items-center gap-2 text-meta text-muted-foreground hover:text-foreground">
             <ArrowLeft className="h-4 w-4" /> The journal
@@ -59,7 +57,6 @@ export default async function ArticlePage({ params }: Props) {
           </div>
         </article>
       </main>
-      <SiteFooter />
-    </div>
+    </SiteChrome>
   )
 }

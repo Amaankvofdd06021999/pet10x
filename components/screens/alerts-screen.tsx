@@ -1,6 +1,6 @@
 "use client"
 
-import { Button } from "@/components/ui/button"
+import { ChoiceChip } from "@/components/ui/choice-chip"
 import { useEffect, useState } from "react"
 import { IOSNavBar } from "@/components/ios-nav-bar"
 import { NavBackButton } from "@/components/nav-back-button"
@@ -123,20 +123,24 @@ export function AlertsScreen({
            something unread for it to write. */
         rightAction={
           unreadCount > 0 ? (
-            <Button variant="secondary" size="sm" onClick={markAll}>
-              <CheckCheck className="h-3.5 w-3.5" /> Mark all read
-            </Button>
+            <button
+              onClick={markAll}
+              aria-label="Mark all read"
+              title="Mark all read"
+              className="-mr-2 flex h-11 items-center gap-2 rounded-full px-3 text-meta font-semibold text-foreground transition-colors hover:bg-muted"
+            >
+              <CheckCheck className="h-5 w-5" /> <span className="hidden sm:inline">Mark all read</span>
+            </button>
           ) : undefined
         }
       />
 
       {/* Tabs */}
       <div className="sticky top-16 z-30 bg-background px-4 pb-3">
-        <div className="flex flex-wrap gap-2">
+        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
           {TABS.map((tab) => (
-            <Button
-              variant={effectiveTab === tab.id ? "primary" : "secondary"}
-              size="sm"
+            <ChoiceChip
+              selected={effectiveTab === tab.id}
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
             >
@@ -146,7 +150,7 @@ export function AlertsScreen({
                   ({unreadCount})
                 </span>
               )}
-            </Button>
+            </ChoiceChip>
           ))}
         </div>
       </div>
@@ -157,13 +161,11 @@ export function AlertsScreen({
             it was "coming soon": Home's quick action and its nav-bar button
             both already went there. */}
         {canReportIncident && (
-        <button onClick={() => onNavigate?.("report")} className="mb-4 flex w-full items-center gap-3 rounded-2xl border-2 border-dashed border-destructive bg-destructive-soft p-3 transition-transform active:scale-[0.98]">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-destructive-soft">
-            <AlertTriangle className="h-4.5 w-4.5 text-destructive" />
-          </div>
+        <button onClick={() => onNavigate?.("report")} className="mb-4 flex w-full items-center gap-3 rounded-lg card-interactive p-4 text-left">
+          <AlertTriangle className="h-5 w-5 flex-shrink-0 text-destructive" />
           <div className="flex-1 text-left">
             <p className="text-body font-semibold text-foreground">Report an Incident</p>
-            <p className="text-caption text-muted-foreground">File a pet-related complaint or report</p>
+            <p className="text-meta text-muted-foreground">File a pet-related complaint or report</p>
           </div>
           <ChevronRight className="h-4 w-4 text-muted-foreground" />
         </button>
@@ -171,27 +173,25 @@ export function AlertsScreen({
 
         {/* Alert List. Focusable (not tabbable) so focus has somewhere to
             land when the last row is snoozed or deleted. */}
-        <div data-notification-list="" tabIndex={-1} className="flex flex-col gap-2.5 outline-none">
+        <div data-notification-list="" tabIndex={-1} className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card outline-none empty:hidden">
           {/* A failed load is said as one, with a way to try again — never
               as "You're all caught up", which is a claim about the inbox. */}
           {loadError && (
-            <div className="rounded-2xl border border-border bg-destructive-soft p-4 text-center">
-              <p className="text-meta leading-relaxed text-foreground">{loadError}</p>
+            <div className="p-4">
+              <p className="text-meta text-foreground">{loadError}</p>
               <button
                 onClick={() => void refreshNotifications()}
-                className="mt-2 text-meta font-semibold text-foreground"
+                className="mt-1 flex min-h-11 items-center text-meta font-semibold text-foreground underline underline-offset-4"
               >
                 Try again
               </button>
             </div>
           )}
           {filteredAlerts.length === 0 && !loadError && !isLoading && (
-            <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary-soft">
-                <BellOff className="h-6 w-6 text-primary" />
-              </div>
-              <h3 className="mt-4 text-body font-semibold text-foreground">You&apos;re all caught up</h3>
-              <p className="mx-auto mt-1 max-w-[20rem] text-meta leading-relaxed text-muted-foreground">
+            <div className="p-8 text-center">
+              <BellOff className="mx-auto h-7 w-7 text-foreground" />
+              <h3 className="mt-3 text-title text-foreground">You&apos;re all caught up</h3>
+              <p className="mx-auto mt-1 max-w-[20rem] text-meta text-muted-foreground">
                 No notifications right now. Reminders, compliance updates and building alerts will appear here.
               </p>
             </div>
@@ -213,6 +213,7 @@ export function AlertsScreen({
             return (
               <NotificationRow
                 key={alert.id}
+                className=""
                 notification={alert}
                 onOpen={() => open(alert.id)}
                 actionLabel={other ? `Switch to ${PERSONA_LABEL[other]}` : undefined}

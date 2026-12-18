@@ -27,5 +27,5 @@ export default defineConfig([
     plugins: { pet10x: { rules: { "no-raw-colors": noRawColors } } },
     rules: { "pet10x/no-raw-colors": "error" },
   },
-  globalIgnores([".next/**", "node_modules/**", "supabase/**", "backups/**", "public/**", "next-env.d.ts"]),
+  globalIgnores([".next/**", "node_modules/**", "supabase/**", "backups/**", "public/**", "next-env.d.ts", "scripts/hero-scene/**", "Landing Page update/**"]),
 ])

@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { Plus, PackageSearch } from "lucide-react"
+import { PackageSearch } from "lucide-react"
 import type { ClinicMembership } from "@/lib/data/clinic/context"
 import { useClinicLocations, updateLocation, capabilities } from "@/lib/data/clinic/context"
 import { useProducts, saveProduct, setStock, type Product } from "@/lib/data/clinic/shop"
@@ -44,7 +44,7 @@ export function ClinicShopScreen({
   const primary = locations.data.find((l) => l.isPrimary) ?? locations.data[0]
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-8">
       <Toolbar>
         <SegmentedTabs
           label="Shop sections"
@@ -59,7 +59,7 @@ export function ClinicShopScreen({
         {view === "catalogue" && (
           <div className="ml-auto">
             <Button size="sm" onClick={() => setProductOpen(true)}>
-              <Plus className="h-4 w-4" aria-hidden="true" /> Add product
+              Add product
             </Button>
           </div>
         )}
@@ -109,14 +109,14 @@ export function ClinicShopScreen({
           />
         ) : (
           <SectionCard>
-            <ul className="flex flex-col gap-2">
+            <ul className="divide-y divide-border">
               {products.data.map((p) => {
                 const low = p.reorderPoint !== null && p.quantity <= p.reorderPoint
                 return (
-                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3">
+                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-4">
                     <div className="min-w-0">
                       <p className="text-meta font-semibold text-foreground">{p.name}</p>
-                      <p className="text-caption text-muted-foreground">
+                      <p className="text-meta text-muted-foreground">
                         {[p.category, p.sku].filter(Boolean).join(" · ") || "Uncategorised"}
                       </p>
                     </div>
@@ -240,7 +240,7 @@ function ServicesEditor({
       actions={
         canEdit ? (
           <Button size="sm" onClick={() => setEditing("new")}>
-            <Plus className="h-4 w-4" aria-hidden="true" /> Add service
+            Add service
           </Button>
         ) : undefined
       }
@@ -256,9 +256,9 @@ function ServicesEditor({
           action={canEdit ? <Button size="sm" onClick={() => setEditing("new")}>Add a service</Button> : undefined}
         />
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="divide-y divide-border">
           {types.data.map((t) => (
-            <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3">
+            <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-4">
               <div className="flex items-center gap-2">
                 <span
                   aria-hidden="true"
@@ -269,7 +269,7 @@ function ServicesEditor({
                   <p className={`text-meta font-semibold ${t.isActive ? "text-foreground" : "text-muted-foreground"}`}>
                     {t.name}
                   </p>
-                  <p className="text-caption text-muted-foreground">{t.durationMin} minutes</p>
+                  <p className="text-meta text-muted-foreground">{t.durationMin} minutes</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -399,7 +399,7 @@ function AppointmentTypeModal({
             </span>
           </span>
         </label>
-        {failed && <ErrorText className="text-caption">{failed}</ErrorText>}
+        {failed && <ErrorText>{failed}</ErrorText>}
       </div>
     </Modal>
   )

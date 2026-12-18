@@ -57,22 +57,22 @@ export function ComplianceReportScreen({
           <LoadError message={error ?? "Couldn't load the compliance report."} onRetry={() => void refetch()} />
         ) : (
           <>
-            <div className="no-print mb-4 flex gap-2">
-              <Button className="flex-1" size="sm" onClick={exportCsv} disabled={report.rows.length === 0}>
+            <div className="no-print mb-7 flex flex-wrap gap-3">
+              <Button onClick={exportCsv} disabled={report.rows.length === 0}>
                 <Download className="h-4 w-4" /> Download CSV
               </Button>
-              <Button className="flex-1" size="sm" variant="secondary" onClick={() => window.print()}>
+              <Button variant="secondary" onClick={() => window.print()}>
                 <Printer className="h-4 w-4" /> Print
               </Button>
             </div>
 
-            <article className="print-root space-y-4">
+            <article className="print-root space-y-9">
               <header>
-                <h2 className="text-title font-semibold text-foreground">{buildingName} — pet compliance</h2>
+                <h2 className="text-heading text-foreground">{buildingName} — pet compliance</h2>
                 <p className="text-caption text-muted-foreground">Generated {generated}</p>
               </header>
 
-              <section className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <section className="print-card grid grid-cols-2 overflow-hidden rounded-lg border border-border bg-card sm:grid-cols-4">
                 <Figure label="Pets registered" value={report.registered} />
                 <Figure label="Awaiting registration" value={report.pending} />
                 <Figure label="Fully compliant" value={report.compliant} />
@@ -138,37 +138,37 @@ export function ComplianceReportScreen({
 
 function Figure({ label, value, tone }: { label: string; value: number; tone?: "warn" }) {
   return (
-    <div className="print-card rounded-xl card-raised p-3">
-      <p className="text-heading font-bold tabular-nums text-foreground">{value}</p>
-      <p className="flex items-center gap-1.5 text-caption font-medium text-muted-foreground">
+    <div className="-mb-px -mr-px border-b border-r border-border px-5 py-4">
+      <p className="flex items-center gap-1.5 text-caption text-muted-foreground">
         {tone === "warn" && <span aria-hidden="true" className="size-2 rounded-full bg-warning" />}
         {label}
       </p>
+      <p className="font-headline text-heading font-semibold tabular-nums text-foreground">{value}</p>
     </div>
   )
 }
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="print-card rounded-lg card-raised p-3.5">
-      <h3 className="mb-2 text-meta font-semibold text-foreground">{title}</h3>
-      {children}
+    <section>
+      <h3 className="mb-3 text-title text-foreground">{title}</h3>
+      <div className="print-card rounded-lg border border-border bg-card px-5 py-2">{children}</div>
     </section>
   )
 }
 
 function Empty({ text }: { text: string }) {
-  return <p className="text-caption text-muted-foreground">{text}</p>
+  return <p className="py-3 text-meta text-muted-foreground">{text}</p>
 }
 
 function Table({ head, rows }: { head: string[]; rows: string[][] }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-caption">
+      <table className="w-full text-meta">
         <thead>
-          <tr className="border-b border-border text-left text-caption uppercase tracking-wide text-muted-foreground">
+          <tr className="border-b border-border text-left text-caption text-muted-foreground">
             {head.map((h) => (
-              <th key={h} className="py-1.5 pr-3 font-semibold">
+              <th key={h} className="py-3 pr-3 font-medium">
                 {h}
               </th>
             ))}
@@ -178,7 +178,7 @@ function Table({ head, rows }: { head: string[]; rows: string[][] }) {
           {rows.map((r, i) => (
             <tr key={i} className="border-b border-border last:border-0">
               {r.map((c, j) => (
-                <td key={j} className="py-1.5 pr-3 text-foreground">
+                <td key={j} className="py-3 pr-3 text-foreground">
                   {c}
                 </td>
               ))}

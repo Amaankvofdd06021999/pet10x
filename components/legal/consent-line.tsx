@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { cn } from "@/lib/utils"
 
 /**
  * "By continuing, you agree…" under every form that creates an account, with
@@ -6,7 +7,7 @@ import Link from "next/link"
  */
 export function ConsentLine({ className = "" }: { className?: string }) {
   return (
-    <p className={`text-center text-[11px] text-muted-foreground ${className}`}>
+    <p className={cn("text-center text-caption text-muted-foreground", className)}>
       By continuing, you agree to our{" "}
       <Link href="/terms" className="font-medium text-foreground underline underline-offset-2">
         Terms

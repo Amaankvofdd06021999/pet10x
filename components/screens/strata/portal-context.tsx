@@ -66,9 +66,9 @@ export function BuildingSwitcher() {
       <PopoverTrigger asChild>
         <button
           aria-label={`Building: ${current}`}
-          className="flex items-center gap-2 rounded-lg card-interactive px-3 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:shadow-float"
+          className="flex items-center gap-2 min-h-11 rounded-full border border-input bg-card px-4 text-meta font-semibold text-foreground transition-colors hover:border-foreground"
         >
-          <Building2 className="h-4 w-4 text-info" aria-hidden="true" />
+          <Building2 className="h-5 w-5 text-foreground" aria-hidden="true" />
           <span className="max-w-[180px] truncate">{current}</span>
           <ChevronDown
             className={`h-4 w-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`}
@@ -78,7 +78,7 @@ export function BuildingSwitcher() {
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        className="max-h-80 w-64 overflow-y-auto rounded-xl border border-border bg-popover p-1 shadow-xl"
+        className="max-h-80 w-64 overflow-y-auto rounded-lg border border-border bg-popover p-2 shadow-float"
       >
         <SwitcherItem
           label={`All buildings (${buildings.length})`}
@@ -121,15 +121,15 @@ function SwitcherItem({
     <button
       onClick={onClick}
       aria-current={active ? "true" : undefined}
-      className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] transition-colors ${
-        active ? "bg-info-soft text-foreground" : "text-foreground hover:bg-muted"
+      className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-meta transition-colors ${
+        active ? "bg-muted text-foreground" : "text-foreground hover:bg-muted"
       }`}
     >
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{label}</span>
-        {sub ? <span className="block truncate text-[11px] text-muted-foreground">{sub}</span> : null}
+        {sub ? <span className="block truncate text-caption text-muted-foreground">{sub}</span> : null}
       </span>
-      {active ? <Check className="h-4 w-4 flex-shrink-0 text-info" /> : null}
+      {active ? <Check className="h-4 w-4 flex-shrink-0 text-foreground" /> : null}
     </button>
   )
 }

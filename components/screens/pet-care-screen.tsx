@@ -5,7 +5,9 @@ import { useEffect, useRef } from "react"
 import { usePets, useSelectedPet } from "@/lib/data"
 import { PetChips } from "@/components/screens/home/pet-chips"
 import { CareTracker } from "@/components/screens/care/care-tracker"
-import { ArrowLeft, Plus, PawPrint } from "lucide-react"
+import { IOSNavBar } from "@/components/ios-nav-bar"
+import { NavBackButton } from "@/components/nav-back-button"
+import { Plus, PawPrint } from "lucide-react"
 
 interface PetCareScreenProps {
   onBack: () => void
@@ -48,15 +50,13 @@ export function PetCareScreen({ onBack, onNavigate, initialKind, initialPetId }:
     return (
       <ScreenShell onBack={onBack}>
         <div className="flex flex-1 flex-col items-center justify-center px-8 py-16 text-center">
-          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-soft">
-            <PawPrint className="h-8 w-8 text-primary" />
-          </div>
+          <PawPrint className="mb-3 h-8 w-8 text-foreground" />
           <h2 className="text-title font-semibold text-foreground">No pets yet</h2>
-          <p className="mt-1.5 max-w-xs text-body leading-relaxed text-muted-foreground">
+          <p className="mt-1.5 max-w-xs text-body text-muted-foreground">
             Add a pet to start tracking food, medicine and treats — every entry is saved to your account.
           </p>
           <Button onClick={() => onNavigate?.("add-pet")} className="mt-5">
-            <Plus className="h-4.5 w-4.5" /> Add a pet
+            <Plus className="h-5 w-5" /> Add a pet
           </Button>
         </div>
       </ScreenShell>
@@ -65,11 +65,11 @@ export function PetCareScreen({ onBack, onNavigate, initialKind, initialPetId }:
 
   return (
     <ScreenShell onBack={onBack} title="Trackers">
-      <main className="ios-scroll flex-1 px-4 pb-24 pt-4">
+      <main className="ios-scroll flex-1 px-4 pb-24 pt-1">
         {/* The chips this screen used to keep its own copy of. One component,
             so Home and Trackers cannot drift about what a pet chip is or which
             one is selected. It returns null below two pets on its own. */}
-        <PetChips className="mb-4" pets={pets} selectedId={pet?.id} onSelect={select} />
+        <PetChips className="mb-2" pets={pets} selectedId={pet?.id} onSelect={select} />
 
         {/* Remounted per pet: the tracker holds per-pet state (selected kind,
             unit, draft amounts) that must not survive a switch. */}
@@ -82,17 +82,7 @@ export function PetCareScreen({ onBack, onNavigate, initialKind, initialPetId }:
 function ScreenShell({ children, onBack, title }: { children: React.ReactNode; onBack: () => void; title?: string }) {
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="sticky top-0 z-40 border-b border-border bg-card px-4 pt-safe">
-        <div className="flex h-12 items-center gap-2">
-          <button onClick={onBack} className="flex items-center gap-1 text-foreground" aria-label="Back">
-            <ArrowLeft className="h-5 w-5" />
-            <span className="text-title">Back</span>
-          </button>
-          <h1 className="absolute left-1/2 -translate-x-1/2 text-title font-semibold text-foreground">
-            {title ?? "Trackers"}
-          </h1>
-        </div>
-      </header>
+      <IOSNavBar title={title ?? ""} leftAction={<NavBackButton onClick={onBack} />} />
       {children}
     </div>
   )

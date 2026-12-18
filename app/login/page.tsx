@@ -1,13 +1,14 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { AuthProvider, useAuth } from "@/lib/auth-context"
 import { SignInScreen } from "@/components/screens/sign-in-screen"
 import { GuestReportScreen } from "@/components/screens/guest-report-screen"
 import { getHomeRouteForRole, canAccessRoute } from "@/lib/rbac"
 import { readAuthError, readLoginMode } from "@/lib/auth/login-mode"
 import { safeNextPath } from "@/lib/safe-next"
-import { Loader2, PawPrint, Ban, LinkIcon } from "lucide-react"
+import { BrandLogo } from "@/components/brand-logo"
+import { Loader2, Ban, LinkIcon } from "lucide-react"
 
 function LoginContent() {
   const { user, isAuthenticated, isGuest, isLoading } = useAuth()
@@ -55,9 +56,7 @@ function LoginContent() {
   if (isLoading || !params || (isAuthenticated && user && !suspended)) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-3 animate-in fade-in duration-300">
-        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary shadow-card">
-          <PawPrint className="h-6 w-6 text-primary-foreground" strokeWidth={2.5} />
-        </span>
+        <BrandLogo className="h-12" />
         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
       </div>
     )
@@ -75,33 +74,37 @@ function LoginContent() {
     )
   }
 
+  const notice = suspended ? (
+    <Notice icon={<Ban className="h-5 w-5 text-destructive" aria-hidden="true" />}>
+      Your account has been suspended. Contact your Pet10x administrator for help.
+    </Notice>
+  ) : linkExpired ? (
+    /* Said, rather than a plain sign-in form that leaves the reader guessing
+       why the link they tapped did nothing. The way to a new one is the
+       form's own "Forgot password?" — the form opens on Sign in, where it
+       lives, whatever `mode` the link carried. */
+    <Notice icon={<LinkIcon className="h-5 w-5 text-warning-foreground" aria-hidden="true" />}>
+      That link has expired or was already used. Request a new one.{" "}
+      <span className="text-muted-foreground">Enter your email below and tap “Forgot password?” to get a new link.</span>
+    </Notice>
+  ) : null
+
   return (
-    <div className="mx-auto w-full max-w-md animate-in fade-in duration-300">
-      {suspended && (
-        <div className="mx-4 mb-4 flex items-start gap-2.5 rounded-xl border border-border bg-destructive-soft p-3.5 text-[13px] text-foreground">
-          <Ban className="mt-0.5 h-4 w-4 flex-shrink-0 text-destructive" />
-          <span>Your account has been suspended. Contact your Pet10x administrator for help.</span>
-        </div>
-      )}
-      {/* Said, rather than a plain sign-in form that leaves the reader guessing
-          why the link they tapped did nothing. The way to a new one is the
-          form's own "Forgot password?" — the form opens on Sign in, where it
-          lives, whatever `mode` the link carried. */}
-      {linkExpired && (
-        <div
-          role="alert"
-          className="mx-4 mb-4 flex items-start gap-2.5 rounded-xl border border-border bg-warning-soft p-3.5 text-[13px] text-foreground"
-        >
-          <LinkIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-warning" aria-hidden="true" />
-          <span>
-            That link has expired or was already used. Request a new one.{" "}
-            <span className="text-muted-foreground">
-              Enter your email below and tap “Forgot password?” to get a new link.
-            </span>
-          </span>
-        </div>
-      )}
-      <SignInScreen initialMode={linkExpired ? "signin" : readLoginMode(params.toString())} />
+    <div className="animate-in fade-in duration-300">
+      <SignInScreen
+        initialMode={linkExpired ? "signin" : readLoginMode(params.toString())}
+        showWelcome={!notice && !params.has("mode") && !next}
+        notice={notice}
+      />
+    </div>
+  )
+}
+
+function Notice({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <div role="alert" className="mb-6 flex items-start gap-3 rounded-lg border border-border bg-card p-4 text-body text-foreground">
+      <span className="mt-0.5 flex-shrink-0">{icon}</span>
+      <span>{children}</span>
     </div>
   )
 }

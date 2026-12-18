@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
-import { ChevronLeft, ChevronRight, Plus, CalendarDays } from "lucide-react"
+import { ChevronLeft, ChevronRight, CalendarDays } from "lucide-react"
 import type { ClinicMembership } from "@/lib/data/clinic/context"
 import { useClinicLocations, useClinicStaff } from "@/lib/data/clinic/context"
 import {
@@ -30,17 +30,17 @@ import { ErrorText } from "@/components/ui/error-text"
 
 const DAY_START_MIN = 7 * 60
 const DAY_END_MIN = 20 * 60
-const PX_PER_MIN = 1.15
+const PX_PER_MIN = 1.5
 
-const STATUS_BADGE: Record<AppointmentStatus, "neutral" | "success" | "warning" | "danger" | "info" | "brand"> = {
+const STATUS_BADGE: Record<AppointmentStatus, "idle" | "success" | "warning" | "danger" | "info" | "brand"> = {
   requested: "warning",
-  booked: "neutral",
+  booked: "idle",
   arrived: "info",
-  in_progress: "brand",
+  in_progress: "info",
   ready: "warning",
   completed: "success",
   no_show: "danger",
-  cancelled: "neutral",
+  cancelled: "idle",
 }
 
 export function ClinicCalendarScreen({ clinic }: { clinic: ClinicMembership }) {
@@ -93,7 +93,7 @@ export function ClinicCalendarScreen({ clinic }: { clinic: ClinicMembership }) {
         <p className="text-body font-semibold text-foreground">{formatDayLabel(date, tz)}</p>
         <div className="ml-auto">
           <Button size="sm" onClick={() => setBookOpen(true)}>
-            <Plus className="h-4 w-4" aria-hidden="true" /> Book
+            Book
           </Button>
         </div>
       </Toolbar>
@@ -112,7 +112,7 @@ export function ClinicCalendarScreen({ clinic }: { clinic: ClinicMembership }) {
       ) : (
         <SectionCard>
           <div className="overflow-x-auto">
-            <div className="flex min-w-[640px] gap-2">
+            <div className={`flex gap-3 ${columns.length > 1 ? "min-w-[640px]" : ""}`}>
               {/* Hour gutter */}
               <div className="w-12 flex-shrink-0" aria-hidden="true">
                 <div className="h-7" />
@@ -133,7 +133,7 @@ export function ClinicCalendarScreen({ clinic }: { clinic: ClinicMembership }) {
                 <div key={col.id ?? "none"} className="min-w-[180px] flex-1">
                   <p className="mb-1 h-6 truncate text-caption font-semibold text-foreground">{col.name}</p>
                   <div
-                    className="relative rounded-xl border border-border bg-background"
+                    className="relative border-l border-border"
                     style={{ height: (DAY_END_MIN - DAY_START_MIN) * PX_PER_MIN }}
                   >
                     {Array.from({ length: (DAY_END_MIN - DAY_START_MIN) / 60 + 1 }).map((_, i) => (
@@ -158,13 +158,13 @@ export function ClinicCalendarScreen({ clinic }: { clinic: ClinicMembership }) {
                             key={a.id}
                             type="button"
                             onClick={() => setSelected(a)}
-                            className={`absolute inset-x-1 overflow-hidden rounded-lg border p-1.5 text-left transition-shadow hover:shadow-float ${
+                            className={`absolute inset-x-1 overflow-hidden rounded-md px-2.5 py-1 text-left ${
                               dim ? "opacity-50" : ""
                             }`}
                             style={{
                               top: Math.max(0, top),
                               height,
-                              borderColor: a.colour,
+                              borderLeft: `3px solid ${a.colour}`,
                               backgroundColor: `${a.colour}1A`,
                             }}
                           >
@@ -272,7 +272,7 @@ export function ClinicCalendarScreen({ clinic }: { clinic: ClinicMembership }) {
               <Badge variant={STATUS_BADGE[selected.status]}>{STATUS_LABEL[selected.status]}</Badge>
             </p>
             {selected.behaviouralAlert && (
-              <p className="rounded-lg bg-warning-soft p-2 text-caption font-medium text-foreground">
+              <p className="rounded-lg border border-border bg-card p-4 text-meta text-foreground">
                 Handling note: {selected.behaviouralAlert}
               </p>
             )}
@@ -402,7 +402,7 @@ function BookModal({
         <Field label="Note">
           {(p) => <Input {...p} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Limping on left hind" />}
         </Field>
-        {error && patientId && <ErrorText className="text-caption">{error}</ErrorText>}
+        {error && patientId && <ErrorText>{error}</ErrorText>}
       </div>
     </Modal>
   )

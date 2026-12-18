@@ -76,29 +76,29 @@ export default function TermsPage() {
 
       <LegalSection id="disclaimers" title="Disclaimers">
         <p>
-          <strong>The AI assistant is not a veterinarian.</strong> It gives general information and helps you decide
+          <strong>The AI assistant is not a veterinarian.</strong>{" "}It gives general information and helps you decide
           when to call one. It does not diagnose, prescribe or replace an examination, and its answers can be wrong.
           Always follow your veterinarian&apos;s advice.
         </p>
         <p>
-          <strong>Pet10x is not an emergency service.</strong> In an emergency, call your vet, an emergency
+          <strong>Pet10x is not an emergency service.</strong>{" "}In an emergency, call your vet, an emergency
           veterinary hospital or 911. Do not wait for an answer in the app. The emergency directory and QR codes help
           first responders but are not a life-safety system.
         </p>
         <p>
-          <strong>Bylaw decisions belong to your building.</strong> Building rules, compliance requirements,
+          <strong>Bylaw decisions belong to your building.</strong>{" "}Building rules, compliance requirements,
           warnings, fines, disputes and accommodation decisions are made by your building&apos;s managers or strata
           corporation. Pet10x provides the tools; it does not make, review or enforce those decisions and is not a
           party to them. Pet10x is not legal advice.
         </p>
         <p>
-          <strong>Businesses and clinics are independent.</strong> Pet businesses and veterinary clinics on Pet10x
+          <strong>Businesses and clinics are independent.</strong>{" "}Pet businesses and veterinary clinics on Pet10x
           are independent of us. They are responsible for their services, prices, bookings and advice. A
           &ldquo;verified&rdquo; badge means Pet10x reviewed the business&apos;s details; it is not an endorsement or
           a guarantee of its work.
         </p>
         <p>
-          <strong>City reports.</strong> Pet10x does not file reports with any municipality. A city report records
+          <strong>City reports.</strong>{" "}Pet10x does not file reports with any municipality. A city report records
           what you saw and shows who to contact.
         </p>
         <p>

@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { Phone, RefreshCw, BellRing, Clock, Check, X } from "lucide-react"
+import { BellRing, X } from "lucide-react"
 import type { ClinicMembership } from "@/lib/data/clinic/context"
 import { capabilities } from "@/lib/data/clinic/context"
 import {
@@ -22,7 +22,7 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/select"
 import { SegmentedTabs } from "@/components/ui/segmented-tabs"
 import { Toolbar } from "@/components/ui/toolbar"
-import { StatTile } from "@/components/ui/stat-tile"
+import { StatStrip, StatTile } from "@/components/ui/stat-tile"
 import { LinkedBadge } from "@/components/screens/clinic/linked-badge"
 
 type View = "due" | "sent" | "rules"
@@ -67,13 +67,13 @@ export function ClinicRemindersScreen({ clinic }: { clinic: ClinicMembership }) 
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="flex flex-col gap-8">
+      <StatStrip>
         <StatTile label="In the queue" value={queue.data.length} />
         <StatTile label="Overdue" value={overdue} tone={overdue ? "bad" : "good"} />
         <StatTile label="Reachable in-app" value={linked} tone="accent" hint="free, one tap to book" />
         <StatTile label="Rules" value={rules.data.filter((r) => r.isActive).length} />
-      </div>
+      </StatStrip>
 
       <Toolbar>
         <SegmentedTabs
@@ -99,7 +99,7 @@ export function ClinicRemindersScreen({ clinic }: { clinic: ClinicMembership }) 
               else queue.refetch()
             }}
           >
-            <RefreshCw className="h-4 w-4" aria-hidden="true" /> Rebuild queue
+            Rebuild queue
           </Button>
           {view === "rules" && (
             <Button size="sm" onClick={() => setRuleOpen(true)}>
@@ -116,12 +116,12 @@ export function ClinicRemindersScreen({ clinic }: { clinic: ClinicMembership }) 
           ) : rules.data.length === 0 ? (
             <EmptyState title="No rules yet" detail="A rule turns a due date into something on the call list." />
           ) : (
-            <ul className="flex flex-col gap-2">
+            <ul className="divide-y divide-border">
               {rules.data.map((r) => (
-                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3">
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-4">
                   <div>
                     <p className="text-meta font-semibold text-foreground">{r.name}</p>
-                    <p className="text-caption text-muted-foreground">
+                    <p className="text-meta text-muted-foreground">
                       {r.triggerKind.replace(/_/g, " ")} · {r.leadDays} days ahead · via{" "}
                       {CHANNEL_LABEL[r.channel] ?? r.channel}
                     </p>
@@ -143,11 +143,11 @@ export function ClinicRemindersScreen({ clinic }: { clinic: ClinicMembership }) 
           icon={<BellRing className="h-5 w-5" aria-hidden="true" />}
         />
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="divide-y divide-border rounded-lg border border-border bg-card px-4 sm:px-5">
           {queue.data.map((r) => {
             const late = (daysUntil(r.dueOn) ?? 0) < 0
             return (
-              <li key={r.id} className="rounded-2xl border border-border bg-card p-4">
+              <li key={r.id} className="py-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2 text-body font-semibold text-foreground">
@@ -155,16 +155,16 @@ export function ClinicRemindersScreen({ clinic }: { clinic: ClinicMembership }) 
                       <LinkedBadge linked={r.isLinked} />
                       {!r.serviceReminders && <Badge variant="warning">Opted out</Badge>}
                     </p>
-                    <p className="text-caption text-muted-foreground">
+                    <p className="text-meta text-muted-foreground">
                       {r.customerName}
                       {r.customerPhone ? ` · ${r.customerPhone}` : " · no phone on file"}
                     </p>
-                    <p className={`mt-0.5 text-caption font-medium ${late ? "text-foreground" : "text-muted-foreground"}`}>
+                    <p className={`mt-0.5 text-meta ${late ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
                       {late && <span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-full bg-destructive" />}
                       {dueLabel(r.dueOn)} ({formatDateShort(r.dueOn)})
                       {r.snoozedUntil ? ` · snoozed to ${formatDateShort(r.snoozedUntil)}` : ""}
                     </p>
-                    {r.note && <p className="mt-1 text-caption text-muted-foreground">{r.note}</p>}
+                    {r.note && <p className="mt-1 text-meta text-muted-foreground">{r.note}</p>}
                   </div>
                   {view === "due" && caps.workReminders && (
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -174,20 +174,20 @@ export function ClinicRemindersScreen({ clinic }: { clinic: ClinicMembership }) 
                             href={`tel:${r.customerPhone.replace(/[^\d+]/g, "")}`}
                             onClick={() => void act(r, "log_call", "Called from the queue")}
                           >
-                            <Phone className="h-3.5 w-3.5" aria-hidden="true" /> Call
+                            Call
                           </a>
                         </Button>
                       )}
                       {r.isLinked && (
                         <Button size="sm" variant="secondary" loading={busy === r.id} onClick={() => void act(r, "notify")}>
-                          <BellRing className="h-3.5 w-3.5" aria-hidden="true" /> Notify
+                          Notify
                         </Button>
                       )}
                       <Button size="sm" variant="quiet" onClick={() => void act(r, "snooze", undefined, 7)}>
-                        <Clock className="h-3.5 w-3.5" aria-hidden="true" /> Snooze
+                        Snooze
                       </Button>
                       <Button size="sm" variant="quiet" onClick={() => void act(r, "booked")}>
-                        <Check className="h-3.5 w-3.5" aria-hidden="true" /> Booked
+                        Booked
                       </Button>
                       <Button size="sm" variant="quiet" aria-label="Suppress this reminder" onClick={() => void act(r, "suppress")}>
                         <X className="h-3.5 w-3.5 text-destructive" aria-hidden="true" />

@@ -1,6 +1,9 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
+import { ChoiceChip } from "@/components/ui/choice-chip"
+import { IOSNavBar } from "@/components/ios-nav-bar"
+import { NavBackButton } from "@/components/nav-back-button"
 import { useId, useRef, useState } from "react"
 import { useMyBuildingLink } from "@/lib/data"
 import { OTHER_SPECIES, OTHER_BREED, breedsFor, addPet, setPetPhoto } from "@/lib/data"
@@ -22,7 +25,6 @@ import {
   sizeChartAppliesTo,
 } from "@/lib/data/pet-attributes"
 import {
-  ArrowLeft,
   ImagePlus,
   CheckCircle2,
   Loader2,
@@ -52,11 +54,11 @@ export function AddPetScreen({ onBack, onNavigate }: AddPetScreenProps) {
     return (
       <div className="flex min-h-dvh flex-col bg-background">
         <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
-          <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-success-soft">
+          <div className="mb-6 flex h-20 w-20 items-center justify-center">
             <CheckCircle2 className="h-10 w-10 text-success" />
           </div>
           <h1 className="text-heading font-semibold text-foreground">{name} is all set! 🐾</h1>
-          <p className="mt-3 max-w-sm text-body leading-relaxed text-muted-foreground">
+          <p className="mt-3 max-w-sm text-body text-muted-foreground">
             {reviewer
               ? `Saved to your account — and shared with ${reviewer} for approval. Let's set up their daily care.`
               : `Saved to your account. Let's set up ${name}'s food, medicine and treats.`}
@@ -194,39 +196,26 @@ function AddPetForm({
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      {/* Nav */}
-      <header className="sticky top-0 z-40 border-b border-border bg-card px-4 pt-safe">
-        <div className="flex h-12 items-center justify-between">
-          <button onClick={onBack} className="flex items-center gap-1 text-foreground" aria-label="Cancel">
-            <ArrowLeft className="h-5 w-5" />
-            <span className="text-title">Cancel</span>
-          </button>
-          <h1 className="text-title font-semibold text-foreground">New pet</h1>
-          <button
-            onClick={handleSubmit}
-            disabled={!canSubmit || saving}
-            className={`text-title font-semibold ${canSubmit && !saving ? "text-foreground" : "text-muted-foreground"}`}
-          >
-            {saving ? "Saving…" : "Add pet"}
-          </button>
-        </div>
-      </header>
+      <IOSNavBar title="New pet" leftAction={<NavBackButton onClick={onBack} label="Cancel" />} />
 
       <main className="ios-scroll flex-1 px-4 pb-28 pt-5">
         {/* Photo */}
         <button
+          type="button"
           onClick={() => photoInput.current?.click()}
-          className="mx-auto mb-6 flex h-24 w-24 flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl border-2 border-dashed border-border bg-card transition-colors hover:bg-muted"
+          className="mb-7 flex items-center gap-5"
         >
-          {photoPreview ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photoPreview} alt="Pet preview" className="h-full w-full object-cover" />
-          ) : (
-            <>
-              <ImagePlus className="h-6 w-6 text-muted-foreground" />
-              <span className="text-caption text-muted-foreground">Add photo</span>
-            </>
-          )}
+          <span className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border border-border bg-card">
+            {photoPreview ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photoPreview} alt="Pet preview" className="h-full w-full object-cover" />
+            ) : (
+              <ImagePlus className="h-6 w-6 text-foreground" />
+            )}
+          </span>
+          <span className="rounded-full border border-border bg-card px-5 py-2.5 text-meta font-semibold text-foreground">
+            {photoPreview ? "Change photo" : "Add photo"}
+          </span>
         </button>
         <input
           ref={photoInput}
@@ -305,7 +294,7 @@ function AddPetForm({
         <details
           open={detailsOpen}
           onToggle={(e) => setDetailsOpen(e.currentTarget.open)}
-          className="group mb-6 rounded-xl border border-border bg-card"
+          className="group mb-6 rounded-lg border border-border bg-card"
         >
           <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3.5 text-body font-semibold text-foreground [&::-webkit-details-marker]:hidden">
             More details (optional)
@@ -319,7 +308,7 @@ function AddPetForm({
               type="date"
               value={dob}
               onChange={(e) => setDob(e.target.value)}
-              className="w-full rounded-xl border border-input bg-card px-4 py-3 text-body text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring"
+              className="w-full rounded-md border border-input bg-card px-4 py-3 text-body text-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
             />
           </Field>
           <Field label="Weight" htmlFor={id("weight")}>
@@ -335,8 +324,8 @@ function AddPetForm({
               type="button"
               aria-pressed={gender === g}
               onClick={() => setGender(g)}
-              className={`rounded-xl border-2 py-2.5 text-body font-semibold transition-all active:scale-[0.98] ${
-                gender === g ? "border-primary bg-primary-soft text-foreground" : "border-border bg-card text-foreground"
+              className={`rounded-full border py-2.5 text-body font-semibold transition-colors ${
+                gender === g ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground"
               }`}
             >
               {g}
@@ -369,16 +358,15 @@ function AddPetForm({
         <Field label="Size">
           <div role="group" aria-label="Size" className="flex flex-wrap gap-1.5">
             {SIZE_BANDS.map((b) => (
-              <Button
-                variant={sizeBand === b.id ? "primary" : "secondary"}
-                size="sm"
+              <ChoiceChip
+                selected={sizeBand === b.id}
                 key={b.id}
                 type="button"
                 aria-pressed={sizeBand === b.id}
                 onClick={() => setSizeBand(sizeBand === b.id ? "" : b.id)}
               >
                 {b.label}
-              </Button>
+              </ChoiceChip>
             ))}
             {sizeChartAppliesTo(species) && (
               <button
@@ -391,7 +379,7 @@ function AddPetForm({
             )}
           </div>
           {showChart && (
-            <div className="mt-2 overflow-hidden rounded-xl border border-border">
+            <div className="mt-2 overflow-hidden rounded-md border border-border">
               {SIZE_BANDS.map((b, i) => (
                 <div
                   key={b.id}
@@ -402,7 +390,7 @@ function AddPetForm({
                   <span className="min-w-0 flex-1 truncate text-caption text-muted-foreground">{b.examples}</span>
                 </div>
               ))}
-              <p className="border-t border-border bg-muted px-3 py-2 text-caption leading-relaxed text-muted-foreground">
+              <p className="border-t border-border bg-muted px-3 py-2 text-meta text-muted-foreground">
                 Measured at the shoulder. Buildings commonly cap at {MAX_HEIGHT_INCHES} in — we record the size
                 and let your manager review it rather than blocking registration.
               </p>
@@ -437,14 +425,14 @@ function AddPetForm({
                   onClick={() =>
                     setRestraints(on ? restraints.filter((x) => x !== r.id) : [...restraints, r.id])
                   }
-                  className={`rounded-xl border-2 px-4 py-2.5 text-left transition-colors ${
-                    on ? "border-primary bg-primary-soft" : "border-border bg-card"
+                  className={`rounded-md border px-4 py-3 text-left transition-colors ${
+                    on ? "border-foreground bg-card ring-1 ring-inset ring-foreground" : "border-border bg-card"
                   }`}
                 >
                   <span className={"block text-body font-semibold text-foreground"}>
                     {r.label}
                   </span>
-                  <span className="block text-caption text-muted-foreground">{r.hint}</span>
+                  <span className="block text-meta text-muted-foreground">{r.hint}</span>
                 </button>
               )
             })}
@@ -454,7 +442,7 @@ function AddPetForm({
         {/* The whole row is the label, so tapping anywhere on it flips the switch. */}
         <label
           htmlFor={id("neutered")}
-          className="mb-2 flex cursor-pointer items-center justify-between gap-3 rounded-xl card-raised p-4"
+          className="mb-2 flex cursor-pointer items-center justify-between gap-3 border-t border-border py-4"
         >
           <div>
             <p className="text-body font-medium text-foreground">Spayed or neutered</p>
@@ -487,7 +475,7 @@ function AddPetForm({
         {/* Only for a resident with an approved building link; anyone else has
             no management to review the pet, so the line would be untrue. */}
         {reviewed && (
-          <p className="mt-3 text-center text-caption leading-relaxed text-muted-foreground">
+          <p className="mt-3 text-center text-meta text-muted-foreground">
             Your building&apos;s management will review this pet.
           </p>
         )}
@@ -498,7 +486,7 @@ function AddPetForm({
 
 /* tiny form primitives */
 function Label({ children }: { children: React.ReactNode }) {
-  return <p className="mb-2 text-meta font-semibold uppercase tracking-wide text-muted-foreground">{children}</p>
+  return <p className="mb-2 text-meta font-semibold text-foreground">{children}</p>
 }
 /** A real <label htmlFor> so tapping the words focuses the control and a screen reader names it. */
 function Field({
@@ -516,7 +504,7 @@ function Field({
     <div className="mb-5">
       <label
         htmlFor={htmlFor}
-        className="mb-2 flex items-center gap-1.5 text-meta font-semibold uppercase tracking-wide text-muted-foreground"
+        className="mb-2 flex items-center gap-1.5 text-meta font-semibold text-foreground"
       >
         {label}
         {required && <RequiredTag />}
@@ -544,7 +532,7 @@ function Select({
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full appearance-none rounded-xl border border-input bg-card px-4 py-3 pr-10 text-body text-foreground outline-none focus:border-primary"
+        className="w-full appearance-none rounded-md border border-input bg-card px-4 py-3 pr-10 text-body text-foreground outline-none focus:border-foreground"
       >
         {placeholder && (
           <option value="" disabled>
@@ -571,7 +559,7 @@ function Input({ id, label, value, onChange, placeholder }: { id?: string; label
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className="w-full rounded-xl border border-input bg-card px-4 py-3 text-body text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring"
+      className="w-full rounded-md border border-input bg-card px-4 py-3 text-body text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
     />
   )
 }

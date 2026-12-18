@@ -138,7 +138,7 @@ const NON_COLOUR = {
     "^(" +
       [
         "xs|sm|base|lg|xl|[2-9]xl", // Tailwind sizes
-        "caption|meta|body|title|heading", // the type scale
+        "caption|meta|body|title|heading|display", // the type scale
         "left|center|right|justify|start|end",
         "wrap|nowrap|balance|pretty|ellipsis|clip",
         "shadow-(2xs|xs|sm|md|lg|none)",

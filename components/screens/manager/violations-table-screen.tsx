@@ -11,7 +11,7 @@ import {
 } from "@/lib/data/manager-queues"
 import { setFineStatus } from "@/lib/data/portfolio"
 import { useBuildingPetRules } from "@/lib/data/building-rules-live"
-import { useIncidents, setIncidentStatus, escalateIncident } from "@/lib/data/incidents"
+import { INCIDENT_STATUS_LABEL, useIncidents, setIncidentStatus, escalateIncident } from "@/lib/data/incidents"
 import { useNoticeKinds, useViolationNotices, issueNotice } from "@/lib/data/clinic/notices"
 import { useCaseTimeline, stampOf, type CaseEvent } from "@/lib/data/case-timeline"
 import {
@@ -31,6 +31,7 @@ import { SectionCard } from "@/components/ui/section-card"
 import { Spinner } from "@/components/ui/spinner"
 import { LoadError } from "@/components/ui/load-error"
 import { EmptyState } from "@/components/ui/empty"
+import { IOSNavBar } from "@/components/ios-nav-bar"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Modal } from "@/components/ui/dialog"
@@ -40,19 +41,19 @@ import { Textarea } from "@/components/ui/textarea"
 import { NativeSelect } from "@/components/ui/select"
 import { SegmentedTabs } from "@/components/ui/segmented-tabs"
 import { Toolbar } from "@/components/ui/toolbar"
-import { StatTile } from "@/components/ui/stat-tile"
+import { StatStrip, StatTile } from "@/components/ui/stat-tile"
 import { ErrorText } from "@/components/ui/error-text"
 
 type Tab = "cases" | "resolved" | "incidents"
 
 // A stage is a Badge variant; the words stay dark.
-const STAGE_BADGE: Record<string, "neutral" | "success" | "warning" | "danger"> = {
-  open: "neutral",
+const STAGE_BADGE: Record<string, "idle" | "success" | "warning" | "danger"> = {
+  open: "idle",
   warning: "warning",
   fine_1: "danger",
   fine_2: "danger",
   resolved: "success",
-  dismissed: "neutral",
+  dismissed: "idle",
 }
 
 /**
@@ -151,7 +152,7 @@ export function ManagerViolationsScreen({ onNavigate }: { onNavigate?: (screen: 
       render: (v) => (
         <div className="min-w-0">
           <p className="truncate font-semibold text-foreground">{v.pet || "Unidentified"}</p>
-          <p className="truncate text-caption text-muted-foreground">{v.type}</p>
+          <p className="truncate text-meta text-muted-foreground first-letter:uppercase">{v.type}</p>
         </div>
       ),
     },
@@ -159,12 +160,18 @@ export function ManagerViolationsScreen({ onNavigate }: { onNavigate?: (screen: 
       key: "resident",
       header: "Resident",
       sortValue: (v) => v.resident,
-      render: (v) => <span className="text-foreground">{v.resident || "—"}</span>,
+      render: (v) => (
+        <span className="text-foreground max-md:text-muted-foreground">
+          {v.resident || "—"}
+          {v.unit && v.unit !== "—" && <span className="md:hidden">, Unit {v.unit}</span>}
+        </span>
+      ),
     },
     {
       key: "unit",
       header: "Unit",
       sortValue: (v) => v.unit,
+      phone: "hide",
       width: "w-20",
       render: (v) => <span className="tabular-nums text-muted-foreground">{v.unit || "—"}</span>,
     },
@@ -172,9 +179,10 @@ export function ManagerViolationsScreen({ onNavigate }: { onNavigate?: (screen: 
       key: "stage",
       header: "Stage",
       sortValue: (v) => v.stage,
+      phone: "end",
       render: (v) => (
-        <span className="flex flex-wrap items-center gap-1">
-          <Badge variant={STAGE_BADGE[v.stage] ?? "neutral"}>{v.stageLabel}</Badge>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 max-md:justify-end">
+          <Badge variant={STAGE_BADGE[v.stage] ?? "idle"}>{v.stageLabel}</Badge>
           {v.openDispute && (
             <Badge variant="info" title="An appeal is open — decide it before this case can move">
               Appeal · decide
@@ -188,6 +196,7 @@ export function ManagerViolationsScreen({ onNavigate }: { onNavigate?: (screen: 
       header: "Owed",
       align: "right",
       sortValue: (v) => v.outstanding,
+      phone: "end",
       width: "w-24",
       render: (v) =>
         v.amount === 0 ? (
@@ -216,40 +225,14 @@ export function ManagerViolationsScreen({ onNavigate }: { onNavigate?: (screen: 
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 px-4 pb-8 pt-4">
-      <ScopeNotice notice={notice} />
-      {/* Phone only: on desktop the tables carry a Building column. */}
-      {showBuilding && activeName && (
-        <p className="text-meta font-semibold text-muted-foreground md:hidden">{activeName}</p>
-      )}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Open cases" value={active.data.length} />
-        <StatTile label="Fines owed" value={fromDollars(active.data.reduce((s, v) => s + v.outstanding, 0))}
-          tone={counts.outstanding ? "warn" : "good"} />
-        <StatTile
-          label="Under appeal"
-          value={counts.disputed}
-          tone={counts.disputed ? "info" : "default"}
-          hint={counts.disputed ? "waiting on you — nothing else can move" : undefined}
-          onClick={counts.disputed ? () => { setTab("cases"); setStageFilter("disputed") } : undefined}
-        />
-        <StatTile label="Incident reports" value={incidents.data.length}
-          onClick={() => setTab("incidents")} tone="accent" />
-      </div>
-
-      <Toolbar>
-        <SegmentedTabs
-          label="Bylaw views"
-          active={tab}
-          onChange={setTab}
-          tabs={[
-            { id: "cases", label: "Cases", count: active.data.length },
-            { id: "resolved", label: "Closed", count: resolved.data.length },
-            { id: "incidents", label: "Incidents", count: incidents.data.length },
-          ]}
-        />
-        <div className="ml-auto flex flex-wrap gap-2">
-          <Button size="sm" variant="secondary"
+    <div className="flex min-w-0 flex-col">
+      <IOSNavBar
+        title="Violations"
+        subtitle={showBuilding ? activeName : null}
+        rightAction={
+          <>
+            <span className="hidden sm:block">
+              <Button variant="secondary"
             onClick={async () => {
               const res = await fetchCaseLedger()
               if (res.error) return toast.error("Couldn't export", { description: res.error })
@@ -265,23 +248,54 @@ export function ManagerViolationsScreen({ onNavigate }: { onNavigate?: (screen: 
             }}>
             <Download className="h-4 w-4" aria-hidden="true" /> Export
           </Button>
-          <Button size="sm" onClick={() => setLogOpen(true)}>
-            <Plus className="h-4 w-4" aria-hidden="true" /> Log a violation
-          </Button>
-        </div>
-      </Toolbar>
+            </span>
+            <Button onClick={() => setLogOpen(true)} className="hidden sm:inline-flex">
+              Log a violation
+            </Button>
+            <Button size="icon" variant="secondary" onClick={() => setLogOpen(true)} className="sm:hidden" aria-label="Log a violation">
+              <Plus className="h-5 w-5" aria-hidden="true" />
+            </Button>
+          </>
+        }
+      />
+      <div className="flex min-w-0 flex-col gap-5 px-4 pb-24">
+      <ScopeNotice notice={notice} />
+      <SegmentedTabs
+        label="Bylaw views"
+        active={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "cases", label: "Cases", count: active.data.length },
+          { id: "resolved", label: "Closed", count: resolved.data.length },
+          { id: "incidents", label: "Incidents", count: incidents.data.length },
+        ]}
+      />
+      <StatStrip>
+        <StatTile label="Open cases" value={active.data.length} />
+        <StatTile label="Fines owed" value={fromDollars(active.data.reduce((s, v) => s + v.outstanding, 0))}
+          tone={counts.outstanding ? "warn" : "good"} />
+        <StatTile
+          label="Under appeal"
+          value={counts.disputed}
+          tone={counts.disputed ? "info" : "default"}
+          hint={counts.disputed ? "waiting on you — nothing else can move" : undefined}
+          onClick={counts.disputed ? () => { setTab("cases"); setStageFilter("disputed") } : undefined}
+        />
+        <StatTile label="Incident reports" value={incidents.data.length}
+          onClick={() => setTab("incidents")} tone="accent" />
+      </StatStrip>
 
       {tab !== "incidents" && (
         <Toolbar>
           <div className="relative min-w-[220px] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <label htmlFor="viol-search" className="sr-only">Search cases</label>
             <Input
               id="viol-search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Pet, resident, unit or type"
-              className="pl-9"
+              className="pl-11"
             />
           </div>
           <label htmlFor="viol-stage" className="sr-only">Filter by stage</label>
@@ -358,6 +372,7 @@ export function ManagerViolationsScreen({ onNavigate }: { onNavigate?: (screen: 
           resolved.refetch()
         }}
       />
+      </div>
     </div>
   )
 }
@@ -384,7 +399,7 @@ function IncidentsTable({
       sortValue: (i) => i.type,
       render: (i) => (
         <div className="min-w-0">
-          <p className="truncate font-semibold capitalize text-foreground">{String(i.type).replace(/_/g, " ")}</p>
+          <p className="truncate font-semibold text-foreground first-letter:uppercase">{String(i.type).replace(/_/g, " ")}</p>
           <p className="truncate text-caption text-muted-foreground">{i.reference ?? "—"}</p>
         </div>
       ),
@@ -399,8 +414,9 @@ function IncidentsTable({
       key: "status",
       header: "Status",
       sortValue: (i) => i.status,
-      render: (i) => <Badge variant={i.status === "dismissed" ? "neutral" : i.status === "linked_to_violation" ? "brand" : "warning"}>
-        {String(i.status).replace(/_/g, " ")}
+      phone: "end",
+      render: (i) => <Badge variant={i.status === "dismissed" ? "idle" : i.status === "linked_to_violation" ? "info" : "warning"}>
+        {INCIDENT_STATUS_LABEL[i.status]}
       </Badge>,
     },
     {
@@ -415,11 +431,12 @@ function IncidentsTable({
       key: "act",
       header: "",
       align: "right",
+      phone: "full",
       render: (i) =>
         i.status === "linked_to_violation" ? (
-          <span className="text-caption text-muted-foreground">Escalated</span>
+          <span className="text-meta text-muted-foreground">Escalated</span>
         ) : (
-          <span className="flex justify-end gap-1.5">
+          <span className="flex flex-row-reverse justify-end gap-2 md:flex-row">
             <Button
               size="sm"
               loading={busy === i.id}
@@ -576,7 +593,7 @@ function LogViolationModal({
       <Stepper step={step} />
 
       {step === 1 ? (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-5">
           <Field label="Search" hint="Pet name, resident name or unit number">
             {(p) => (
               <Input {...p} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Bramble, Novak, 402…" />
@@ -586,7 +603,7 @@ function LogViolationModal({
           {subjects.isLoading ? (
             <Spinner />
           ) : matches.length === 0 ? (
-            <p className="text-caption text-muted-foreground">No pet, resident or unit matches that.</p>
+            <p className="text-meta text-muted-foreground">No pet, resident or unit matches that.</p>
           ) : (
             <ul className="flex max-h-56 flex-col gap-1 overflow-y-auto">
               {matches.map((s) => {
@@ -597,13 +614,13 @@ function LogViolationModal({
                       type="button"
                       onClick={() => setPicked(s)}
                       aria-pressed={on}
-                      className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left ${
-                        on ? "border-primary bg-primary-soft" : "border-border hover:bg-muted"
+                      className={`flex w-full items-center justify-between gap-2 rounded-md border px-4 py-3 text-left ${
+                        on ? "border-foreground bg-card ring-1 ring-inset ring-foreground" : "border-border hover:bg-muted"
                       }`}
                     >
                       <span className="min-w-0">
-                        <span className="block truncate text-meta font-semibold text-foreground">{s.petName}</span>
-                        <span className="block truncate text-caption text-muted-foreground">
+                        <span className="block truncate text-body font-semibold text-foreground">{s.petName}</span>
+                        <span className="block truncate text-meta text-muted-foreground">
                           {s.residentName} · Unit {s.unitNumber}
                         </span>
                       </span>
@@ -656,12 +673,12 @@ function Stepper({ step }: { step: 1 | 2 }) {
           <li key={label} className="flex flex-1 items-center gap-2">
             <span
               className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-caption font-bold ${
-                done ? "bg-success text-success-foreground" : on ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                done ? "bg-success text-success-foreground" : on ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground"
               }`}
             >
               {done ? "✓" : n}
             </span>
-            <span className={`truncate text-caption ${on ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+            <span className={`truncate text-meta ${on ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
               {label}
             </span>
             {i === 0 && <span className="h-px flex-1 bg-border" aria-hidden="true" />}
@@ -808,7 +825,7 @@ function CaseModal({
         wide
         footer={
           violation.openDispute ? (
-            <p className="text-caption text-muted-foreground">
+            <p className="text-meta text-muted-foreground">
               Decide the appeal above before this case can move again.
             </p>
           ) : (
@@ -825,14 +842,14 @@ function CaseModal({
           )
         }
       >
-        <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="flex flex-col gap-5">
+          <StatStrip>
             <StatTile label="Stage" value={violation.stageLabel} />
             <StatTile label="Issued" value={violation.amount ? fromDollars(violation.amount) : "—"} />
             <StatTile label="Owed" value={violation.outstanding ? fromDollars(violation.outstanding) : "—"}
               tone={violation.outstanding ? "bad" : "good"} />
             <StatTile label="Opened" value={violation.date} />
-          </div>
+          </StatStrip>
 
           {violation.openDispute && (
             <AppealPanel violation={violation} onChoose={setClosing} />
@@ -1041,9 +1058,9 @@ function MoneyActModal({
         </>
       }
     >
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-5">
         {(act.kind === "paid" || act.kind === "waived") && (
-          <p className="text-meta leading-relaxed text-foreground">
+          <p className="text-meta text-foreground">
             {act.kind === "paid" ? (
               <>
                 Record the <span className="font-semibold">{fromCents(act.fine.amountCents)}</span> fine as paid. This
@@ -1059,7 +1076,7 @@ function MoneyActModal({
           </p>
         )}
         {act.kind === "remind" && (
-          <p className="text-meta leading-relaxed text-foreground">
+          <p className="text-meta text-foreground">
             The resident is reminded of everything still owed on this case ({fromDollars(violation.outstanding)}). One
             reminder per case per day.
           </p>
@@ -1067,13 +1084,13 @@ function MoneyActModal({
         {act.kind === "fine" && (
           <>
             {noSchedule ? (
-              <p className="rounded-xl border border-warning bg-warning-soft p-3 text-caption leading-relaxed text-foreground">
+              <p className="rounded-md border border-border bg-card p-3 text-meta text-foreground">
                 <span className="font-semibold">This building has no fine schedule.</span> Nothing in its bylaws says what a{" "}
                 {degree === "fine_1" ? "first" : "second"} fine should cost, so the amount below is yours. Say what it is
                 based on — the note is kept with the case.
               </p>
             ) : (
-              <p className="rounded-xl bg-primary-soft p-3 text-caption leading-relaxed text-foreground">
+              <p className="rounded-md border border-border p-4 text-meta text-foreground">
                 <span className="font-semibold">
                   Bylaw schedule: ${formatCentsForInput(bylawCents)} {schedule?.currency}
                 </span>{" "}
@@ -1098,7 +1115,7 @@ function MoneyActModal({
         >
           {(p) => <Textarea {...p} value={note} onChange={(e) => setNote(e.target.value)} />}
         </Field>
-        {error && <ErrorText className="text-caption font-medium">{error}</ErrorText>}
+        {error && <ErrorText className="text-meta font-medium">{error}</ErrorText>}
       </div>
     </Modal>
   )
@@ -1128,15 +1145,15 @@ function NoticeForm({
   const chosen = kinds.data.find((k) => k.code === kind)
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-5">
       <fieldset>
-        <legend className="mb-1.5 text-caption font-semibold text-foreground">What are you issuing?</legend>
+        <legend className="mb-1.5 text-meta font-semibold text-foreground">What are you issuing?</legend>
         <div className="flex flex-col gap-1.5">
           {kinds.data.map((k) => (
             <label
               key={k.code}
-              className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 ${
-                kind === k.code ? "border-primary bg-primary-soft" : "border-border"
+              className={`flex cursor-pointer items-start gap-2 rounded-md border p-4 ${
+                kind === k.code ? "border-foreground bg-card ring-1 ring-inset ring-foreground" : "border-border"
               }`}
             >
               <input
@@ -1149,7 +1166,7 @@ function NoticeForm({
                   setVisible(k.defaultVisible)
                   setError(null)
                 }}
-                className="mt-1"
+                className="mt-0.5 h-5 w-5 flex-shrink-0 accent-primary"
               />
               <span className="min-w-0">
                 <span className="flex flex-wrap items-center gap-2 text-meta font-semibold text-foreground">
@@ -1157,9 +1174,9 @@ function NoticeForm({
                   {k.movesCase && <Badge variant="warning">Moves the case</Badge>}
                   {k.createsFine && <Badge variant="danger">Levies money</Badge>}
                 </span>
-                {k.description && <span className="block text-caption text-muted-foreground">{k.description}</span>}
+                {k.description && <span className="block text-meta text-muted-foreground">{k.description}</span>}
                 {k.code === "fine" && stage === "open" && (
-                  <span className="mt-1 block text-caption text-foreground">
+                  <span className="mt-1 block text-meta text-foreground">
                     This case has no warning yet. Unless your building allows a direct fine, this will be refused.
                   </span>
                 )}
@@ -1188,8 +1205,8 @@ function NoticeForm({
         </div>
       )}
 
-      <label className="flex items-start gap-2 rounded-xl bg-muted p-3 text-caption">
-        <input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} className="mt-0.5" />
+      <label className="flex items-start gap-2 text-meta">
+        <input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} className="mt-0.5 h-5 w-5 accent-primary" />
         <span>
           <span className="font-semibold text-foreground">The resident can see this</span>
           <span className="block text-muted-foreground">
@@ -1198,7 +1215,7 @@ function NoticeForm({
         </span>
       </label>
 
-      {error && <ErrorText className="text-caption font-medium">{error}</ErrorText>}
+      {error && <ErrorText className="text-meta font-medium">{error}</ErrorText>}
 
       <div className="flex justify-end">
         <Button
@@ -1249,7 +1266,7 @@ function ClosedTable({
     { key: "type", header: "Case", sortValue: (r) => r.type, render: (r) => <span className="font-semibold text-foreground">{r.type}</span> },
     { key: "unit", header: "Unit", sortValue: (r) => r.unit, width: "w-20", render: (r) => <span className="tabular-nums text-muted-foreground">{r.unit || "—"}</span> },
     {
-      key: "outcome", header: "Outcome", sortValue: (r) => closedCaseLabel(r.stage).label,
+      key: "outcome", header: "Outcome", phone: "full", sortValue: (r) => closedCaseLabel(r.stage).label,
       // The pill is the STAGE; the manager's reason sits under it, clamped to
       // two lines with the whole text on hover. Reading the tone off the reason
       // (`includes("dismiss")`) stopped working once the reason became free text.
@@ -1257,9 +1274,9 @@ function ClosedTable({
         const { label, tone } = closedCaseLabel(r.stage)
         return (
           <span className="flex min-w-0 flex-col items-start gap-0.5">
-            <Badge variant={tone === "good" ? "success" : "neutral"}>{label}</Badge>
+            <Badge variant={tone === "good" ? "success" : "idle"}>{label}</Badge>
             {r.outcome && (
-              <span title={r.outcome} className="line-clamp-2 text-caption text-muted-foreground">{r.outcome}</span>
+              <span title={r.outcome} className="line-clamp-2 text-meta text-muted-foreground">{r.outcome}</span>
             )}
           </span>
         )
@@ -1308,9 +1325,9 @@ function Timeline({ events }: { events: CaseEvent[] }) {
             {e.title}
             {e.amountCents !== null && <Badge variant="danger">{fromCents(e.amountCents)}</Badge>}
           </p>
-          <p className="text-caption tabular-nums text-muted-foreground">{stampOf(e.at)}</p>
+          <p className="text-meta tabular-nums text-muted-foreground">{stampOf(e.at)}</p>
           {e.detail && (
-            <p className="mt-1 whitespace-pre-wrap text-caption leading-relaxed text-muted-foreground">{e.detail}</p>
+            <p className="mt-1 whitespace-pre-wrap text-meta text-muted-foreground">{e.detail}</p>
           )}
         </li>
       ))}
@@ -1346,19 +1363,18 @@ function AppealPanel({
 }) {
   const filed = violation.openDispute?.filedAt
   return (
-    <div className="rounded-xl border-2 border-info bg-info-soft p-4">
+    <div className="rounded-lg border border-border bg-card p-5">
       <p className="flex flex-wrap items-center gap-2 text-body font-semibold text-foreground">
-        <Gavel className="h-4 w-4 text-info" aria-hidden="true" />
         The resident has appealed
         <Badge variant="info">Awaiting your decision</Badge>
       </p>
-      {filed && <p className="mt-0.5 text-caption tabular-nums text-muted-foreground">Filed {stampOf(filed)}</p>}
+      {filed && <p className="mt-0.5 text-meta tabular-nums text-muted-foreground">Filed {stampOf(filed)}</p>}
 
-      <blockquote className="mt-2 whitespace-pre-wrap border-l-2 border-info pl-3 text-meta leading-relaxed text-foreground">
+      <blockquote className="mt-3 whitespace-pre-wrap text-title font-normal text-foreground">
         {violation.openDispute?.reason || "No reason given."}
       </blockquote>
 
-      <p className="mt-3 text-caption text-muted-foreground">
+      <p className="mt-3 text-meta text-muted-foreground">
         Nothing else can happen on this case until you answer — the ladder refuses every other move, and no
         fine reminder is sent. You give your reasoning in the next step; the resident reads it exactly as written.
       </p>
@@ -1367,24 +1383,24 @@ function AppealPanel({
         <button
           type="button"
           onClick={() => onChoose("upheld")}
-          className="rounded-xl border border-warning bg-warning-soft p-3 text-left transition-colors hover:border-foreground"
+          className="rounded-md border border-border bg-card p-4 text-left transition-colors hover:border-foreground"
         >
           <span className="block text-meta font-semibold text-foreground">
             Uphold
           </span>
-          <span className="mt-0.5 block text-caption text-muted-foreground">
+          <span className="mt-0.5 block text-meta text-muted-foreground">
             The appeal fails. The case stays where it is and any disputed fine goes back to owed.
           </span>
         </button>
         <button
           type="button"
           onClick={() => onChoose("overturned")}
-          className="rounded-xl border border-success bg-success-soft p-3 text-left transition-colors hover:border-foreground"
+          className="rounded-md border border-border bg-card p-4 text-left transition-colors hover:border-foreground"
         >
           <span className="block text-meta font-semibold text-foreground">
             Overturn
           </span>
-          <span className="mt-0.5 block text-caption text-muted-foreground">
+          <span className="mt-0.5 block text-meta text-muted-foreground">
             The appeal succeeds. The case is dismissed and its fines are waived.
           </span>
         </button>

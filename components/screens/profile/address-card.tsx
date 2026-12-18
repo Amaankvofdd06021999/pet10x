@@ -92,15 +92,13 @@ export function AddressCard({ onNavigate }: { onNavigate?: (screen: string) => v
       .join(", ")
 
     return (
-      <section className="mb-5">
-        <div className="rounded-2xl card-raised p-4">
+      <section>
+        <div className="rounded-lg card-raised p-4">
           <div className="flex items-start gap-3">
-            <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-primary-soft">
-              <MapPin className="h-4.5 w-4.5 text-primary" />
-            </span>
+            <MapPin className="mt-0.5 h-5 w-5 flex-shrink-0 text-foreground" />
             <div className="min-w-0 flex-1">
               <p className="text-body font-semibold text-foreground">Home address</p>
-              <p className="mt-0.5 text-caption leading-relaxed text-muted-foreground">
+              <p className="mt-0.5 text-meta text-muted-foreground">
                 {buildingAddress ? (
                   <>
                     {link.unit ? `Unit ${link.unit}, ` : ""}
@@ -119,7 +117,7 @@ export function AddressCard({ onNavigate }: { onNavigate?: (screen: string) => v
                   maintain; the unit is the only piece that is theirs. */}
               {editingUnit ? (
                 <div className="mt-3">
-                  <label htmlFor="unit-number" className="mb-1 block text-caption font-semibold text-muted-foreground">
+                  <label htmlFor="unit-number" className="mb-1 block text-meta font-semibold text-foreground">
                     Unit number
                   </label>
                   <div className="flex items-center gap-2">
@@ -130,10 +128,10 @@ export function AddressCard({ onNavigate }: { onNavigate?: (screen: string) => v
                       onKeyDown={(e) => e.key === "Enter" && saveUnit()}
                       placeholder="e.g. 2104"
                       autoFocus
-                      className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-body focus:border-primary focus:outline-none"
+                      className="min-w-0 flex-1 rounded-md border border-input bg-card px-3 py-2 text-body focus:border-foreground focus:outline-none"
                     />
                     <Button size="sm" onClick={saveUnit} disabled={savingUnit} className="flex-shrink-0">
-                      {savingUnit && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Save
+                      {savingUnit && <Loader2 className="h-4 w-4 animate-spin" />} Save
                     </Button>
                   </div>
                   <button
@@ -149,13 +147,13 @@ export function AddressCard({ onNavigate }: { onNavigate?: (screen: string) => v
                     setUnitDraft(link.unit ?? "")
                     setEditingUnit(true)
                   }}
-                  className="mt-2 text-caption font-semibold text-foreground"
+                  className="flex min-h-11 items-center text-meta font-semibold text-foreground underline underline-offset-4"
                 >
                   {link.unit ? "Change unit number" : "Add your unit number"}
                 </button>
               )}
 
-              <p className="mt-2 text-caption text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 The building&apos;s address is maintained by {link.buildingName}.
               </p>
             </div>
@@ -171,17 +169,15 @@ export function AddressCard({ onNavigate }: { onNavigate?: (screen: string) => v
 
   if (!editing) {
     return (
-      <section className="mb-5">
+      <section>
         <button
           onClick={() => setEditing(true)}
-          className="flex w-full items-center gap-3 rounded-2xl card-interactive p-4 text-left transition-colors active:bg-muted"
+          className="flex w-full items-center gap-3 rounded-lg card-interactive p-4 text-left transition-colors active:bg-muted"
         >
-          <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-primary-soft">
-            <MapPin className="h-4.5 w-4.5 text-primary" />
-          </span>
+          <MapPin className="mt-0.5 h-5 w-5 flex-shrink-0 text-foreground" />
           <span className="min-w-0 flex-1">
             <span className="block text-body font-semibold text-foreground">Home address</span>
-            <span className="block truncate text-caption text-muted-foreground">
+            <span className="block text-meta text-muted-foreground">
               {summary || "Not set — add it to see if your building uses Pet10x"}
             </span>
           </span>
@@ -189,17 +185,15 @@ export function AddressCard({ onNavigate }: { onNavigate?: (screen: string) => v
         </button>
 
         {matches.length > 0 && (
-          <div className="mt-2 rounded-2xl border border-border bg-primary-soft p-4">
+          <div className="mt-2 rounded-lg border border-border bg-card p-4">
             <div className="flex items-start gap-3">
-              <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-primary-soft">
-                <Building2 className="h-4.5 w-4.5 text-primary" />
-              </span>
+              <Building2 className="mt-0.5 h-5 w-5 flex-shrink-0 text-foreground" />
               <div className="min-w-0 flex-1">
                 <p className="text-body font-semibold text-foreground">
                   {matches[0]}{" "}
                   uses Pet10x
                 </p>
-                <p className="mt-0.5 text-caption leading-relaxed text-muted-foreground">
+                <p className="mt-0.5 text-meta text-muted-foreground">
                   Do you have a building code? Entering it links you and your pet to the building. If you
                   don&apos;t have one, ask your building manager for it.
                 </p>
@@ -215,7 +209,7 @@ export function AddressCard({ onNavigate }: { onNavigate?: (screen: string) => v
   }
 
   return (
-    <section className="mb-5 rounded-2xl card-raised p-4">
+    <section className="rounded-lg card-raised p-4">
       <h3 className="mb-3 text-body font-semibold text-foreground">Home address</h3>
       <div className="flex flex-col gap-2">
         <Row label="Street address" value={draft.streetAddress} onChange={(v) => setDraft({ ...draft, streetAddress: v })} placeholder="123 Main St" />
@@ -230,7 +224,7 @@ export function AddressCard({ onNavigate }: { onNavigate?: (screen: string) => v
       </div>
       {/* Says why we are asking. An address field with no stated purpose on a
           pet app reads as data collection for its own sake. */}
-      <p className="mt-2 text-caption leading-relaxed text-muted-foreground">
+      <p className="mt-2 text-meta text-muted-foreground">
         Used to check whether your building already uses Pet10x. Not shared with anyone.
       </p>
       <div className="mt-3 flex items-center gap-2">
@@ -258,12 +252,12 @@ function Row({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-caption font-semibold text-muted-foreground">{label}</span>
+      <span className="mb-1 block text-meta font-semibold text-foreground">{label}</span>
       <input
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-body focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring"
+        className="w-full rounded-md border border-input bg-card px-3.5 py-3 text-body text-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
       />
     </label>
   )

@@ -63,7 +63,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          'bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg duration-200 sm:max-w-lg',
+          'bg-card data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-[22px] border p-6 shadow-float duration-200 sm:max-w-lg',
           className,
         )}
         {...props}
@@ -114,7 +114,7 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn('text-lg leading-none font-semibold', className)}
+      className={cn('font-headline text-title leading-tight font-semibold', className)}
       {...props}
     />
   )
@@ -221,7 +221,7 @@ function Modal({
       described={Boolean(description)}
       overlayClassName="flex items-end justify-center bg-black/40 backdrop-blur-[2px] sm:items-center"
       className={cn(
-        'relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-lg border border-border bg-card shadow-float sm:rounded-lg',
+        'relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[22px] border border-border bg-card shadow-float sm:rounded-[22px]',
         wide ? 'sm:max-w-3xl' : 'sm:max-w-lg',
       )}
       // The first field, else the first button that isn't the header's
@@ -237,9 +237,9 @@ function Modal({
         }
       }}
     >
-      <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+      <header className="flex items-start justify-between gap-3 px-5 pb-2 pt-5">
         <div className="min-w-0">
-          <DialogTitle className="text-title font-semibold text-foreground">{title}</DialogTitle>
+          <DialogTitle className="text-heading font-semibold text-foreground">{title}</DialogTitle>
           {description && (
             <DialogDescription className="mt-0.5 text-meta text-muted-foreground">{description}</DialogDescription>
           )}

@@ -2,7 +2,8 @@
 
 import { ErrorText } from "@/components/ui/error-text"
 import { useState } from "react"
-import { PawPrint } from "lucide-react"
+import Image from "next/image"
+import { Lock, PawPrint, Siren, Stethoscope } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
@@ -37,39 +38,37 @@ export function ConsentDialog({ open, onAccept, onDecline }: ConsentDialogProps)
     <Dialog open={open} onOpenChange={(next) => !next && onDecline()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <span className="mb-1 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary">
-            <PawPrint className="h-6 w-6 text-primary-foreground" strokeWidth={2.5} />
-          </span>
-          <DialogTitle className="text-left text-heading">Before you ask</DialogTitle>
-          <DialogDescription className="text-left text-meta leading-relaxed">
+          <Image src="/site/role0.webp" alt="" width={84} height={88} className="mb-2 h-20 w-auto self-start" />
+          <DialogTitle className="text-left text-display">Before you ask</DialogTitle>
+          <DialogDescription className="text-left text-meta">
             A quick word on what this assistant is.
           </DialogDescription>
         </DialogHeader>
 
-        <ul className="flex flex-col gap-2.5 text-meta leading-relaxed text-foreground">
-          <li className="flex gap-2.5">
-            <span aria-hidden className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-primary" />
+        <ul className="flex flex-col gap-4 text-meta text-foreground">
+          <li className="flex gap-3">
+            <Stethoscope aria-hidden="true" className="mt-0.5 h-5 w-5 flex-shrink-0" />
             <span>
               <strong className="font-semibold">It is not a veterinarian.</strong> It gives general information and
               helps you decide when to call one. It will not diagnose your pet or tell you what to give them.
             </span>
           </li>
-          <li className="flex gap-2.5">
-            <span aria-hidden className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-primary" />
+          <li className="flex gap-3">
+            <PawPrint aria-hidden="true" className="mt-0.5 h-5 w-5 flex-shrink-0" />
             <span>
               <strong className="font-semibold">It reads your pet&apos;s records.</strong> Their chart, vaccinations,
               medications and care log are sent with your question so answers fit your actual animal.
             </span>
           </li>
-          <li className="flex gap-2.5">
-            <span aria-hidden className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-primary" />
+          <li className="flex gap-3">
+            <Lock aria-hidden="true" className="mt-0.5 h-5 w-5 flex-shrink-0" />
             <span>
               <strong className="font-semibold">Your conversations are private.</strong> Your building manager cannot
               see them.
             </span>
           </li>
-          <li className="flex gap-2.5">
-            <span aria-hidden className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-destructive" />
+          <li className="flex gap-3">
+            <Siren aria-hidden="true" className="mt-0.5 h-5 w-5 flex-shrink-0" />
             <span>
               <strong className="font-semibold">In an emergency, call your vet.</strong> Do not wait for an answer
               here.

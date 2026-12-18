@@ -3,7 +3,7 @@
 import { ErrorText } from "@/components/ui/error-text"
 import { Button } from "@/components/ui/button"
 import { useState } from "react"
-import { AlertTriangle, MapPin, Phone, Send, Check } from "lucide-react"
+import { MapPin, Phone, Send, Check } from "lucide-react"
 import type { EmergencyCard as EmergencyCardData } from "@/lib/ai/types"
 import { notifyArrival } from "@/lib/data/owner-vets"
 
@@ -22,27 +22,20 @@ export function EmergencyCard({ card }: { card: EmergencyCardData }) {
   const [failed, setFailed] = useState<string | null>(null)
 
   return (
-    <div className="rounded-2xl border-2 border-destructive bg-destructive-soft p-4">
-      <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-destructive">
-          <AlertTriangle className="h-5 w-5 text-destructive-foreground" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="text-title font-semibold text-foreground">Call a vet now</h3>
-          <p className="mt-1 text-meta leading-relaxed text-foreground">
-            {subject} may need urgent care — {card.reasons.join("; ").toLowerCase()}. Don&apos;t wait for advice here.
-          </p>
-        </div>
-      </div>
+    <div>
+      <h3 className="font-headline text-display font-semibold text-destructive">Call a vet now</h3>
+      <p className="mt-1 text-body text-foreground">
+        {subject} may need urgent care — {card.reasons.join("; ").toLowerCase()}. Don&apos;t wait for advice here.
+      </p>
 
       {card.vetPhone && (
         <a
           href={`tel:${card.vetPhone.replace(/[^\d+]/g, "")}`}
-          className="mt-3.5 flex items-center gap-3 rounded-xl bg-destructive px-4 py-3 text-destructive-foreground transition-transform active:scale-[0.98]"
+          className="mt-4 flex items-center gap-3 rounded-full bg-destructive px-6 py-3 text-destructive-foreground"
         >
           <Phone className="h-5 w-5 flex-shrink-0" fill="currentColor" />
           <span className="min-w-0 flex-1">
-            <span className="block text-caption font-medium uppercase tracking-wide opacity-80">
+            <span className="block truncate text-caption font-medium">
               {subject}&apos;s vet{card.vetClinic ? ` · ${card.vetClinic}` : ""}
             </span>
             <span className="block truncate text-title font-semibold">{card.vetPhone}</span>
@@ -51,20 +44,19 @@ export function EmergencyCard({ card }: { card: EmergencyCardData }) {
       )}
 
       {card.clinics.length > 0 && (
-        <div className="mt-3">
-          <p className="mb-1.5 text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+        <div className="mt-6">
+          <p className="mb-2 text-body font-semibold text-foreground">
             Emergency clinics nearby
           </p>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-3">
             {card.clinics.map((clinic) => {
               const where = [clinic.address, clinic.city].filter(Boolean).join(", ")
               return (
-                <div key={clinic.id} className="rounded-xl card-raised p-2.5">
+                <div key={clinic.id} className="rounded-lg card-raised p-4">
                   <div className="flex items-start gap-2">
-                    <MapPin className="mt-0.5 h-4 w-4 flex-shrink-0 text-destructive" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-meta font-semibold text-foreground">{clinic.name}</p>
-                      <p className="truncate text-caption text-muted-foreground">
+                                        <div className="min-w-0 flex-1">
+                      <p className="text-body font-semibold text-foreground">{clinic.name}</p>
+                      <p className="text-meta text-muted-foreground">
                         {where || "Address not listed"}
                         {clinic.distanceKm != null ? ` · ${clinic.distanceKm.toFixed(1)} km` : ""}
                       </p>
@@ -72,11 +64,11 @@ export function EmergencyCard({ card }: { card: EmergencyCardData }) {
                   </div>
                   {/* These rows used to be inert text on the one screen where
                       seconds matter. Now every one of them does something. */}
-                  <div className="mt-2 flex flex-wrap gap-1.5">
+                  <div className="mt-3 flex flex-wrap gap-2">
                     {clinic.phone && (
                       <a
                         href={`tel:${clinic.phone.replace(/[^\d+]/g, "")}`}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-destructive px-2.5 py-1.5 text-caption font-semibold text-destructive-foreground"
+                        className="inline-flex min-h-10 items-center gap-2 rounded-full bg-destructive px-4 text-meta font-semibold text-destructive-foreground"
                       >
                         <Phone className="h-3.5 w-3.5" aria-hidden="true" /> Call
                       </a>
@@ -86,14 +78,14 @@ export function EmergencyCard({ card }: { card: EmergencyCardData }) {
                         href={`https://maps.google.com/?q=${encodeURIComponent(`${clinic.name} ${where}`)}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-caption font-semibold text-foreground"
+                        className="inline-flex min-h-10 items-center gap-2 rounded-full border border-input px-4 text-meta font-semibold text-foreground"
                       >
                         <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> Directions
                       </a>
                     )}
                     {clinic.canNotify && card.petId && (
                       told === clinic.id ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-lg bg-success-soft px-2.5 py-1.5 text-caption font-semibold text-foreground">
+                        <span className="inline-flex min-h-10 items-center gap-2 text-meta font-semibold text-foreground [&>svg]:text-success">
                           <Check className="h-3.5 w-3.5" aria-hidden="true" /> They know you are coming
                         </span>
                       ) : (
@@ -146,21 +138,21 @@ export function EmergencyCard({ card }: { card: EmergencyCardData }) {
         </div>
       )}
 
-      <div className="mt-3">
-        <p className="mb-1.5 text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="mt-6">
+        <p className="mb-2 text-body font-semibold text-foreground">
           If something was swallowed
         </p>
-        <div className="flex flex-col gap-1.5">
+        <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
           {card.poisonControl.map((line) => (
             <a
               key={line.phone}
               href={`tel:${line.phone.replace(/[^\d+]/g, "")}`}
-              className="flex items-center gap-2 rounded-xl card-interactive p-2.5 transition-transform active:scale-[0.98]"
+              className="flex items-center gap-3 py-3"
             >
               <Phone className="h-4 w-4 flex-shrink-0 text-destructive" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-meta font-semibold text-foreground">{line.name}</span>
-                <span className="block text-caption text-muted-foreground">
+                <span className="block text-body font-semibold text-foreground">{line.name}</span>
+                <span className="block text-meta text-muted-foreground">
                   {line.phone} · {line.note}
                 </span>
               </span>

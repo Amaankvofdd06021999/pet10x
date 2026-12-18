@@ -25,7 +25,7 @@ describe('buttonVariants', () => {
   it('legacy size default is gone', () => {
     expect(classes({ size: 'default' as never })).not.toContain('min-h-11')
   })
-  it('primary focus ring is dark and offset, never the orange ring', () => {
+  it('primary focus ring is dark and offset, never its own blue', () => {
     const c = classes({ variant: 'primary' })
     expect(c).toEqual(expect.arrayContaining(['focus-visible:ring-foreground', 'focus-visible:ring-offset-2']))
     expect(c).not.toContain('focus-visible:ring-ring')

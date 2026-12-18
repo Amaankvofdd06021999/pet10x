@@ -1,19 +1,19 @@
 import * as React from 'react'
 import { Slot, Slottable } from '@radix-ui/react-slot'
 import { cva, type VariantProps } from 'class-variance-authority'
-import { ChevronRight, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 import { loadingProps } from '@/lib/loading-props'
 import { buttonType } from '@/lib/button-type'
 
 /*
- * The one button (spec §2). Five looks, three sizes.
+ * The one button: a pill, as in the brand kit. Five looks, three sizes. One
+ * primary (blue) button per screen; everything beside it is secondary.
  *
  * Focus: the ring is the dark foreground, offset from the button. The brand
- * ring colour is the button's own fill, so an orange ring on an orange button
- * would be invisible — keyboard users would lose their place on exactly the
- * buttons that matter most.
+ * ring colour is the button's own fill, so a blue ring on a blue button would
+ * be invisible, on exactly the buttons that matter most.
  */
 const PRIMARY =
   'bg-primary text-primary-foreground font-semibold hover:bg-primary-hover'
@@ -24,10 +24,10 @@ const QUIET = 'text-foreground font-semibold hover:bg-muted'
 // show through and is the kind of modifier eslint-rules/no-raw-colors.js bans.
 const DANGER =
   'bg-destructive text-destructive-foreground font-semibold hover:brightness-95'
-const LINK = 'text-foreground font-semibold hover:underline underline-offset-4'
+const LINK = 'text-foreground font-semibold underline underline-offset-4 decoration-1 hover:decoration-2'
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-invalid:border-destructive",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-invalid:border-destructive",
   {
     variants: {
       variant: {
@@ -38,9 +38,9 @@ const buttonVariants = cva(
         link: LINK,
       },
       size: {
-        sm: 'h-9 gap-1.5 px-3 text-meta has-[>svg]:px-2.5',
-        md: 'min-h-11 px-4 text-body has-[>svg]:px-3.5',
-        lg: 'min-h-12 px-6 text-body has-[>svg]:px-5',
+        sm: 'h-9 gap-1.5 px-4 text-meta has-[>svg]:px-3.5',
+        md: 'min-h-11 px-5 text-body has-[>svg]:px-4.5',
+        lg: 'min-h-13 px-6 text-body has-[>svg]:px-5.5',
         // Square icon buttons, used by the primitives (calendar, carousel,
         // input-group, pagination) and dense rows.
         icon: 'size-9',
@@ -49,7 +49,7 @@ const buttonVariants = cva(
       },
     },
     // A link sits flush with the text around it at any size.
-    compoundVariants: [{ variant: 'link', class: 'h-auto min-h-0 px-0 has-[>svg]:px-0' }],
+    compoundVariants: [{ variant: 'link', class: 'h-auto min-h-0 rounded-sm px-0 has-[>svg]:px-0' }],
     defaultVariants: {
       variant: 'primary',
       size: 'md',
@@ -76,7 +76,6 @@ function Button({
   ...props
 }: ButtonProps) {
   const Comp = asChild ? Slot : 'button'
-  const isLink = variant === 'link'
 
   return (
     <Comp
@@ -89,8 +88,6 @@ function Button({
       {loading && <Loader2 className="animate-spin" aria-hidden="true" />}
       {/* Slottable so asChild still hands the child element the classes. */}
       <Slottable>{children}</Slottable>
-      {/* A link is marked by weight and a chevron, never by orange text. */}
-      {isLink && !asChild && <ChevronRight aria-hidden="true" />}
     </Comp>
   )
 }

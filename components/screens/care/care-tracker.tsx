@@ -1,6 +1,7 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
+import { ChoiceChip } from "@/components/ui/choice-chip"
 import { useState } from "react"
 import {
   useCareEntries,
@@ -16,6 +17,7 @@ import { careKindsFor, unitById, type CareKindSpec, type CareUnit } from "@/lib/
 import { DIET_TYPES } from "@/lib/data/pet-attributes"
 import { toast } from "sonner"
 import { DialogLayer, DialogTitle } from "@/components/ui/dialog"
+import { SegmentedTabs } from "@/components/ui/segmented-tabs"
 import { ScheduleTab } from "@/components/screens/care/schedule-tab"
 import {
   Utensils,
@@ -31,7 +33,6 @@ import {
   Plus,
   Trash2,
   Loader2,
-  Target,
   X,
 } from "lucide-react"
 
@@ -40,19 +41,19 @@ import {
  * and what units they use — comes from `care-catalog`, because that is a
  * question about the animal. This is only how each one looks.
  */
-const KIND_STYLE: Record<string, { icon: typeof Utensils; color: string; bg: string }> = {
-  food: { icon: Utensils, color: "text-primary", bg: "bg-primary-soft" },
-  water: { icon: Droplets, color: "text-primary", bg: "bg-primary-soft" },
-  treat: { icon: Cookie, color: "text-primary", bg: "bg-primary-soft" },
-  medicine: { icon: Pill, color: "text-destructive", bg: "bg-destructive-soft" },
-  walk: { icon: Footprints, color: "text-success", bg: "bg-success-soft" },
-  play: { icon: Sparkles, color: "text-success", bg: "bg-success-soft" },
-  outing: { icon: Trees, color: "text-success", bg: "bg-success-soft" },
-  potty: { icon: CircleDot, color: "text-muted-foreground", bg: "bg-muted" },
-  weight: { icon: Scale, color: "text-foreground", bg: "bg-muted" },
+const KIND_ICON: Record<string, typeof Utensils> = {
+  food: Utensils,
+  water: Droplets,
+  treat: Cookie,
+  medicine: Pill,
+  walk: Footprints,
+  play: Sparkles,
+  outing: Trees,
+  potty: CircleDot,
+  weight: Scale,
 }
 
-const styleFor = (kind: string) => KIND_STYLE[kind] ?? KIND_STYLE.food
+const iconFor = (kind: string) => KIND_ICON[kind] ?? Utensils
 
 function startOfToday(): number {
   const d = new Date()
@@ -206,30 +207,27 @@ export function CareTracker({ pet, initialKind }: { pet: Pet; initialKind?: stri
   return (
     <>
         {/* Log vs plan */}
-        <div className="mb-3 flex rounded-xl bg-muted p-1">
-          {(["log", "schedule"] as const).map((v) => (
-            <button
-              key={v}
-              onClick={() => setView(v)}
-              className={`flex-1 rounded-lg py-2 text-meta font-semibold transition-colors ${
-                view === v ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
-              }`}
-            >
-              {v === "log" ? "Log" : "Schedule"}
-            </button>
-          ))}
+        <div className="mb-5">
+          <SegmentedTabs
+            label={`${pet.name}'s care`}
+            active={view}
+            onChange={setView}
+            tabs={[
+              { id: "log", label: "Log" },
+              { id: "schedule", label: "Schedule" },
+            ]}
+          />
         </div>
 
         {/* Tracker tabs — one per kind this species actually has. Scrollable
             because a dog has eight and a fish has two. */}
-        <div className={`no-scrollbar mb-4 flex gap-1.5 overflow-x-auto ${view === "schedule" ? "hidden" : ""}`}>
+        <div className={`no-scrollbar -mx-4 mb-6 flex gap-2 overflow-x-auto px-4 ${view === "schedule" ? "hidden" : ""}`}>
           {kinds.map((k) => {
-            const { icon: Icon } = styleFor(k.kind)
+            const Icon = iconFor(k.kind)
             const on = activeKind === k.kind
             return (
-              <Button
-                variant={on ? "primary" : "secondary"}
-                size="sm"
+              <ChoiceChip
+                selected={on}
                 key={k.kind}
                 onClick={() => {
                   setKind(k.kind as CareEntryKind)
@@ -239,7 +237,7 @@ export function CareTracker({ pet, initialKind }: { pet: Pet; initialKind?: stri
                 className="flex-shrink-0"
               >
                 <Icon className="h-4 w-4" /> {k.label}
-              </Button>
+              </ChoiceChip>
             )
           })}
         </div>
@@ -249,13 +247,11 @@ export function CareTracker({ pet, initialKind }: { pet: Pet; initialKind?: stri
         ) : (
           <>
           {/* Today */}
-          <section className="mb-4 rounded-2xl bg-primary p-4 text-primary-foreground">
-            <p className="text-caption font-medium opacity-80">
-              {spec.label} today · {pet?.name}
-            </p>
-            <p className="text-[28px] font-semibold leading-tight">
+          <section className="mb-6">
+            <p className="text-meta text-muted-foreground">{`${spec.label} today · ${pet?.name}`}</p>
+            <p className="font-headline text-display font-semibold tabular-nums text-foreground">
               {todayTotal}
-              <span className="text-body font-medium opacity-80"> {unit.label}</span>
+              <span className="font-sans text-body font-normal text-muted-foreground">{` ${unit.label}`}</span>
             </p>
           </section>
 
@@ -269,40 +265,40 @@ export function CareTracker({ pet, initialKind }: { pet: Pet; initialKind?: stri
 
           {/* Targets — a list, because medicines and treats come in more than
               one and a single row could only ever describe the first. */}
-          <section className="mb-5">
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-body font-semibold text-foreground">{spec.targetLabel}</h2>
+          <section className="mb-8">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-title text-foreground">{spec.targetLabel}</h2>
               <button
                 onClick={() => setTargetSheet(true)}
-                className="flex items-center gap-1 text-meta font-semibold text-foreground"
+                className="-my-2 flex min-h-11 items-center text-meta font-semibold text-foreground underline underline-offset-4"
               >
-                <Target className="h-3.5 w-3.5" /> {spec.multi ? "Add" : targets.length ? "Edit" : "Set"}
+                {spec.multi ? "Add" : targets.length ? "Edit" : "Set"}
               </button>
             </div>
 
             {targets.length === 0 ? (
               <button
                 onClick={() => setTargetSheet(true)}
-                className="w-full rounded-xl border border-dashed border-border bg-card p-3 text-center text-caption text-muted-foreground"
+                className="w-full rounded-lg border border-border bg-card p-4 text-left text-body text-muted-foreground"
               >
                 No target set{spec.multi ? " — add one per item" : ""}.
               </button>
             ) : (
-              <div className="flex flex-col gap-2">
+              <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
                 {targets.map((t) => {
                   const pr = progressFor(t)
                   return (
-                    <div key={t.id} className="rounded-xl card-raised p-3">
+                    <div key={t.id} className="py-3.5">
                       <div className="flex items-baseline justify-between gap-2">
-                        <p className="min-w-0 truncate text-meta font-semibold text-foreground">{t.label}</p>
-                        <p className={`flex-shrink-0 text-caption font-semibold ${pr.over ? "text-foreground" : "text-muted-foreground"}`}>
+                        <p className="min-w-0 truncate text-body text-foreground">{t.label}</p>
+                        <p className={`flex-shrink-0 text-meta ${pr.over ? "text-foreground" : "text-muted-foreground"}`}>
                           {pr.done} / {pr.goal} {unitById(pet?.species, activeKind, t.unit ?? null).label}
                           {t.period === "week" ? " / wk" : ""}
                         </p>
                       </div>
                       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
                         <div
-                          className={`h-full rounded-full transition-all ${pr.over ? "bg-destructive" : "bg-primary"}`}
+                          className={`h-full rounded-full transition-all ${pr.over ? "bg-destructive" : "bg-foreground"}`}
                           style={{ width: `${pr.pct}%` }}
                         />
                       </div>
@@ -315,15 +311,15 @@ export function CareTracker({ pet, initialKind }: { pet: Pet; initialKind?: stri
           </section>
 
           {/* Quick log */}
-          <section className="mb-6 rounded-2xl card-raised p-3.5">
-            <h2 className="mb-2.5 text-body font-semibold text-foreground">Log {spec.label.toLowerCase()}</h2>
+          <section className="mb-8">
+            <h2 className="mb-3 text-title text-foreground">Log {spec.label.toLowerCase()}</h2>
             <input
               type="text"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               placeholder={spec.placeholder}
               list={`targets-${activeKind}`}
-              className="mb-2 w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-body focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring"
+              className="mb-2 w-full rounded-md border border-input bg-card px-3.5 py-3 text-body text-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
             />
             {/* Existing targets as suggestions, so a logged entry lands on the
                 goal it belongs to instead of near-missing it by a typo. */}
@@ -342,7 +338,7 @@ export function CareTracker({ pet, initialKind }: { pet: Pet; initialKind?: stri
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="Amount"
-                className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3.5 py-2.5 text-body focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring"
+                className="min-w-0 flex-1 rounded-md border border-input bg-card px-3.5 py-3 text-body text-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
               />
               {/* Unit is a choice, not a constant: a dog's meal is bowls or
                   grams depending on the household, and both are correct. */}
@@ -351,7 +347,7 @@ export function CareTracker({ pet, initialKind }: { pet: Pet; initialKind?: stri
                   value={unit.id}
                   onChange={(e) => setUnitId(e.target.value)}
                   aria-label="Unit"
-                  className="flex-shrink-0 rounded-xl border border-border bg-background px-2.5 py-2.5 text-meta font-medium text-foreground focus:border-primary focus:outline-none"
+                  className="flex-shrink-0 rounded-md border border-input bg-card px-2.5 py-3 text-body text-foreground focus:border-foreground focus:outline-none"
                 >
                   {spec.units.map((u) => (
                     <option key={u.id} value={u.id}>
@@ -367,7 +363,7 @@ export function CareTracker({ pet, initialKind }: { pet: Pet; initialKind?: stri
                 disabled={saving}
                 className="flex-shrink-0"
               >
-                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Log
+                {saving && <Loader2 className="h-4 w-4 animate-spin" />} Log
               </Button>
             </div>
             {unit.quick.length > 0 && (
@@ -383,37 +379,36 @@ export function CareTracker({ pet, initialKind }: { pet: Pet; initialKind?: stri
 
           {/* History */}
           <section>
-            <h2 className="mb-2.5 text-body font-semibold text-foreground">History</h2>
+            <h2 className="mb-3 text-title text-foreground">History</h2>
             {entriesLoading ? (
               <div className="flex justify-center py-8">
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
               </div>
             ) : entries.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border bg-card p-7 text-center">
-                {(() => { const I = styleFor(activeKind).icon; return <I className="mx-auto h-6 w-6 text-muted-foreground" /> })()}
-                <p className="mt-2 text-meta text-muted-foreground">No {spec.label.toLowerCase()} logged yet</p>
-                <p className="text-caption text-muted-foreground">Log your first entry above.</p>
+              <div className="rounded-lg border border-border bg-card p-7 text-center">
+                {(() => { const I = iconFor(activeKind); return <I className="mx-auto h-7 w-7 text-foreground" /> })()}
+                <p className="mt-2 text-body font-semibold text-foreground">No {spec.label.toLowerCase()} logged yet</p>
+                <p className="text-meta text-muted-foreground">Log your first entry above.</p>
               </div>
             ) : (
               <div className="flex flex-col gap-4">
                 {groups.map((g) => (
                   <div key={g.label}>
-                    <p className="mb-1.5 text-caption font-semibold uppercase tracking-wide text-muted-foreground">{g.label}</p>
-                    <div className="overflow-hidden rounded-xl card-raised">
-                      {g.items.map((e, i) => (
+                    <p className="border-b border-border pb-2 text-meta text-muted-foreground">{g.label}</p>
+                    <div className="divide-y divide-border">
+                      {g.items.map((e) => (
                         <div
                           key={e.id}
-                          className={`flex items-center gap-3 p-3 ${i < g.items.length - 1 ? "border-b border-border" : ""}`}
+                          className="flex items-center gap-4 py-3"
                         >
-                          <span className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg ${styleFor(activeKind).bg}`}>
-                            {(() => { const I = styleFor(activeKind).icon; return <I className={`h-4 w-4 ${styleFor(activeKind).color}`} /> })()}
-                          </span>
+                          <span className="w-16 flex-shrink-0 text-meta tabular-nums text-muted-foreground">{timeLabel(e.loggedAt)}</span>
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-body font-semibold text-foreground">{e.label || spec.defaultLabel}</p>
-                            <p className="text-caption text-muted-foreground">
-                              {e.amount != null && `${e.amount} ${unitById(pet?.species, activeKind, e.unit ?? null).label} · `}
-                              {timeLabel(e.loggedAt)}
-                            </p>
+                            {e.amount != null && (
+                              <p className="text-meta text-muted-foreground">
+                                {`${e.amount} ${unitById(pet?.species, activeKind, e.unit ?? null).label}`}
+                              </p>
+                            )}
                           </div>
                           <button
                             onClick={() => removeEntry(e)}
@@ -589,7 +584,7 @@ function TargetSheet({
         if (!next && !saving) onClose()
       }}
       overlayClassName="flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
-      className="relative max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-card shadow-float p-5 shadow-xl"
+      className="relative max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-lg bg-card shadow-float p-5"
     >
           <div className="mb-1 flex items-center justify-between gap-3">
             {/* Names the animal, not just the kind: "Daily target" alone told a
@@ -606,20 +601,20 @@ function TargetSheet({
             </button>
           </div>
           {spec.multi && (
-            <p className="mb-3 text-caption leading-relaxed text-muted-foreground">
+            <p className="mb-3 text-meta text-muted-foreground">
               Add one line per item — they are tracked separately.
             </p>
           )}
 
           <div className="flex flex-col gap-2.5">
             {rows.map((row, i) => (
-              <div key={row.id ?? `new-${i}`} className="rounded-xl border border-border bg-background p-2.5">
+              <div key={row.id ?? `new-${i}`} className="rounded-lg border border-border bg-background p-3">
                 <div className="flex items-center gap-2">
                   <input
                     value={row.label}
                     onChange={(e) => patch(i, { label: e.target.value })}
                     placeholder={spec.placeholder}
-                    className="min-w-0 flex-1 rounded-lg border border-input bg-card px-3 py-2 text-body focus:border-primary focus:outline-none"
+                    className="min-w-0 flex-1 rounded-md border border-input bg-card px-3 py-2 text-body focus:border-foreground focus:outline-none"
                   />
                   {(spec.multi || rows.length > 1) && (
                     <button
@@ -629,7 +624,7 @@ function TargetSheet({
                       className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-destructive disabled:opacity-50"
                     >
                       {removing === row.id ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <Loader2 className="h-4 w-4 animate-spin" />
                       ) : (
                         <Trash2 className="h-3.5 w-3.5" />
                       )}
@@ -646,13 +641,13 @@ function TargetSheet({
                     onChange={(e) => patch(i, { amount: e.target.value })}
                     aria-label="Amount"
                     placeholder="Amount"
-                    className="min-w-0 flex-1 rounded-lg border border-input bg-card px-3 py-2 text-body focus:border-primary focus:outline-none"
+                    className="min-w-0 flex-1 rounded-md border border-input bg-card px-3 py-2 text-body focus:border-foreground focus:outline-none"
                   />
                   <select
                     value={row.unit}
                     onChange={(e) => patch(i, { unit: e.target.value })}
                     aria-label="Unit"
-                    className="flex-shrink-0 rounded-lg border border-input bg-card px-2 py-2 text-meta font-medium text-foreground focus:border-primary focus:outline-none"
+                    className="flex-shrink-0 rounded-md border border-input bg-card px-2 py-2 text-meta font-medium text-foreground focus:border-foreground focus:outline-none"
                   >
                     {spec.units.map((u) => (
                       <option key={u.id} value={u.id}>
@@ -664,7 +659,7 @@ function TargetSheet({
                     value={row.period}
                     onChange={(e) => patch(i, { period: e.target.value as "day" | "week" })}
                     aria-label="Per"
-                    className="flex-shrink-0 rounded-lg border border-input bg-card px-2 py-2 text-meta font-medium text-foreground focus:border-primary focus:outline-none"
+                    className="flex-shrink-0 rounded-md border border-input bg-card px-2 py-2 text-meta font-medium text-foreground focus:border-foreground focus:outline-none"
                   >
                     <option value="day">/ day</option>
                     <option value="week">/ week</option>
@@ -677,7 +672,7 @@ function TargetSheet({
           {spec.multi && (
             <button
               onClick={() => setRows((prev) => [...prev, blank()])}
-              className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2.5 text-meta font-semibold text-foreground"
+              className="mt-2.5 flex w-full items-center justify-center gap-1.5 min-h-11 rounded-full border border-dashed border-input text-meta font-semibold text-foreground"
             >
               <Plus className="h-3.5 w-3.5" /> Add another
             </button>
@@ -713,14 +708,12 @@ function DietPlan({ pet }: { pet: Pet }) {
     return (
       <button
         onClick={() => setOpen(true)}
-        className="mb-4 flex w-full items-center gap-3 rounded-2xl card-interactive p-3.5 text-left transition-colors active:bg-muted"
+        className="mb-8 flex w-full items-center gap-3 rounded-lg card-interactive p-4 text-left transition-colors active:bg-muted"
       >
-        <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-primary-soft">
-          <Utensils className="h-4.5 w-4.5 text-primary" />
-        </span>
+        <Utensils className="h-5 w-5 flex-shrink-0 text-foreground" />
         <span className="min-w-0 flex-1">
           <span className="block text-body font-semibold text-foreground">Diet plan</span>
-          <span className="block truncate text-caption text-muted-foreground">
+          <span className="block truncate text-meta text-muted-foreground">
             {current ? `${current.label}${pet.dietNotes ? ` · ${pet.dietNotes}` : ""}` : "Not set — raw, dried, wet…"}
           </span>
         </span>
@@ -730,32 +723,31 @@ function DietPlan({ pet }: { pet: Pet }) {
   }
 
   return (
-    <div className="mb-4 rounded-2xl card-raised p-4">
-      <h3 className="mb-2.5 text-body font-semibold text-foreground">Diet plan</h3>
+    <div className="mb-8 rounded-lg card-raised p-4">
+      <h3 className="mb-3 text-title text-foreground">Diet plan</h3>
       <div className="flex flex-wrap gap-1.5">
         {DIET_TYPES.map((d) => (
-          <Button
-            variant={dietType === d.id ? "primary" : "secondary"}
-            size="sm"
+          <ChoiceChip
+            selected={dietType === d.id}
             key={d.id}
             onClick={() => setDietType(dietType === d.id ? "" : d.id)}
             title={d.hint}
           >
             {d.label}
-          </Button>
+          </ChoiceChip>
         ))}
       </div>
       <input
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
         placeholder="Brand, portion guidance, allergies to avoid…"
-        className="mt-3 w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-body focus:border-primary focus:outline-none"
+        className="mt-3 w-full rounded-md border border-input bg-card px-3.5 py-3 text-body text-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
       />
       <div className="mt-3 flex items-center gap-2">
         <Button onClick={save} disabled={saving}>
           {saving && <Loader2 className="h-4 w-4 animate-spin" />} Save
         </Button>
-        <button onClick={() => setOpen(false)} className="text-caption font-medium text-muted-foreground">
+        <button onClick={() => setOpen(false)} className="min-h-11 px-3 text-meta font-semibold text-foreground">
           Cancel
         </button>
       </div>

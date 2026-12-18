@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Image from "next/image"
-import { Loader2, PawPrint, ShieldAlert } from "lucide-react"
+import { Loader2 } from "lucide-react"
 import { petFileSignedUrls } from "@/lib/supabase/storage"
 import { AnswerText } from "./answer-text"
 import { CitationList } from "./citation-list"
@@ -32,8 +32,8 @@ function UserBubble({ turn }: { turn: ChatTurn }) {
           </div>
         )}
         {turn.content && (
-          <div className="rounded-2xl rounded-br-md bg-primary px-3.5 py-2.5">
-            <p className="whitespace-pre-wrap text-body leading-relaxed text-primary-foreground">{turn.content}</p>
+          <div className="rounded-2xl rounded-br-md bg-muted px-4 py-3">
+            <p className="whitespace-pre-wrap text-body text-foreground">{turn.content}</p>
           </div>
         )}
       </div>
@@ -42,63 +42,32 @@ function UserBubble({ turn }: { turn: ChatTurn }) {
 }
 
 function AssistantBubble({ turn }: { turn: ChatTurn }) {
-  // An emergency renders as a card and nothing else — no prose to soften it.
-  if (turn.emergency) {
-    return (
-      <div className="flex gap-2.5">
-        <Avatar emergency />
-        <div className="min-w-0 flex-1">
-          <EmergencyCard card={turn.emergency} />
-        </div>
-      </div>
-    )
-  }
+  // An emergency renders on its own, with no prose to soften it.
+  if (turn.emergency) return <EmergencyCard card={turn.emergency} />
 
+  /* The answer is the page, not a bubble on it: plain text, sources under it. */
   return (
-    <div className="flex gap-2.5">
-      <Avatar />
-      <div className="min-w-0 flex-1">
-        <div className="rounded-2xl rounded-tl-md card-raised px-3.5 py-2.5">
-          {turn.error ? (
-            <p className="text-body leading-relaxed text-foreground">{turn.error}</p>
-          ) : turn.content ? (
-            // Compound writes markdown regardless of what the prompt asks, so
-            // the answer is parsed rather than printed raw.
-            <AnswerText text={turn.content} />
-          ) : (
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              {/* Compound fetches live sources mid-answer, so name the wait. */}
-              <span className="text-meta">{turn.status ?? "Thinking…"}</span>
-            </div>
-          )}
-
-          {turn.content && !turn.streaming && !turn.error && (
-            <p className="mt-2 border-t border-border pt-2 text-caption leading-relaxed text-muted-foreground">
-              {DISCLAIMER}
-            </p>
-          )}
-        </div>
-
-        <CitationList citations={turn.citations} />
-      </div>
-    </div>
-  )
-}
-
-function Avatar({ emergency = false }: { emergency?: boolean }) {
-  return (
-    <span
-      className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full ${
-        emergency ? "bg-destructive" : "bg-primary"
-      }`}
-    >
-      {emergency ? (
-        <ShieldAlert className="h-4 w-4 text-destructive-foreground" />
+    <div className="min-w-0">
+      {turn.error ? (
+        <p className="text-body text-foreground">{turn.error}</p>
+      ) : turn.content ? (
+        // Compound writes markdown regardless of what the prompt asks, so
+        // the answer is parsed rather than printed raw.
+        <AnswerText text={turn.content} />
       ) : (
-        <PawPrint className="h-4 w-4 text-primary-foreground" strokeWidth={2.5} />
+        <div className="flex items-center gap-2 text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          {/* Compound fetches live sources mid-answer, so name the wait. */}
+          <span className="text-body">{turn.status ?? "Thinking…"}</span>
+        </div>
       )}
-    </span>
+
+      <CitationList citations={turn.citations} />
+
+      {turn.content && !turn.streaming && !turn.error && (
+        <p className="mt-3 text-meta text-muted-foreground">{DISCLAIMER}</p>
+      )}
+    </div>
   )
 }
 

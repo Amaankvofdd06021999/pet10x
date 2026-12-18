@@ -1,10 +1,9 @@
 import type { ReactNode } from "react"
-import { LandingNav } from "@/components/landing/landing-nav"
-import { SiteFooter } from "@/components/landing/site-footer"
+import { SiteChrome } from "@/components/site/site-shell"
 
 /**
- * The frame for /terms, /privacy and /help: the landing nav and footer around
- * one readable column. Server-rendered and public — none of these pages needs
+ * The frame for /terms and /privacy: the site header and footer around
+ * one readable column. Server-rendered and public — neither page needs
  * a session, and middleware has no rule for them (lib/rbac.ts ROLE_ROUTES).
  */
 export function LegalPage({
@@ -20,9 +19,8 @@ export function LegalPage({
   children: ReactNode
 }) {
   return (
-    <div className="min-h-dvh bg-background text-foreground">
-      <LandingNav />
-      <main className="px-5 pb-20 pt-28 sm:px-8 sm:pt-32">
+    <SiteChrome>
+      <main className="px-5 pb-20 pt-12 sm:px-8 sm:pt-16">
         <article className="mx-auto max-w-2xl">
           <header className="border-b border-border pb-6">
             <h1 className="text-[30px] font-semibold tracking-tight sm:text-[38px]">{title}</h1>
@@ -32,8 +30,7 @@ export function LegalPage({
           <div className="flex flex-col gap-9 pt-8">{children}</div>
         </article>
       </main>
-      <SiteFooter />
-    </div>
+    </SiteChrome>
   )
 }
 

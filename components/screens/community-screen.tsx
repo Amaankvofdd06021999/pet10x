@@ -23,7 +23,6 @@ import {
   reportLostFound,
   resolveLostFound,
   attendancePercent,
-  categoryClass,
   formatEventDate,
   lostFoundSharePayload,
   POST_CATEGORIES,
@@ -36,41 +35,30 @@ import {
 import { toast } from "sonner"
 import { IOSNavBar } from "@/components/ios-nav-bar"
 import {
-  Heart,
-  MessageCircle,
-  Share2,
-  MoreHorizontal,
-  MapPin,
-  Search,
-  Plus,
-  Clock,
-  Dog,
-  Cat,
-  AlertTriangle,
-  Megaphone,
-  Pin,
-  PinOff,
-  Trash2,
-  CheckCircle2,
-  Users,
   CalendarDays,
+  Check,
+  Heart,
   Loader2,
+  MapPin,
+  Megaphone,
+  MessageCircle,
+  MoreHorizontal,
+  Plus,
+  Search,
   Send,
+  Share2,
+  Trash2,
+  Users,
   X,
   type LucideIcon,
 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { InitialAvatar } from "@/components/initial-avatar"
+import { SegmentedTabs } from "@/components/ui/segmented-tabs"
 import Image from "next/image"
 import { canOptimize } from "@/lib/image-src"
 import { DialogLayer, DialogTitle } from "@/components/ui/dialog"
 
 type FeedTab = "feed" | "lost" | "events"
-
-/* `avatar` and `image` are "" or null when absent, and <Image src=""> renders a
- * broken image AND makes Next re-download the whole page. Both files exist in
- * public/. */
-const AVATAR_FALLBACK = "/placeholder-user.jpg"
-const PHOTO_FALLBACK = "/placeholder.jpg"
 
 /**
  * PHASE 8 BUILT EVERY CONTROL PHASE 3 LEFT DISABLED HERE, plus the one it could
@@ -131,14 +119,12 @@ function EmptyState({
   onCta?: () => void
 }) {
   return (
-    <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center">
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary-soft">
-        <Icon className="h-6 w-6 text-primary" />
-      </div>
-      <h3 className="mt-4 text-body font-semibold text-foreground">{title}</h3>
-      <p className="mx-auto mt-1 max-w-[20rem] text-meta leading-relaxed text-muted-foreground">{subtext}</p>
+    <div className="rounded-lg border border-border bg-card p-8 text-center">
+      <Icon className="mx-auto h-7 w-7 text-foreground" />
+      <h3 className="mt-3 text-title text-foreground">{title}</h3>
+      <p className="mx-auto mt-1 max-w-80 text-body text-muted-foreground">{subtext}</p>
       {cta && onCta && (
-        <Button size="sm" onClick={onCta} className="mt-3">
+        <Button onClick={onCta} className="mt-4">
           {cta}
         </Button>
       )}
@@ -171,7 +157,7 @@ function Sheet({
         if (!next && !busy) onClose()
       }}
       overlayClassName="flex items-end justify-center bg-black/40 sm:items-center sm:px-6"
-      className="flex max-h-[85vh] w-full max-w-sm flex-col rounded-t-2xl bg-card sm:rounded-2xl"
+      className="flex max-h-[85vh] w-full max-w-sm flex-col rounded-t-lg bg-card sm:rounded-lg"
     >
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
             <DialogTitle className="text-title font-semibold leading-normal text-foreground">{title}</DialogTitle>
@@ -187,7 +173,7 @@ function Sheet({
 }
 
 const FIELD =
-  "mt-1 w-full rounded-xl border border-input bg-card px-3.5 py-2.5 text-body focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring"
+  "mt-1.5 w-full rounded-md border border-input bg-card px-3.5 py-3 text-body focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
 
 export function CommunityScreen({
   initialTab,
@@ -526,24 +512,20 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
         }
       />
 
-      {/* Segmented Control */}
-      <div className="sticky top-16 z-30 bg-background px-4 pb-3">
-        <div className="flex rounded-xl bg-muted p-1">
-          {(["feed", "lost", "events"] as FeedTab[]).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`flex-1 rounded-lg py-2 text-meta font-semibold transition-all ${
-                activeTab === tab ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
-              }`}
-            >
-              {tab === "feed" ? "Feed" : tab === "lost" ? "Lost & Found" : "Events"}
-            </button>
-          ))}
-        </div>
+      <div className="sticky top-16 z-30 bg-background px-4 pb-4">
+        <SegmentedTabs
+          label="Community"
+          active={activeTab}
+          onChange={setActiveTab}
+          tabs={[
+            { id: "feed", label: "Feed" },
+            { id: "lost", label: "Lost & Found" },
+            { id: "events", label: "Events" },
+          ]}
+        />
 
-        <div className="mt-3 flex items-center gap-2 rounded-xl bg-muted px-3 py-2.5">
-          <Search className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
+        <div className="mt-4 flex h-12 items-center gap-2.5 rounded-full border border-input bg-card px-4 focus-within:border-foreground">
+          <Search className="h-4 w-4 flex-shrink-0 text-foreground" aria-hidden="true" />
           <input
             type="search"
             value={query}
@@ -553,7 +535,7 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
             className="min-w-0 flex-1 bg-transparent text-body text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
           {query && (
-            <button onClick={() => setQuery("")} aria-label="Clear search" className="flex-shrink-0 p-0.5">
+            <button onClick={() => setQuery("")} aria-label="Clear search" className="-mr-2 flex h-9 w-9 flex-shrink-0 items-center justify-center">
               <X className="h-4 w-4 text-muted-foreground" />
             </button>
           )}
@@ -563,21 +545,19 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
       <main className="ios-scroll flex-1 px-4 pb-24">
         {/* Feed Tab */}
         {activeTab === "feed" && (
-          <div className="flex flex-col gap-4">
+          <div className="max-w-2xl">
             {managesThis && (
               <button
                 onClick={() => setComposerOpen(true)}
-                className="flex items-center gap-3 rounded-2xl border-2 border-dashed border-border bg-info-soft p-4 transition-transform active:scale-[0.98]"
+                className="mb-4 flex w-full items-center gap-3 rounded-lg card-interactive p-4 text-left"
               >
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-info-soft">
-                  <Megaphone className="h-5 w-5 text-info" />
-                </div>
-                <div className="flex-1 text-left">
-                  <p className="text-body font-semibold text-foreground">Post Official Announcement</p>
-                  <p className="text-caption text-muted-foreground">
+                <Megaphone className="h-5 w-5 flex-shrink-0 text-foreground" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-body font-semibold text-foreground">Post Official Announcement</span>
+                  <span className="block text-meta text-muted-foreground">
                     Broadcast to all {scope?.buildingName ?? "building"} residents
-                  </p>
-                </div>
+                  </span>
+                </span>
               </button>
             )}
             {!postsLoading && shownPosts.length === 0 && (
@@ -597,88 +577,89 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
               const mine = !!post.authorId && post.authorId === user?.id
               const canRemove = mine || managesThis
               return (
-                <article key={post.id} className="rounded-2xl card-raised overflow-hidden">
-                  <div className="p-4">
-                    {/* items-START, not items-center. With BOTH a Pin button and
-                        a More button in this row, the name/badge line wraps at
-                        393px, and an avatar centred against a two-line stack
-                        reads as a misalignment. Seen in a browser at phone
-                        width as the manager, not reasoned about — the resident
-                        view, with one fewer button, never wrapped. The name now
-                        owns its own line and the metadata sits under it. */}
-                    <div className="flex items-start gap-3">
-                      <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-full bg-muted">
-                        <Image src={post.avatar || AVATAR_FALLBACK} alt={post.author} fill sizes="40px" className="object-cover" unoptimized={!canOptimize(post.avatar || AVATAR_FALLBACK)} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="text-body font-semibold text-foreground break-words">{post.author}</span>
-                          {post.isPinned && <Pin className="h-3 w-3 flex-shrink-0 text-info" aria-label="Pinned" />}
-                        </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <Badge className={categoryClass(post.category)}>
-                            {post.category}
-                          </Badge>
-                          {post.isOfficial && (
-                            <Badge variant="info">Official</Badge>
-                          )}
-                          <span className="text-caption text-muted-foreground">{post.time}</span>
-                        </div>
-                      </div>
-                      {managesThis && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => handlePin(post)}
-                          disabled={busyId === post.id}
-                          className="flex-shrink-0"
-                        >
-                          {post.isPinned ? <PinOff className="h-3 w-3" /> : <Pin className="h-3 w-3" />}
-                          {post.isPinned ? "Unpin" : "Pin"}
-                        </Button>
-                      )}
-                      {/* Not rendered at all when the viewer can do nothing to
-                          this post. A menu whose only state is "you may not" is
-                          the toast this replaced, with extra steps. */}
-                      {canRemove && (
-                        <button
-                          onClick={() => setMenuFor(post)}
-                          className="flex-shrink-0 p-1"
-                          aria-label={`More options for ${post.author}'s post`}
-                        >
-                          <MoreHorizontal className="h-5 w-5 text-muted-foreground" />
-                        </button>
-                      )}
+                /* A neighbour's post sits on the page between hairlines. What
+                   the building pins or announces gets the white card. */
+                <article
+                  key={post.id}
+                  className={
+                    post.isPinned || post.isOfficial
+                      ? "mb-4 rounded-lg border border-border bg-card p-4"
+                      : "border-b border-border py-5 last:border-b-0"
+                  }
+                >
+                  {/* items-start: with both a Pin button and a More button here
+                      the name can wrap, and an avatar centred against two lines
+                      reads as a misalignment. */}
+                  <div className="flex items-start gap-3">
+                    {post.isOfficial ? (
+                      <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-muted">
+                        <Megaphone className="h-5 w-5 text-foreground" />
+                      </span>
+                    ) : (
+                      <InitialAvatar name={post.author} src={post.avatar} />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-body font-semibold text-foreground">{post.author}</p>
+                      <p className="text-meta text-muted-foreground">
+                        {[post.time, post.category, post.isOfficial ? "Official" : null, post.isPinned ? "Pinned" : null]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
                     </div>
-                    {/* break-words, and not decoration: `main` is overflow-x
-                        auto on both axes, so one long unbroken token puts a
-                        resident's text out of view with NO page scrollbar. */}
-                    <p className="mt-3 whitespace-pre-wrap break-words text-body leading-relaxed text-foreground">
-                      {post.content}
-                    </p>
+                    {managesThis && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handlePin(post)}
+                        disabled={busyId === post.id}
+                        className="flex-shrink-0"
+                      >
+                        {post.isPinned ? "Unpin" : "Pin"}
+                      </Button>
+                    )}
+                    {/* Not rendered at all when the viewer can do nothing to
+                        this post. A menu whose only state is "you may not" is
+                        the toast this replaced, with extra steps. */}
+                    {canRemove && (
+                      <button
+                        onClick={() => setMenuFor(post)}
+                        className="-mr-2 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full hover:bg-muted"
+                        aria-label={`More options for ${post.author}'s post`}
+                      >
+                        <MoreHorizontal className="h-5 w-5 text-foreground" />
+                      </button>
+                    )}
                   </div>
+                  {/* break-words, and not decoration: one long unbroken token
+                      would put a resident's text out of view. */}
+                  <p className="mt-3 whitespace-pre-wrap break-words text-body text-foreground">
+                    {post.content}
+                  </p>
                   {post.image && (
-                    <div className="relative h-52 w-full bg-muted">
-                      <Image src={post.image} alt="" fill sizes="(max-width: 640px) 100vw, 640px" className="object-cover" unoptimized={!canOptimize(post.image)} />
+                    <div className="relative mt-3 aspect-[3/2] w-full overflow-hidden rounded-lg bg-muted">
+                      <Image src={post.image} alt="" fill sizes="(max-width: 640px) 100vw, 672px" className="object-cover" unoptimized={!canOptimize(post.image)} />
                     </div>
                   )}
-                  <div className="flex items-center gap-6 border-t border-border px-4 py-3">
+                  <div className="-mb-2 mt-1 flex items-center gap-5">
                     <button
                       onClick={() => toggleLike(post.id, post.liked)}
                       disabled={busyId === post.id}
-                      className="flex items-center gap-1.5 disabled:opacity-60"
+                      className="flex min-h-11 items-center gap-2 disabled:opacity-60"
                       aria-label={post.liked ? "Unlike" : "Like"}
+                      aria-pressed={post.liked}
                     >
                       <Heart
-                        className={`h-5 w-5 transition-colors ${
-                          post.liked ? "fill-destructive text-destructive" : "text-muted-foreground"
-                        }`}
+                        className={`h-5 w-5 transition-colors ${post.liked ? "fill-destructive text-destructive" : "text-foreground"}`}
                       />
-                      <span className="text-meta text-muted-foreground">{post.likes}</span>
+                      <span className="text-meta tabular-nums text-foreground">{post.likes}</span>
                     </button>
-                    <button onClick={() => openComments(post.id)} className="flex items-center gap-1.5">
-                      <MessageCircle className="h-5 w-5 text-muted-foreground" />
-                      <span className="text-meta text-muted-foreground">{post.comments}</span>
+                    <button
+                      onClick={() => openComments(post.id)}
+                      className="flex min-h-11 items-center gap-2"
+                      aria-label={`Comments, ${post.comments}`}
+                    >
+                      <MessageCircle className="h-5 w-5 text-foreground" />
+                      <span className="text-meta tabular-nums text-foreground">{post.comments}</span>
                     </button>
                   </div>
                 </article>
@@ -689,10 +670,27 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
 
         {/* Lost & Found Tab */}
         {activeTab === "lost" && (
-          <div className="flex flex-col gap-3">
-            <Button onClick={() => setLfOpen(true)}>
-              <Plus className="h-4 w-4" /> Report a lost or found pet
-            </Button>
+          <div className="flex flex-col gap-4">
+            {/* Two ways into one report form, already set to the right kind. */}
+            <div role="group" aria-label="Report a lost or found pet" className="grid grid-cols-2 gap-3 sm:max-w-md">
+              <Button
+                onClick={() => {
+                  setLfKind("lost")
+                  setLfOpen(true)
+                }}
+              >
+                I lost a pet
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setLfKind("found")
+                  setLfOpen(true)
+                }}
+              >
+                I found a pet
+              </Button>
+            </div>
             {shownLostFound.length === 0 && (
               <EmptyState
                 icon={MapPin}
@@ -704,87 +702,70 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
                 }
               />
             )}
+            <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 empty:hidden">
             {shownLostFound.map((item) => {
-              const SpeciesIcon = item.species === "cat" ? Cat : Dog
               const lost = item.type === "lost"
               return (
-                <div
-                  key={item.id}
-                  className="overflow-hidden rounded-2xl border-2 border-border"
-                >
-                  <div className={`px-3 py-1.5 ${lost ? "bg-destructive-soft" : "bg-success-soft"}`}>
-                    <div className="flex items-center gap-2">
-                      <AlertTriangle className={`h-4 w-4 flex-shrink-0 ${lost ? "text-destructive" : "text-success"}`} />
-                      <span
-                        className="text-meta font-bold uppercase text-foreground"
-                      >
-                        {lost ? "Lost Pet" : "Found Pet"}
-                      </span>
-                      {item.reward && (
-                        <Badge variant="brand" className="ml-auto">
-                          Reward: {item.reward}
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex gap-3 bg-card p-3">
-                    <div className="relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-xl bg-muted">
+                /* Set like the poster you would put by the mailboxes: picture,
+                   name, where, when. */
+                <article key={item.id} className="overflow-hidden rounded-lg border border-border bg-card">
+                  <div className={`relative w-full bg-muted ${item.image ? "aspect-[4/3]" : "h-14"}`}>
+                    {item.image && (
                       <Image
-                        src={item.image || PHOTO_FALLBACK}
+                        src={item.image}
                         alt={item.petName ?? "Pet"}
                         fill
-                        sizes="96px"
+                        sizes="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw"
                         className="object-cover"
-                        unoptimized={!canOptimize(item.image || PHOTO_FALLBACK)}
+                        unoptimized={!canOptimize(item.image)}
                       />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <SpeciesIcon className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
-                        <span className="text-title font-semibold text-foreground break-words">
-                          {item.petName ?? "A pet"}
-                        </span>
-                      </div>
-                      <p className="text-meta text-muted-foreground break-words">
-                        {[item.breed, item.color].filter(Boolean).join(" · ") || "No description given"}
-                      </p>
-                      {item.lastSeen && (
-                        <div className="mt-2 flex items-start gap-1">
-                          <MapPin className="mt-0.5 h-3 w-3 flex-shrink-0 text-muted-foreground" />
-                          <span className="text-caption text-muted-foreground break-words">{item.lastSeen}</span>
-                        </div>
-                      )}
-                      <div className="flex items-center gap-1">
-                        <Clock className="h-3 w-3 flex-shrink-0 text-muted-foreground" />
-                        <span className="text-caption text-muted-foreground">{item.time}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 border-t border-border bg-card px-3 py-2.5">
-                    <Button variant="secondary" size="sm" onClick={() => handleShareLostFound(item)}>
-                      <Share2 className="h-3.5 w-3.5" /> Share
-                    </Button>
-                    {(item.mine || managesThis) && (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => handleResolve(item)}
-                        disabled={busyId === item.id}
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" /> Mark resolved
-                      </Button>
                     )}
+                    <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-card px-3 py-1 text-meta font-semibold text-foreground">
+                      <span className={`h-2 w-2 rounded-full ${lost ? "bg-destructive" : "bg-success"}`} aria-hidden="true" />
+                      {lost ? "Lost Pet" : "Found Pet"}
+                    </span>
                   </div>
-                </div>
+                  <div className="p-4">
+                    <h3 className="break-words text-title text-foreground">{item.petName ?? "A pet"}</h3>
+                    <p className="break-words text-body text-muted-foreground">
+                      {[item.breed, item.color].filter(Boolean).join(" · ") || "No description given"}
+                    </p>
+                    {item.lastSeen && (
+                      <p className="mt-2 break-words text-body text-foreground">
+                        {`${lost ? "Last seen" : "Found"}: ${item.lastSeen}`}
+                      </p>
+                    )}
+                    {item.reward && (
+                      <p className="mt-1 text-body font-semibold text-foreground">{`Reward: ${item.reward}`}</p>
+                    )}
+                    <p className="mt-1 text-meta text-muted-foreground">{item.time}</p>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <Button variant="secondary" size="sm" onClick={() => handleShareLostFound(item)}>
+                        <Share2 className="h-4 w-4" /> Share
+                      </Button>
+                      {(item.mine || managesThis) && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => handleResolve(item)}
+                          disabled={busyId === item.id}
+                        >
+                          Mark resolved
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </article>
               )
             })}
+            </div>
           </div>
         )}
 
         {/* Events Tab */}
         {activeTab === "events" && (
-          <div className="flex flex-col gap-3">
-            <Button onClick={() => setEvOpen(true)}>
+          <div className="max-w-2xl">
+            <Button variant="secondary" className="mb-2" onClick={() => setEvOpen(true)}>
               <Plus className="h-4 w-4" /> Suggest an event
             </Button>
             {shownEvents.length === 0 && (
@@ -802,81 +783,63 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
               const when = formatEventDate(event.startsAt)
               const pct = attendancePercent(event.attendees, event.maxAttendees)
               return (
-                <div key={event.id} className="rounded-2xl card-raised p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      {event.category && (
-                        <Badge className={`mb-2 ${categoryClass(event.category)}`}>
-                          {event.category}
-                        </Badge>
-                      )}
-                      <h3 className="text-title font-semibold text-foreground break-words">{event.title}</h3>
-                    </div>
-                    <div className="flex flex-shrink-0 flex-col items-center rounded-xl bg-primary-soft px-3 py-2">
-                      <span className="text-caption font-medium text-foreground">{when.day}</span>
-                      <span className="text-body font-bold text-foreground">{when.date}</span>
-                    </div>
+                /* The date first, like a ticket. */
+                <article key={event.id} className="flex items-start gap-4 border-b border-border py-5 last:border-b-0">
+                  <div className="flex w-14 flex-shrink-0 flex-col items-center rounded-md border border-border bg-card py-2">
+                    <span className="text-caption text-muted-foreground">{when.month}</span>
+                    <span className="font-headline text-heading font-semibold leading-none text-foreground">{when.date}</span>
                   </div>
-                  <div className="mt-2 flex flex-col gap-1">
-                    <div className="flex items-center gap-1.5">
-                      <Clock className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
-                      <span className="text-meta text-muted-foreground">{when.full}</span>
-                    </div>
-                    {event.location && (
-                      <div className="flex items-start gap-1.5">
-                        <MapPin className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
-                        <span className="text-meta text-muted-foreground break-words">{event.location}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3 className="break-words text-title text-foreground">{event.title}</h3>
+                        <p className="break-words text-meta text-muted-foreground">
+                          {[when.full, event.location].filter(Boolean).join(". ")}
+                        </p>
+                        {event.category && <p className="text-meta text-muted-foreground">{event.category}</p>}
                       </div>
-                    )}
-                  </div>
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      {/* No bar at all when there is no cap. The old expression
-                          `(attendees / maxAttendees) * 100` is Infinity for a
-                          null cap and rendered `width: Infinity%`. */}
-                      {pct !== null && (
-                        <div className="h-1.5 w-24 flex-shrink-0 overflow-hidden rounded-full bg-muted">
-                          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
-                        </div>
-                      )}
-                      <span className="text-caption text-muted-foreground">
+                      <Button
+                        variant={event.going ? "secondary" : "primary"}
+                        size="sm"
+                        onClick={() => handleRsvp(event)}
+                        disabled={busyId === event.id}
+                        aria-pressed={event.going}
+                        className="flex-shrink-0"
+                      >
+                        {event.going && <Check className="h-4 w-4" />}
+                        {event.going ? "Going" : "RSVP"}
+                      </Button>
+                    </div>
+                    <div className="mt-2 flex items-center gap-3">
+                      <span className="text-meta text-foreground">
                         {event.maxAttendees === null
                           ? `${event.attendees} going`
                           : `${event.attendees}/${event.maxAttendees} going`}
                       </span>
+                      {/* No bar at all when there is no cap. */}
+                      {pct !== null && (
+                        <div className="h-1.5 w-24 flex-shrink-0 overflow-hidden rounded-full bg-muted">
+                          <div className="h-full rounded-full bg-foreground transition-all" style={{ width: `${pct}%` }} />
+                        </div>
+                      )}
                     </div>
-                    <button
-                      onClick={() => handleRsvp(event)}
-                      disabled={busyId === event.id}
-                      className={`rounded-full px-4 py-1.5 text-meta font-semibold disabled:opacity-50 ${
-                        event.going
-                          ? "border border-border bg-card text-foreground"
-                          : "bg-primary text-primary-foreground"
-                      }`}
-                    >
-                      {event.going ? "Going ✓" : "RSVP"}
-                    </button>
+                    {/* The names, not just a number. `rsvps_read` is what makes
+                        the count possible and it necessarily discloses WHO, so
+                        the disclosure is shown rather than implied. */}
+                    {event.attendeeNames.length > 0 && (
+                      <p className="mt-1 break-words text-caption text-muted-foreground">{event.attendeeNames.join(", ")}</p>
+                    )}
+                    {managesThis && (
+                      <button
+                        onClick={() => handlePublish(event)}
+                        disabled={busyId === event.id}
+                        className="mt-1 flex min-h-11 items-center text-meta font-semibold text-foreground underline underline-offset-4 disabled:opacity-50"
+                      >
+                        Announce to the building
+                      </button>
+                    )}
                   </div>
-                  {/* The names, not just a number. `rsvps_read` is what makes
-                      the count possible and it necessarily discloses WHO, so the
-                      disclosure is shown rather than implied. */}
-                  {event.attendeeNames.length > 0 && (
-                    <p className="mt-2 text-caption text-muted-foreground break-words">
-                      {event.attendeeNames.join(", ")}
-                    </p>
-                  )}
-                  {managesThis && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => handlePublish(event)}
-                      disabled={busyId === event.id}
-                      className="mt-3 w-full"
-                    >
-                      <Megaphone className="h-4 w-4" /> Announce to the building
-                    </Button>
-                  )}
-                </div>
+                </article>
               )
             })}
           </div>
@@ -885,7 +848,7 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
 
       {composerOpen && (
         <Sheet title={composerTitle} onClose={() => setComposerOpen(false)} busy={posting}>
-          <label className="block text-meta font-medium text-muted-foreground" htmlFor="post-category">
+          <label className="block text-meta font-semibold text-foreground" htmlFor="post-category">
             Category
           </label>
           <select
@@ -900,7 +863,7 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
               </option>
             ))}
           </select>
-          <label className="mt-4 block text-meta font-medium text-muted-foreground" htmlFor="post-content">
+          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="post-content">
             What&apos;s happening?
           </label>
           <textarea
@@ -917,7 +880,7 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
             maxLength={5000}
             className={`${FIELD} resize-none`}
           />
-          <label className="mt-4 block text-meta font-medium text-muted-foreground" htmlFor="post-photo">
+          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="post-photo">
             Photo (optional)
           </label>
           <input
@@ -949,24 +912,24 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
 
       {lfOpen && (
         <Sheet title="Report a pet" onClose={() => setLfOpen(false)} busy={lfBusy}>
-          <div className="flex rounded-xl bg-muted p-1">
+          <div className="flex rounded-full border border-border bg-background p-1">
             {(["lost", "found"] as const).map((k) => (
               <button
                 key={k}
                 onClick={() => setLfKind(k)}
-                className={`flex-1 rounded-lg py-2 text-meta font-semibold ${
-                  lfKind === k ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
+                className={`flex-1 rounded-full py-2 text-meta font-semibold ${
+                  lfKind === k ? "bg-foreground text-background" : "text-muted-foreground"
                 }`}
               >
                 {k === "lost" ? "I lost a pet" : "I found a pet"}
               </button>
             ))}
           </div>
-          <label className="mt-4 block text-meta font-medium text-muted-foreground" htmlFor="lf-name">
+          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="lf-name">
             Pet name
           </label>
           <input id="lf-name" value={lfName} onChange={(e) => setLfName(e.target.value)} maxLength={80} className={FIELD} />
-          <label className="mt-4 block text-meta font-medium text-muted-foreground" htmlFor="lf-species">
+          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="lf-species">
             Species
           </label>
           <select
@@ -981,15 +944,15 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
               </option>
             ))}
           </select>
-          <label className="mt-4 block text-meta font-medium text-muted-foreground" htmlFor="lf-breed">
+          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="lf-breed">
             Breed
           </label>
           <input id="lf-breed" value={lfBreed} onChange={(e) => setLfBreed(e.target.value)} maxLength={80} className={FIELD} />
-          <label className="mt-4 block text-meta font-medium text-muted-foreground" htmlFor="lf-color">
+          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="lf-color">
             Colour
           </label>
           <input id="lf-color" value={lfColor} onChange={(e) => setLfColor(e.target.value)} maxLength={40} className={FIELD} />
-          <label className="mt-4 block text-meta font-medium text-muted-foreground" htmlFor="lf-seen">
+          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="lf-seen">
             {lfKind === "lost" ? "Last seen" : "Where you found them"}
           </label>
           <textarea
@@ -1002,7 +965,7 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
           />
           {lfKind === "lost" && (
             <>
-              <label className="mt-4 block text-meta font-medium text-muted-foreground" htmlFor="lf-reward">
+              <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="lf-reward">
                 Reward in dollars (optional)
               </label>
               <input
@@ -1016,7 +979,7 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
               />
             </>
           )}
-          <label className="mt-4 block text-meta font-medium text-muted-foreground" htmlFor="lf-photo">
+          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="lf-photo">
             Photo (optional)
           </label>
           <input
@@ -1026,7 +989,7 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
             onChange={(e) => setLfImage(e.target.files?.[0] ?? null)}
             className="mt-1 w-full text-meta text-muted-foreground"
           />
-          <p className="mt-4 text-caption leading-relaxed text-muted-foreground">
+          <p className="mt-4 text-meta text-muted-foreground">
             Everyone in your building gets a notification. You can post up to three reports a day.
           </p>
           <div className="mt-4 flex gap-2">
@@ -1042,11 +1005,11 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
 
       {evOpen && (
         <Sheet title="Suggest an event" onClose={() => setEvOpen(false)} busy={evBusy}>
-          <label className="block text-meta font-medium text-muted-foreground" htmlFor="ev-title">
+          <label className="block text-meta font-semibold text-foreground" htmlFor="ev-title">
             Title
           </label>
           <input id="ev-title" value={evTitle} onChange={(e) => setEvTitle(e.target.value)} maxLength={120} className={FIELD} />
-          <label className="mt-4 block text-meta font-medium text-muted-foreground" htmlFor="ev-category">
+          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="ev-category">
             Category
           </label>
           <select id="ev-category" value={evCategory} onChange={(e) => setEvCategory(e.target.value)} className={FIELD}>
@@ -1056,7 +1019,7 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
               </option>
             ))}
           </select>
-          <label className="mt-4 block text-meta font-medium text-muted-foreground" htmlFor="ev-when">
+          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="ev-when">
             Starts
           </label>
           <input
@@ -1066,11 +1029,11 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
             onChange={(e) => setEvStartsAt(e.target.value)}
             className={FIELD}
           />
-          <label className="mt-4 block text-meta font-medium text-muted-foreground" htmlFor="ev-where">
+          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="ev-where">
             Location
           </label>
           <input id="ev-where" value={evLocation} onChange={(e) => setEvLocation(e.target.value)} maxLength={120} className={FIELD} />
-          <label className="mt-4 block text-meta font-medium text-muted-foreground" htmlFor="ev-cap">
+          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="ev-cap">
             Maximum attendees (optional)
           </label>
           <input
@@ -1082,7 +1045,7 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
             onChange={(e) => setEvCap(e.target.value)}
             className={FIELD}
           />
-          <p className="mt-4 text-caption leading-relaxed text-muted-foreground">
+          <p className="mt-4 text-meta text-muted-foreground">
             {managesThis
               ? "It appears in the Events tab straight away. Use Announce to notify every resident."
               : "It appears in the Events tab for everyone in your building. Your building manager can announce it to everyone's notifications."}
@@ -1106,12 +1069,12 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
         <Sheet title="Post options" onClose={() => setMenuFor(null)}>
           <button
             onClick={() => handleRemovePost(menuFor)}
-            className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left text-body font-medium text-foreground"
+            className="flex w-full items-center gap-3 rounded-lg px-2 py-3 text-left text-body font-medium text-foreground"
           >
             <Trash2 className="h-5 w-5 text-destructive" />
             {menuFor.authorId === user?.id ? "Remove my post" : "Remove this post"}
           </button>
-          <p className="mt-1 px-2 text-caption leading-relaxed text-muted-foreground">
+          <p className="mt-1 px-2 text-meta text-muted-foreground">
             {menuFor.authorId === user?.id
               ? "It disappears from the feed. Comments and reactions go with it."
               : "Removing a neighbour's post is recorded in the building's audit log, with your name on it."}
@@ -1126,7 +1089,7 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
             if (!next) setCommentsFor(null)
           }}
           overlayClassName="flex items-end justify-center bg-black/40 sm:items-center sm:px-6"
-          className="flex max-h-[70vh] w-full max-w-sm flex-col rounded-t-2xl bg-card sm:rounded-2xl"
+          className="flex max-h-[70vh] w-full max-w-sm flex-col rounded-t-lg bg-card sm:rounded-lg"
         >
               <div className="border-b border-border p-4">
                 <DialogTitle className="text-title font-semibold leading-normal text-foreground">Comments</DialogTitle>
@@ -1142,13 +1105,11 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
                     No comments yet — say something!
                   </p>
                 )}
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-4">
                   {comments.map((c) => (
                     <div key={c.id} className="flex gap-2.5">
-                      <div className="relative h-8 w-8 flex-shrink-0 overflow-hidden rounded-full bg-muted">
-                        <Image src={c.avatar || AVATAR_FALLBACK} alt={c.author} fill sizes="32px" className="object-cover" unoptimized={!canOptimize(c.avatar || AVATAR_FALLBACK)} />
-                      </div>
-                      <div className="min-w-0 flex-1 rounded-xl bg-muted px-3 py-2">
+                      <InitialAvatar name={c.author} src={c.avatar} size={32} />
+                      <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <span className="text-meta font-semibold text-foreground break-words">{c.author}</span>
                           <span className="text-caption text-muted-foreground">{c.time}</span>
@@ -1162,7 +1123,7 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
                             </button>
                           )}
                         </div>
-                        <p className="mt-0.5 whitespace-pre-wrap break-words text-meta text-foreground">
+                        <p className="mt-0.5 whitespace-pre-wrap break-words text-body text-foreground">
                           {c.content}
                         </p>
                       </div>
@@ -1180,7 +1141,7 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
                   aria-label="Add a comment"
                   /* Matches post_comments_content_len (20260826000006). */
                   maxLength={1000}
-                  className="min-w-0 flex-1 rounded-full border border-input bg-card px-3.5 py-2 text-body focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="min-w-0 flex-1 rounded-full border border-input bg-card px-3.5 py-2 text-body focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
                 />
                 <button
                   onClick={handleAddComment}

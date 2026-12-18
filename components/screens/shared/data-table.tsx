@@ -1,6 +1,8 @@
 "use client"
 
 import { useMemo, useState, type ReactNode } from "react"
+import { Button } from "@/components/ui/button"
+import { NativeSelect } from "@/components/ui/select"
 import { ArrowUp, ArrowDown, ChevronsUpDown } from "lucide-react"
 
 /**
@@ -24,6 +26,18 @@ export interface Column<T> {
   width?: string
   /** Hidden below `md` so the table still reads on a phone. */
   secondary?: boolean
+  /**
+   * Where the cell goes on a phone, where each row is stacked rather than
+   * squeezed into columns: down the left (the default), down the right, or on
+   * a line of its own. `hide` drops it because another cell says it there.
+   */
+  phone?: "end" | "full" | "hide"
+}
+
+const PHONE: Record<NonNullable<Column<unknown>["phone"]>, string> = {
+  end: "max-md:col-start-2 max-md:text-right",
+  full: "max-md:col-span-2 max-md:pt-2",
+  hide: "max-md:hidden",
 }
 
 export type SortDir = "asc" | "desc"
@@ -75,10 +89,31 @@ export function DataTable<T>({
   if (rows.length === 0) return <>{empty}</>
 
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-      <table className="w-full border-collapse text-[13px]">
+    <div className="min-w-0">
+      <div className="mb-3 flex items-center gap-2 md:hidden">
+        <label className="flex items-center gap-2 text-meta text-muted-foreground">
+          Sort by
+          <NativeSelect value={sortKey ?? ""} onChange={(e) => setSortKey(e.target.value)} className="w-auto">
+            {columns.filter((c) => c.sortValue && !c.secondary).map((c) => (
+              <option key={c.key} value={c.key}>{c.header}</option>
+            ))}
+          </NativeSelect>
+        </label>
+        <Button
+          size="icon"
+          variant="secondary"
+          onClick={() => setDir((d) => (d === "asc" ? "desc" : "asc"))}
+          aria-label={dir === "asc" ? "Sorted ascending. Switch to descending" : "Sorted descending. Switch to ascending"}
+        >
+          {dir === "asc" ? <ArrowUp className="h-5 w-5" aria-hidden="true" /> : <ArrowDown className="h-5 w-5" aria-hidden="true" />}
+        </Button>
+      </div>
+    <div className="overflow-x-auto md:rounded-lg md:border md:border-border md:bg-card md:px-2">
+      {/* The roles are spelled out because stacking the rows on a phone
+          (display: grid) makes browsers drop the ones a table gets for free. */}
+      <table role="table" className="w-full border-collapse text-meta max-md:block">
         <caption className="sr-only">{caption}</caption>
-        <thead>
+        <thead className="max-md:hidden">
           <tr>
             {columns.map((c) => {
               const active = sortKey === c.key
@@ -88,7 +123,7 @@ export function DataTable<T>({
                   key={c.key}
                   scope="col"
                   aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"}
-                  className={`border-b border-border bg-muted px-3 py-2 text-[11.5px] font-semibold uppercase tracking-wide text-muted-foreground ${
+                  className={`border-b border-border px-3 py-3 text-caption font-medium text-muted-foreground ${
                     c.align === "right" ? "text-right" : "text-left"
                   } ${c.width ?? ""} ${c.secondary ? "hidden md:table-cell" : ""}`}
                 >
@@ -114,9 +149,10 @@ export function DataTable<T>({
             })}
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup" className="max-md:block max-md:border-t max-md:border-border">
           {sorted.map((row) => (
             <tr
+              role="row"
               key={getRowId(row)}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
               tabIndex={onRowClick ? 0 : undefined}
@@ -127,14 +163,15 @@ export function DataTable<T>({
                     }
                   : undefined
               }
-              className={`border-b border-border last:border-b-0 ${
+              className={`border-b border-border md:last:border-b-0 max-md:grid max-md:grid-flow-row-dense max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-4 max-md:gap-y-0.5 max-md:py-4 ${
                 onRowClick ? "cursor-pointer transition-colors hover:bg-muted focus-visible:bg-muted" : ""
               }`}
             >
               {columns.map((c) => (
                 <td
+                  role="cell"
                   key={c.key}
-                  className={`px-3 py-2.5 align-middle ${c.align === "right" ? "text-right tabular-nums" : ""} ${
+                  className={`align-middle max-md:col-start-1 md:px-3 md:py-3.5 ${c.phone ? PHONE[c.phone] : ""} ${c.align === "right" ? "text-right tabular-nums" : ""} ${
                     c.secondary ? "hidden md:table-cell" : ""
                   }`}
                 >
@@ -145,6 +182,7 @@ export function DataTable<T>({
           ))}
         </tbody>
       </table>
+    </div>
     </div>
   )
 }

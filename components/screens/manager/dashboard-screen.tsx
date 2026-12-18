@@ -1,73 +1,61 @@
 "use client"
 
-import type { ReactNode } from "react"
 import { useAuth } from "@/lib/auth-context"
 import { scopeToResolvedBuilding } from "@/lib/data/building-scope"
+import { BellButton } from "@/components/bell-button"
 import { IOSNavBar } from "@/components/ios-nav-bar"
-import { useBuildingResidents, useBuildingPets, useUnreadNotificationCount, useViolations } from "@/lib/data"
+import { useState } from "react"
+import { toast } from "sonner"
+import {
+  approveResidentLink,
+  denyResidentLink,
+  useBuildingPets,
+  useBuildingResidents,
+  useUnreadNotificationCount,
+  useViolations,
+  type ResidentLinkRow,
+} from "@/lib/data"
+import { Button } from "@/components/ui/button"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { useComplianceInputs } from "@/lib/data/portfolio"
 import { ArchivedBuildingBanner } from "@/components/screens/manager/archived-building-banner"
 import { useManagerBuilding } from "@/lib/data/manager"
 import { SetupCard } from "@/components/screens/manager/setup-card"
 import type { ViolationStage } from "@/lib/data/types"
-import {
-  Shield,
-  AlertTriangle,
-  UserCheck,
-  Gavel,
-  Megaphone,
-  MessageSquare,
-  Dog,
-  Cat,
-  PawPrint,
-  Bell,
-  Loader2,
-  FileText,
-  DollarSign,
-  ChevronRight,
-} from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { AlertTriangle, ChevronRight, Loader2, Megaphone, MessageSquare, Shield, UserCheck } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { InitialAvatar } from "@/components/initial-avatar"
+import { StatStrip, StatTile } from "@/components/ui/stat-tile"
+import { shortDate } from "@/lib/dates"
 
 /**
- * Manager dashboard.
- *
- * Colours come from the app's tokens only — primary/success/warning/
- * destructive/info. The previous version used `--info` (iOS system blue)
- * for the compliance banner, the Approvals tile and the Members stat, which
- * introduced a hue that appears nowhere in the Pet10x palette.
+ * Manager dashboard: one strip of numbers, then the people waiting and the
+ * open cases. Compliance and the species count sit beside them as reading, not
+ * as work.
  */
 
+/* The sidebar and the tab bar already reach every screen; these are the two
+   the phone's tab bar has no slot for, plus the two people open most. */
 const QUICK_ACTIONS = [
-  { icon: UserCheck, label: "Review Residents", tint: "bg-primary-soft text-primary", screen: "residents" },
-  { icon: AlertTriangle, label: "Violations", tint: "bg-destructive-soft text-destructive", screen: "violations" },
-  { icon: Shield, label: "Approvals", tint: "bg-success-soft text-success", screen: "approvals" },
-  { icon: Megaphone, label: "Incident Reports", tint: "bg-warning-soft text-warning", screen: "incidents" },
-  /* Phone only: the desktop sidebar carries Community, and the mobile tab bar
-     has no slot for it. Full width so the grid stays even with five tiles. */
-  {
-    icon: MessageSquare,
-    label: "Community",
-    tint: "bg-primary-soft text-primary",
-    screen: "community",
-    className: "col-span-2 md:hidden",
-  },
+  { icon: UserCheck, label: "Review Residents", screen: "residents" },
+  { icon: AlertTriangle, label: "Violations", screen: "violations" },
+  { icon: Shield, label: "Approvals", screen: "approvals" },
+  { icon: Megaphone, label: "Incident Reports", screen: "incidents" },
+  { icon: MessageSquare, label: "Community", screen: "community" },
 ] as const
 
 /**
- * Stage → the tile shown on a violation row.
- *
- * Keyed on ViolationStage rather than `string`, so a stage added to the enum is
- * a compile error here. As `Record<string, …>` this map went on typechecking
- * after Phase 2 replaced every one of its five keys — every row silently took
- * the `??` fallback instead.
+ * Stage → the dot beside it. Keyed on ViolationStage rather than `string`, so
+ * a stage added to the enum is a compile error here instead of a silent
+ * fallback.
  */
-const STAGE_TILE: Record<ViolationStage, { tint: string; icon: typeof Gavel }> = {
-  open: { tint: "bg-destructive-soft text-destructive", icon: AlertTriangle },
-  warning: { tint: "bg-primary-soft text-primary", icon: FileText },
-  fine_1: { tint: "bg-destructive-soft text-destructive", icon: DollarSign },
-  fine_2: { tint: "bg-destructive-soft text-destructive", icon: DollarSign },
-  resolved: { tint: "bg-success-soft text-success", icon: Gavel },
-  dismissed: { tint: "bg-muted text-muted-foreground", icon: Gavel },
+const STAGE_TONE: Record<ViolationStage, "danger" | "warning" | "success" | "idle"> = {
+  open: "danger",
+  warning: "warning",
+  fine_1: "danger",
+  fine_2: "danger",
+  resolved: "success",
+  dismissed: "idle",
 }
 
 const BAD_VAX = ["expired", "rejected"]
@@ -79,7 +67,9 @@ interface DashboardScreenProps {
 export function ManagerDashboardScreen({ onNavigate }: DashboardScreenProps) {
   const { user, activeBuildingId, personasStatus } = useAuth()
   const { data: building, isLoading: bLoading } = useManagerBuilding(activeBuildingId)
-  const { data: allResidents, isLoading: rLoading } = useBuildingResidents()
+  const { data: allResidents, isLoading: rLoading, refetch } = useBuildingResidents()
+  const [busy, setBusy] = useState<string | null>(null)
+  const [denying, setDenying] = useState<ResidentLinkRow | null>(null)
   const { data: allPets, isLoading: pLoading } = useBuildingPets()
   const { data: allInputs } = useComplianceInputs()
   const { data: allViolations } = useViolations()
@@ -102,7 +92,8 @@ export function ManagerDashboardScreen({ onNavigate }: DashboardScreenProps) {
   const inputs = inBuilding(allInputs)
 
   const members = residents.filter((r) => r.status === "approved").length
-  const pending = residents.filter((r) => r.status === "pending").length
+  const pendingRows = residents.filter((r) => r.status === "pending")
+  const pending = pendingRows.length
   const dogs = pets.filter((p) => p.species === "dog").length
   const cats = pets.filter((p) => p.species === "cat").length
   const others = pets.length - dogs - cats
@@ -113,48 +104,40 @@ export function ManagerDashboardScreen({ onNavigate }: DashboardScreenProps) {
   const avgCompliance = pets.length ? Math.round(pets.reduce((s, p) => s + p.compliancePct, 0) / pets.length) : 100
   const loading = rLoading || pLoading || bLoading
 
-  /* Every quick action names a screen. There used to be a branch here for one
-     that did not — it toasted "Emergency QR generated" and generated nothing —
-     and no action had reached it since the tile was removed. */
-  const handleQuickAction = (screen: string) => onNavigate?.(screen)
+  async function approve(linkId: string) {
+    setBusy(linkId)
+    const { error } = await approveResidentLink(linkId)
+    setBusy(null)
+    if (error) return toast.error("Couldn't approve", { description: error })
+    toast.success("Resident approved")
+    refetch()
+  }
+
+  /** A failure stays in the dialog, beside the reason. */
+  async function deny(reason: string | null): Promise<{ error: string | null }> {
+    if (!denying) return { error: null }
+    const { error } = await denyResidentLink(denying.linkId, reason ?? undefined)
+    if (error) return { error }
+    toast.success("Request denied")
+    refetch()
+    return { error: null }
+  }
+
+  const firstName = user?.name?.split(" ")[0]
+  const n = (value: number) => (loading ? "–" : value)
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <IOSNavBar
-        inlineTitle
-        title={
-          <>
-            <PawPrint className="h-6 w-6 flex-shrink-0 text-primary" fill="currentColor" />
-            Pet10x
-          </>
-        }
+        wrapTitle
+        title={building?.name ?? user?.building ?? "Dashboard"}
+        subtitle={firstName ? `Welcome back, ${firstName}` : "Welcome back"}
         rightAction={
-          <button
-            onClick={() => onNavigate?.("alerts")}
-            className="relative p-2"
-            aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
-          >
-            <Bell className="h-5 w-5 text-foreground" />
-            {unreadCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-caption font-semibold text-destructive-foreground">
-                {unreadCount > 9 ? "9+" : unreadCount}
-              </span>
-            )}
-          </button>
+          <BellButton unread={unreadCount} onClick={() => onNavigate?.("alerts")} />
         }
       />
 
-      <main className="ios-scroll flex-1 px-4 pb-24">
-        {/* Greeting */}
-        <section className="mb-5 mt-3">
-          <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-foreground">
-            Welcome back, {user?.name?.split(" ")[0]}
-          </h1>
-          {(building?.name || user?.building) && (
-            <p className="mt-1 text-body text-muted-foreground">{building?.name ?? user?.building}</p>
-          )}
-        </section>
-
+      <main className="ios-scroll flex-1 px-4 pb-24 pt-3">
         {building?.archivedAt && (
           <section className="mb-5">
             <ArchivedBuildingBanner name={building.name} />
@@ -169,280 +152,242 @@ export function ManagerDashboardScreen({ onNavigate }: DashboardScreenProps) {
           <SetupCard key={building.id} building={building} onNavigate={onNavigate} />
         )}
 
-        {/* Headline pair — the building at a glance */}
-        <section className="mb-6 grid grid-cols-2 gap-3">
-          <div className="relative overflow-hidden rounded-lg bg-primary p-4">
-            <PawPrint
-              className="absolute -bottom-3 -right-2 h-20 w-20 text-primary-hover"
-              fill="currentColor"
-              aria-hidden
-            />
-            <p className="relative text-meta font-medium text-primary-foreground">Total pets</p>
-            <p className="relative mt-0.5 text-[30px] font-bold leading-none text-primary-foreground">
-              {loading ? "—" : pets.length}
-            </p>
-          </div>
-          <div className="rounded-lg card-raised p-4">
-            <p className="text-meta font-medium text-muted-foreground">Residents w/ pets</p>
-            <p className="mt-0.5 text-[30px] font-bold leading-none text-foreground">
-              {loading ? "—" : ownersWithPets}
-            </p>
-          </div>
-        </section>
+        {/* On a phone the people waiting come before the numbers. `contents`
+            lets `order-*` reach across the columns until they exist at lg. */}
+        <div className="flex flex-col gap-8">
+        <StatStrip className="order-2 lg:order-none">
+          <StatTile label="Total pets" value={n(pets.length)} hint={loading ? undefined : `${ownersWithPets} residents w/ pets`} />
+          <StatTile
+            label="Pending"
+            value={n(pending)}
+            tone={pending > 0 ? "warn" : "default"}
+            hint={loading ? undefined : `${members} members`}
+            onClick={() => onNavigate?.("residents")}
+          />
+          <StatTile
+            label="Violations"
+            value={n(violations.length)}
+            tone={violations.length > 0 ? "bad" : "default"}
+            hint={violations.length === 0 ? "No open violations" : "View all"}
+            onClick={() => onNavigate?.("violations")}
+          />
+          <StatTile
+            label="Expired docs"
+            value={n(expiredDocs)}
+            tone={expiredDocs > 0 ? "bad" : "default"}
+            hint={loading ? undefined : `${compliant} compliant`}
+          />
+        </StatStrip>
 
-        <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-5">
-          {/* Quick actions */}
-          <section className="mb-6">
-            <SectionLabel>Quick actions</SectionLabel>
-            <div className="grid grid-cols-2 gap-3">
-              {QUICK_ACTIONS.map((action) => {
-                const Icon = action.icon
-                return (
-                  <button
-                    key={action.label}
-                    onClick={() => handleQuickAction(action.screen)}
-                    className={`flex flex-col items-center justify-center gap-2 rounded-lg card-interactive px-3 py-5 transition-transform active:scale-[0.97] ${
-                      "className" in action ? action.className : ""
-                    }`}
-                  >
-                    <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${action.tint}`}>
-                      <Icon className="h-5 w-5" />
-                    </span>
-                    <span className="text-center text-meta font-semibold leading-tight text-foreground">
-                      {action.label}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </section>
-
-          {/* Violation tracking */}
-          <section className="mb-6">
-            <div className="rounded-lg card-raised p-4">
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <h2 className="text-title font-semibold text-foreground">Violation tracking</h2>
-                {violations.length > 0 && (
-                  <Button variant="link" size="sm" className="flex-shrink-0" onClick={() => onNavigate?.("violations")}>
-                    View all
-                  </Button>
-                )}
-              </div>
-
-              {loading ? (
-                <div className="flex justify-center py-6">
-                  <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        <div className="contents lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-12">
+          <div className="contents min-w-0 lg:flex lg:flex-col lg:gap-8">
+            {/* Awaiting approval: the one thing on this screen that is a job to
+                do, so it comes first. Their name opens Residents, where what
+                each person is still missing is on show. */}
+            {pending > 0 && (
+              <section className="order-1 lg:order-none">
+                <SectionHead
+                  title="Residents awaiting approval"
+                  note={`${pending} new application${pending === 1 ? "" : "s"}`}
+                  action="See all"
+                  onAction={() => onNavigate?.("residents")}
+                />
+                <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
+                  {pendingRows.slice(0, 4).map((r) => (
+                    <div key={r.linkId} className="flex flex-wrap items-center gap-x-3 gap-y-3 py-3.5">
+                      <InitialAvatar name={r.residentName} />
+                      <button onClick={() => onNavigate?.("residents")} className="min-w-0 flex-1 text-left">
+                        <span className="block truncate text-body font-semibold text-foreground">{r.residentName}</span>
+                        <span className="block truncate text-meta text-muted-foreground">
+                          {`Unit ${r.unit ?? "not given"}, asked ${shortDate(r.requestedAt)}`}
+                        </span>
+                      </button>
+                      <div className="flex w-full gap-2 sm:w-auto">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="flex-1 sm:flex-none"
+                          disabled={busy === r.linkId}
+                          onClick={() => setDenying(r)}
+                        >
+                          Deny
+                        </Button>
+                        <Button
+                          size="sm"
+                          className="flex-1 sm:flex-none"
+                          loading={busy === r.linkId}
+                          onClick={() => approve(r.linkId)}
+                        >
+                          Approve
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
+              </section>
+            )}
+
+            <section className="order-3 lg:order-none">
+              <SectionHead
+                title="Violation tracking"
+                action={violations.length > 0 ? "View all" : undefined}
+                onAction={() => onNavigate?.("violations")}
+              />
+              {loading ? (
+                <Waiting />
               ) : violations.length === 0 ? (
-                <div className="flex flex-col items-center gap-1 py-6 text-center">
-                  <Shield className="h-6 w-6 text-success" />
-                  <p className="text-body font-semibold text-foreground">No open violations</p>
-                  <p className="text-caption text-muted-foreground">Reported incidents will appear here.</p>
+                <div className="flex items-start gap-3 rounded-lg border border-border bg-card p-4">
+                  <Shield className="mt-0.5 h-5 w-5 flex-shrink-0 text-success" />
+                  <div>
+                    <p className="text-body font-semibold text-foreground">No open violations</p>
+                    <p className="text-meta text-muted-foreground">Reported incidents will appear here.</p>
+                  </div>
                 </div>
               ) : (
-                <div className="flex flex-col gap-2">
-                  {violations.slice(0, 3).map((v) => {
-                    const tile = STAGE_TILE[v.stage]
-                    const Icon = tile.icon
-                    return (
-                      <button
-                        key={v.id}
-                        onClick={() => onNavigate?.("violations")}
-                        className="flex items-center gap-3 rounded-xl bg-muted p-2.5 text-left transition-colors hover:bg-border active:bg-border"
-                      >
-                        <span className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg ${tile.tint}`}>
-                          <Icon className="h-4.5 w-4.5" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-body font-semibold text-foreground">
-                            {v.stageLabel}
-                          </span>
-                          <span className="block truncate text-caption text-muted-foreground">
-                            {v.pet} · Unit {v.unit}
-                          </span>
-                        </span>
-                        <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
-                      </button>
-                    )
-                  })}
+                <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
+                  {violations.slice(0, 3).map((v) => (
+                    <button
+                      key={v.id}
+                      onClick={() => onNavigate?.("violations")}
+                      className="flex w-full items-center gap-3 py-3 text-left"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-body text-foreground first-letter:uppercase">{v.type}</span>
+                        <span className="block truncate text-meta text-muted-foreground">{`${v.pet} · Unit ${v.unit}`}</span>
+                      </span>
+                      <Badge variant={STAGE_TONE[v.stage]}>{v.stageLabel}</Badge>
+                      <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+                    </button>
+                  ))}
                 </div>
               )}
-            </div>
-          </section>
-        </div>
+            </section>
 
-        {/* Awaiting approval — the one thing on this screen that is a job to do,
-            so it gets a coloured rule rather than another neutral card. */}
-        {pending > 0 && (
-          <button
-            onClick={() => onNavigate?.("residents")}
-            className="mb-6 flex w-full items-center gap-3 rounded-lg border-l-4 border-success bg-success-soft p-4 text-left transition-transform active:scale-[0.99]"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block text-body font-semibold text-foreground">Residents awaiting approval</span>
-              <span className="mt-0.5 block text-[24px] font-bold leading-tight text-foreground">
-                {pending} new application{pending === 1 ? "" : "s"}
-              </span>
-            </span>
-            <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-success">
-              <UserCheck className="h-5 w-5 text-success-foreground" />
-            </span>
-          </button>
-        )}
-
-        <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-5">
-          {/* Species breakdown */}
-          <section className="mb-6">
-            <SectionLabel>Species breakdown</SectionLabel>
-            {loading ? (
-              <div className="flex justify-center rounded-lg card-raised py-10">
-                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            {/* Phone only: from md up the sidebar carries every one of these. */}
+            <section className="order-4 md:hidden">
+              <SectionHead title="Quick actions" />
+              <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
+                {QUICK_ACTIONS.map(({ icon: Icon, label, screen }) => (
+                  <button
+                    key={label}
+                    onClick={() => onNavigate?.(screen)}
+                    className="flex min-h-13 w-full items-center gap-3 text-left"
+                  >
+                    <Icon className="h-5 w-5 flex-shrink-0 text-foreground" />
+                    <span className="flex-1 text-body text-foreground">{label}</span>
+                    <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+                  </button>
+                ))}
               </div>
-            ) : pets.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-border bg-card p-8 text-center">
-                <Dog className="mx-auto h-7 w-7 text-muted-foreground" />
-                <p className="mt-2 text-body font-semibold text-foreground">No registered pets yet</p>
-                <p className="mt-1 text-caption text-muted-foreground">
-                  Pets appear here once residents join and add them.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-3">
-                <SpeciesCard icon={Dog} tint="bg-primary-soft text-primary" label="Dogs" value={dogs} />
-                <SpeciesCard icon={Cat} tint="bg-info-soft text-info" label="Cats" value={cats} />
-                {/* Only when there are any — the app registers seven species,
-                    and folding them into a permanent zero would read as a bug. */}
-                {others > 0 && (
-                  <SpeciesCard icon={PawPrint} tint="bg-muted text-foreground" label="Other" value={others} />
-                )}
-              </div>
-            )}
-          </section>
+            </section>
+          </div>
 
-          {/* Register health */}
-          <section className="mb-6">
-            <div className="grid grid-cols-2 gap-3">
-              <StatBar label="Compliant" value={compliant} total={pets.length} bar="bg-primary" loading={loading} />
-              <StatBar
-                label="Expired docs"
-                value={expiredDocs}
-                total={pets.length}
-                bar="bg-destructive"
-                loading={loading}
-              />
-              <StatBar label="Members" value={members} total={members + pending} bar="bg-success" loading={loading} />
-              <StatBar
-                label="Pending"
-                value={pending}
-                total={members + pending}
-                bar="bg-warning"
-                loading={loading}
-              />
-            </div>
-          </section>
-        </div>
-
-        {/* Building compliance */}
-        <section className="mb-2">
-          <div className="flex items-center gap-4 rounded-lg card-raised p-4">
-            <ComplianceRing pct={loading ? 0 : avgCompliance} />
-            <div className="min-w-0 flex-1">
-              <p className="text-body font-semibold text-foreground">Building compliance</p>
-              <p className="mt-0.5 text-meta text-muted-foreground">
+          <div className="contents min-w-0 lg:flex lg:flex-col lg:gap-8">
+            <section className="order-5 lg:order-none">
+              <SectionHead title="Building compliance" />
+              <p className="flex items-baseline gap-2">
+                <span className="font-headline text-display font-semibold tabular-nums text-foreground">
+                  {loading ? "–" : `${avgCompliance}%`}
+                </span>
+                <span className="text-meta text-muted-foreground">compliant</span>
+              </p>
+              <div className="my-3 h-1.5 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-foreground transition-all"
+                  style={{ width: `${loading ? 0 : Math.min(Math.max(avgCompliance, 0), 100)}%` }}
+                />
+              </div>
+              <p className="text-meta text-muted-foreground">
                 {pets.length === 0
                   ? "No registered pets yet."
                   : needsAttention === 0
                     ? "All registered pets are compliant."
                     : `${needsAttention} pet${needsAttention === 1 ? "" : "s"} need attention.`}
               </p>
-            </div>
+            </section>
+
+            <section className="order-6 border-t border-border pt-6 lg:order-none">
+              <SectionHead title="Species breakdown" />
+              {loading ? (
+                <Waiting />
+              ) : pets.length === 0 ? (
+                <div>
+                  <p className="text-body font-semibold text-foreground">No registered pets yet</p>
+                  <p className="text-meta text-muted-foreground">Pets appear here once residents join and add them.</p>
+                </div>
+              ) : (
+                <dl className="flex flex-col">
+                  <Count label="Dogs" value={dogs} />
+                  <Count label="Cats" value={cats} />
+                  {/* Only when there are any: the app registers seven species,
+                      and a permanent zero would read as a bug. */}
+                  {others > 0 && <Count label="Other" value={others} />}
+                </dl>
+              )}
+            </section>
           </div>
-        </section>
+        </div>
+        </div>
       </main>
+
+      <ConfirmDialog
+        open={denying !== null}
+        onOpenChange={(open) => {
+          if (!open) setDenying(null)
+        }}
+        title={denying ? `Deny ${denying.unit ? `${denying.residentName} (Unit ${denying.unit})` : denying.residentName}'s request to join?` : ""}
+        description="They're told the request wasn't approved, and can ask again."
+        confirmLabel="Deny request"
+        tone="danger"
+        reason={{ label: "Reason (the resident reads this)", required: false }}
+        onConfirm={deny}
+      />
     </div>
   )
 }
 
-function SectionLabel({ children }: { children: ReactNode }) {
-  return (
-    <h2 className="mb-2.5 text-caption font-semibold uppercase tracking-wide text-muted-foreground">{children}</h2>
-  )
-}
-
-function SpeciesCard({
-  icon: Icon,
-  tint,
-  label,
-  value,
+function SectionHead({
+  title,
+  note,
+  action,
+  onAction,
 }: {
-  icon: typeof Dog
-  tint: string
-  label: string
-  value: number
+  title: string
+  note?: string
+  action?: string
+  onAction?: () => void
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg card-raised p-3.5">
-      <span className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full ${tint}`}>
-        <Icon className="h-5 w-5" />
-      </span>
+    <div className="mb-3 flex items-end justify-between gap-3">
       <div className="min-w-0">
-        <p className="truncate text-meta font-medium text-muted-foreground">{label}</p>
-        <p className="text-heading font-bold leading-tight text-foreground">{value}</p>
+        <h2 className="text-title text-foreground">{title}</h2>
+        {note && <p className="text-meta text-muted-foreground">{note}</p>}
       </div>
+      {action && (
+        <button
+          onClick={onAction}
+          className="-my-2 flex min-h-11 flex-shrink-0 items-center text-meta font-semibold text-foreground underline underline-offset-4"
+        >
+          {action}
+        </button>
+      )}
     </div>
   )
 }
 
-function StatBar({
-  label,
-  value,
-  total,
-  bar,
-  loading,
-}: {
-  label: string
-  value: number
-  total: number
-  bar: string
-  loading: boolean
-}) {
-  const pct = total > 0 ? Math.round((value / total) * 100) : 0
+function Count({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-lg card-raised p-3.5">
-      <p className="truncate text-meta font-medium text-muted-foreground">{label}</p>
-      <p className="mt-0.5 text-heading font-bold leading-tight text-foreground">{loading ? "—" : value}</p>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
-        <div className={`h-full rounded-full transition-all ${bar}`} style={{ width: `${loading ? 0 : pct}%` }} />
-      </div>
+    <div className="flex justify-between py-1.5 text-body">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="font-semibold tabular-nums text-foreground">{value}</dd>
     </div>
   )
 }
 
-/** Compliance as a ring rather than a filled banner — a percentage is one
- *  number, and the old full-width block gave it more weight than the work
- *  items above it. */
-function ComplianceRing({ pct }: { pct: number }) {
-  const r = 26
-  const circumference = 2 * Math.PI * r
+function Waiting() {
   return (
-    <div className="relative h-16 w-16 flex-shrink-0">
-      <svg viewBox="0 0 64 64" className="h-16 w-16 -rotate-90">
-        <circle cx="32" cy="32" r={r} fill="none" strokeWidth="6" className="stroke-muted" />
-        <circle
-          cx="32"
-          cy="32"
-          r={r}
-          fill="none"
-          strokeWidth="6"
-          strokeLinecap="round"
-          className="stroke-success transition-[stroke-dashoffset] duration-500"
-          strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - Math.min(Math.max(pct, 0), 100) / 100)}
-        />
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-body font-bold text-foreground">
-        {pct}%
-      </span>
+    <div className="flex justify-center rounded-lg border border-border bg-card py-8">
+      <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
     </div>
   )
 }

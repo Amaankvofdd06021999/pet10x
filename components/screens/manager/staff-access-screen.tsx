@@ -31,7 +31,7 @@ export function StaffAccessScreen({
     <div className="flex min-h-screen flex-col bg-background">
       <IOSNavBar title="Staff & Access" largeTitle={false} leftAction={<NavBackButton onClick={onBack} />} />
       <main className="ios-scroll flex-1 px-4 pb-24">
-        <p className="mb-3 text-caption leading-relaxed text-muted-foreground">
+        <p className="mb-3 text-meta text-muted-foreground">
           Everyone who manages {buildingName}. Managers see every resident, pet, case and report in the building.
         </p>
         {isLoading ? (

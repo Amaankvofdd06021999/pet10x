@@ -9,6 +9,7 @@ import { computeCompliance } from "@/lib/data/live"
 import type { PetRules } from "@/lib/data/admin"
 import type { PortfolioBuilding, PetComplianceInput } from "@/lib/data/portfolio"
 import { AlertTriangle } from "lucide-react"
+import { ToggleRow } from "@/components/ui/toggle-row"
 import { Button } from "@/components/ui/button"
 
 export const RULE_TOGGLES: { key: keyof PetRules; label: string }[] = [
@@ -73,36 +74,24 @@ export function BuildingBylawsEditor({
   }
 
   return (
-    <div className="space-y-3">
-      <div className="space-y-1.5">
+    <div className="space-y-5">
+      <div className="divide-y divide-border border-y border-border">
         {RULE_TOGGLES.map((r) => (
-          <button
+          <ToggleRow
             key={r.key}
-            onClick={() => setRules((p) => ({ ...p, [r.key]: !p[r.key] }))}
-            className="flex w-full items-center justify-between rounded-lg bg-muted px-3 py-2 text-left"
-          >
-            <span className="text-[13px] text-foreground">{r.label}</span>
-            <span
-              className={`relative h-5 w-9 flex-shrink-0 rounded-full transition-colors ${rules[r.key] ? "bg-info" : "bg-border"}`}
-            >
-              <span
-                className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${rules[r.key] ? "translate-x-4" : "translate-x-0.5"}`}
-              />
-            </span>
-          </button>
+            label={r.label}
+            checked={Boolean(rules[r.key])}
+            onChange={() => setRules((p) => ({ ...p, [r.key]: !p[r.key] }))}
+          />
         ))}
       </div>
 
       {/* Impact preview — the whole point of bulk bylaw edits */}
       {dirty && (
         <div
-          className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-[12.5px] ${
-            impact.breaks > 0
-              ? "border-border bg-warning-soft text-foreground"
-              : "border-border bg-muted text-muted-foreground"
-          }`}
+          className="flex items-start gap-3 rounded-md border border-border p-4 text-meta text-foreground"
         >
-          {impact.breaks > 0 && <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-warning" />}
+          {impact.breaks > 0 && <AlertTriangle className="h-5 w-5 flex-shrink-0 text-warning-foreground" />}
           <span>
             {impact.breaks > 0 ? (
               <>
@@ -119,7 +108,7 @@ export function BuildingBylawsEditor({
         </div>
       )}
 
-      <Button size="sm" onClick={save} loading={saving} disabled={!dirty}>
+      <Button onClick={save} loading={saving} disabled={!dirty}>
         {dirty ? "Save bylaws" : "Saved"}
       </Button>
 

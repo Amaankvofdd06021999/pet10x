@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { ShieldCheck, ShieldOff, Send, Syringe, Plus, Lock } from "lucide-react"
+import { AlertTriangle, ShieldCheck, ShieldOff, Syringe, Lock } from "lucide-react"
 import type { ClinicMembership } from "@/lib/data/clinic/context"
 import { capabilities } from "@/lib/data/clinic/context"
 import { useBusinessType, FALLBACK_TYPE } from "@/lib/data/business-types"
@@ -74,30 +74,32 @@ export function PatientPanel({
   return (
     <div className="flex flex-col gap-4">
       {/* Signalment header. The allergy banner never collapses. */}
-      <div className="rounded-2xl border border-border bg-muted p-4">
+      <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
         <p className="flex flex-wrap items-center gap-2 text-title font-semibold text-foreground">
           <SpeciesIcon species={p.species} />
           {p.name}
           <LinkedBadge linked={p.isLinked} />
           {p.isDeceased && <Badge variant="neutral">Deceased</Badge>}
         </p>
-        <p className="mt-0.5 text-caption text-muted-foreground">
+        <p className="mt-0.5 text-meta text-muted-foreground">
           {[p.breed, p.sex, ageFrom(p.dob), p.colour].filter(Boolean).join(" · ")}
           {p.microchip ? ` · chip ${p.microchip}` : ""}
         </p>
-        <p className="mt-1 text-caption text-muted-foreground">
+        <p className="mt-1 text-meta text-muted-foreground">
           {p.customerName}
           {p.customerPhone ? ` · ${p.customerPhone}` : ""}
         </p>
         {(p.allergies || p.behaviouralAlert) && (
-          <div className="mt-2 flex flex-col gap-1">
+          <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
             {p.allergies && (
-              <p className="rounded-lg bg-destructive-soft px-2.5 py-1.5 text-caption font-semibold text-foreground">
+              <p className="flex items-start gap-2.5 text-meta font-semibold text-foreground">
+                <AlertTriangle className="h-5 w-5 flex-shrink-0 text-destructive" aria-hidden="true" />
                 Allergies: {p.allergies}
               </p>
             )}
             {p.behaviouralAlert && (
-              <p className="rounded-lg bg-warning-soft px-2.5 py-1.5 text-caption font-semibold text-foreground">
+              <p className="flex items-start gap-2.5 text-meta font-semibold text-foreground">
+                <AlertTriangle className="h-5 w-5 flex-shrink-0 text-warning" aria-hidden="true" />
                 Handling: {p.behaviouralAlert}
               </p>
             )}
@@ -297,25 +299,25 @@ function VisitsTab({
     <SectionCard
       title="Visits"
       subtitle="What the practice did, and what it charged"
-      actions={caps.recordVisits && <Button size="sm" onClick={() => void startVisit()} loading={busy === "new"}><Plus className="h-4 w-4" aria-hidden="true" /> Record a visit</Button>}
+      actions={caps.recordVisits && <Button size="sm" onClick={() => void startVisit()} loading={busy === "new"}>Record a visit</Button>}
     >
       {visits.isLoading ? (
         <Spinner />
       ) : visits.data.length === 0 ? (
         <EmptyState title="No visits recorded" detail="Recording a visit is what makes reminders and invoices possible." />
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="divide-y divide-border">
           {visits.data.map((v) => (
             <li
               key={v.id}
-              className={`rounded-xl border p-3 ${v.id === focusVisitId ? "border-primary bg-primary-soft" : "border-border"}`}
+              className={`py-4 ${v.id === focusVisitId ? "-mx-3 rounded-lg px-3 ring-2 ring-inset ring-foreground" : ""}`}
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-meta font-semibold text-foreground">
+                  <p className="text-body font-semibold text-foreground">
                     {v.reason ?? "Visit"} · {formatDateShort(v.visitedOn)}
                   </p>
-                  <p className="text-caption text-muted-foreground">
+                  <p className="text-meta text-muted-foreground">
                     {v.staffName}
                     {v.totalCents > 0 ? ` · ${formatMoney(v.totalCents)}` : ""}
                   </p>
@@ -340,7 +342,7 @@ function VisitsTab({
                           else visits.refetch()
                         }}
                       >
-                        <Send className="h-3.5 w-3.5" aria-hidden="true" /> Hand back
+                        Hand back
                       </Button>
                     )
                   )}
@@ -362,7 +364,7 @@ function VisitsTab({
                   )}
                 </div>
               </div>
-              {v.summary && <p className="mt-2 text-caption text-muted-foreground">{v.summary}</p>}
+              {v.summary && <p className="mt-2 text-meta text-muted-foreground">{v.summary}</p>}
               {v.services.length > 0 && (
                 <ul className="mt-2 flex flex-wrap gap-1.5">
                   {v.services.map((s) => (
@@ -408,18 +410,18 @@ function VisitsTab({
                 </div>
               )}
               {canBill && v.services.length === 0 && v.id === focusVisitId && (
-                <p className="mt-2 text-caption text-muted-foreground">
+                <p className="mt-2 text-meta text-muted-foreground">
                   Add the services you provided, then create the invoice.
                 </p>
               )}
               {v.nextDueOn && (
-                <p className="mt-2 text-caption font-medium text-foreground">
+                <p className="mt-2 text-meta font-semibold text-foreground">
                   Next due: {v.nextDueReason ?? "follow-up"} — {formatDateShort(v.nextDueOn)}
                 </p>
               )}
 
               {draft?.id === v.id && (
-                <div className="mt-3 flex flex-col gap-2 rounded-xl bg-muted p-3">
+                <div className="mt-4 flex flex-col gap-4 border-t border-border pt-4">
                   <Field label="Summary for the owner" hint="This is what gets handed back if you publish it.">
                     {(p) => <Textarea {...p} value={draft.summary} onChange={(e) => setDraft({ ...draft, summary: e.target.value })} />}
                   </Field>
@@ -504,10 +506,10 @@ function AddServiceRow({
           {(p) => <Input {...p} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" />}
         </Field>
         <Button size="sm" variant="secondary" loading={busy} onClick={() => void add()}>
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add
+          Add
         </Button>
       </div>
-      {failed && <ErrorText className="text-caption">{failed}</ErrorText>}
+      {failed && <ErrorText>{failed}</ErrorText>}
     </div>
   )
 }
@@ -533,7 +535,7 @@ function VaccinesTab({
       actions={caps.recordVisits && <Button size="sm" onClick={() => setAdding((v) => !v)}><Syringe className="h-4 w-4" aria-hidden="true" /> Record</Button>}
     >
       {adding && (
-        <div className="mb-3 flex flex-col gap-2 rounded-xl bg-muted p-3">
+        <div className="mb-4 flex flex-col gap-4 border-b border-border pb-4">
           <div className="grid gap-2 sm:grid-cols-2">
             <Field label="Vaccine" required>
               {(p) => <Input {...p} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />}
@@ -583,12 +585,12 @@ function VaccinesTab({
       ) : vaccines.data.length === 0 ? (
         <EmptyState title="No vaccinations recorded here" />
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="divide-y divide-border">
           {vaccines.data.map((v) => (
-            <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3">
+            <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 py-4">
               <div className="min-w-0">
                 <p className="text-meta font-semibold text-foreground">{v.name}</p>
-                <p className="text-caption text-muted-foreground">
+                <p className="text-meta text-muted-foreground">
                   Given {formatDateShort(v.givenOn)}
                   {v.expiresOn ? ` · ${dueLabel(v.expiresOn)}` : ""}
                   {v.product ? ` · ${v.product}` : ""}
@@ -611,7 +613,7 @@ function VaccinesTab({
                     else vaccines.refetch()
                   }}
                 >
-                  <Send className="h-3.5 w-3.5" aria-hidden="true" /> Hand back
+                  Hand back
                 </Button>
               ) : (
                 <Badge variant="neutral" title={isLinked ? "Your role or tier does not allow publishing" : "Not linked to a Pet10x account"}>
@@ -674,8 +676,8 @@ function SharedTab({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-primary-soft p-3">
-        <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
+      <div className="flex flex-wrap items-center gap-2 rounded-lg bg-card p-3 border border-border">
+        <ShieldCheck className="h-4 w-4 text-foreground" aria-hidden="true" />
         <p className="text-caption text-foreground">
           Shared by the owner. This read has been logged.
           {s.expiresAt ? ` Access ends ${formatDateShort(s.expiresAt)}.` : " No end date set."}
@@ -693,7 +695,7 @@ function SharedTab({
               ["Usual vet", health.vet_clinic],
             ].map(([k, v]) => (
               <div key={String(k)}>
-                <dt className="text-caption font-semibold uppercase tracking-wide text-muted-foreground">{k}</dt>
+                <dt className="text-meta text-muted-foreground">{k}</dt>
                 <dd className="text-meta text-foreground">{v ? String(v) : "—"}</dd>
               </div>
             ))}
@@ -706,11 +708,11 @@ function SharedTab({
           {vax.length === 0 ? (
             <EmptyState title="None recorded" />
           ) : (
-            <ul className="flex flex-col gap-1.5">
+            <ul className="divide-y divide-border">
               {vax.map((v, i) => (
-                <li key={i} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2">
-                  <span className="text-meta font-medium text-foreground">{String(v.name)}</span>
-                  <span className="flex items-center gap-2 text-caption text-muted-foreground">
+                <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-4">
+                  <span className="text-body font-semibold text-foreground">{String(v.name)}</span>
+                  <span className="flex items-center gap-3 text-meta text-muted-foreground">
                     {v.expires_on ? dueLabel(String(v.expires_on)) : "No expiry"}
                     <Badge variant={v.provenance === "clinic_confirmed" ? "success" : "neutral"}>
                       {v.provenance === "clinic_confirmed" ? "Vet confirmed" : "Owner reported"}
@@ -725,11 +727,11 @@ function SharedTab({
 
       {s.scopes.includes("other_clinic_records") && (s.data.other_clinic_records ?? []).length > 0 && (
         <SectionCard title="Records from other practices">
-          <ul className="flex flex-col gap-1.5">
+          <ul className="divide-y divide-border">
             {(s.data.other_clinic_records ?? []).map((r, i) => (
-              <li key={i} className="rounded-lg border border-border px-3 py-2">
-                <p className="text-meta font-medium text-foreground">{String(r.title)}</p>
-                <p className="text-caption text-muted-foreground">
+              <li key={i} className="py-4">
+                <p className="text-body font-semibold text-foreground">{String(r.title)}</p>
+                <p className="text-meta text-muted-foreground">
                   {String(r.business)} · {formatDateShort(String(r.published_at))}
                 </p>
               </li>
@@ -767,7 +769,7 @@ function RequestDetailsButton({ patientId, label }: { patientId: string; label: 
   return (
     <>
       <Button size="sm" onClick={() => setOpen(true)}>
-        <Send className="h-3.5 w-3.5" aria-hidden="true" /> {label}
+        {label}
       </Button>
       <Modal
         open={open}
@@ -809,14 +811,14 @@ function RequestDetailsButton({ patientId, label }: { patientId: string; label: 
         }
       >
         {sent ? (
-          <p className="rounded-xl bg-success-soft p-3 text-meta font-medium text-foreground">{sent}</p>
+          <p className="rounded-lg border border-border bg-card p-4 text-meta text-foreground">{sent}</p>
         ) : (
           <div className="flex flex-col gap-3">
-            <fieldset className="rounded-xl border border-border p-3">
-              <legend className="px-1 text-caption font-semibold text-foreground">What are you asking for?</legend>
+            <fieldset>
+              <legend className="mb-2 text-meta font-semibold text-foreground">What are you asking for?</legend>
               <div className="flex flex-col gap-2">
                 {SCOPES.map((sc) => (
-                  <label key={sc.key} className="flex items-start gap-2 text-caption">
+                  <label key={sc.key} className="flex items-start gap-3 text-meta">
                     <input
                       type="checkbox"
                       checked={scopes.includes(sc.key)}
@@ -844,7 +846,7 @@ function RequestDetailsButton({ patientId, label }: { patientId: string; label: 
                 />
               )}
             </Field>
-            {error && <ErrorText className="text-caption font-medium">{error}</ErrorText>}
+            {error && <ErrorText>{error}</ErrorText>}
           </div>
         )}
       </Modal>

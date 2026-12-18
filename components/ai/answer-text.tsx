@@ -39,7 +39,7 @@ export function AnswerText({ text, className = "" }: { text: string; className?:
           return (
             <List
               key={i}
-              className={`flex flex-col gap-1 pl-4 text-body leading-relaxed text-foreground ${
+              className={`flex flex-col gap-1 pl-4 text-body text-foreground ${
                 block.kind === "bullets" ? "list-disc" : "list-decimal"
               }`}
             >
@@ -52,7 +52,7 @@ export function AnswerText({ text, className = "" }: { text: string; className?:
           )
         }
         return (
-          <p key={i} className="text-body leading-relaxed text-foreground">
+          <p key={i} className="text-body text-foreground">
             <Inline text={block.lines.join(" ")} />
           </p>
         )

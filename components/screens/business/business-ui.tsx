@@ -47,7 +47,7 @@ export function TextInput({
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <p className="mb-1.5 text-caption font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mb-1.5 text-meta font-semibold text-foreground">{label}</p>
       {children}
     </div>
   )

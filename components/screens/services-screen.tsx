@@ -3,6 +3,7 @@
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useCallback, useEffect, useRef, useState } from "react"
+import { BusinessImage } from "@/components/business-image"
 import { IOSNavBar } from "@/components/ios-nav-bar"
 import { useNearbyBusinesses, useMyLocation, captureDeviceLocation } from "@/lib/data/business"
 import { toast } from "sonner"
@@ -87,54 +88,58 @@ export function ServicesScreen({ onNavigate }: { onNavigate?: (screen: string, i
       />
 
       <main className="ios-scroll flex-1 pb-24">
-        {/* Location — device GPS only; we never guess from a building */}
-        <div className="px-4 pb-2 pt-1">
-          {origin ? (
-            <div className="flex items-center gap-2 rounded-xl card-raised px-3 py-2.5">
-              <MapPin className="h-4 w-4 flex-shrink-0 text-primary" />
-              <span className="flex-1 truncate text-meta text-foreground">{origin.label}</span>
-              <Button variant="secondary" size="sm" onClick={() => void requestLocation()} disabled={gps}>
-                {gps ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Navigation className="h-3.5 w-3.5" />}
+        {/* One pill holds the two questions this page asks: what, and near
+            where. Location is the device's own; we never guess from a building. */}
+        <div className="px-4 pb-4 pt-1">
+          <div className="flex min-h-15 items-center gap-3 rounded-full border border-input bg-card pl-5 pr-2 focus-within:border-foreground">
+            <Search className="h-5 w-5 flex-shrink-0 text-foreground" />
+            <div className="min-w-0 flex-1 py-2">
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search services…"
+                aria-label="Search services"
+                className="w-full bg-transparent text-body font-semibold text-foreground outline-none placeholder:text-foreground"
+              />
+              {(origin || locLoading) && (
+                <p className="truncate text-caption text-muted-foreground">{origin ? origin.label : "Locating…"}</p>
+              )}
+            </div>
+            {origin && (
+              <button
+                onClick={() => void requestLocation()}
+                disabled={gps}
+                className="flex h-11 flex-shrink-0 items-center gap-1.5 rounded-full border border-border px-4 text-meta font-semibold text-foreground transition-colors hover:bg-muted"
+              >
+                {gps ? <Loader2 className="h-4 w-4 animate-spin" /> : <Navigation className="h-4 w-4" />}
                 Update
-              </Button>
-            </div>
-          ) : locLoading ? (
-            <div className="flex items-center gap-2 rounded-xl card-raised px-3 py-2.5">
-              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-              <span className="text-meta text-muted-foreground">Locating…</span>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-border bg-primary-soft px-3.5 py-3">
-              <p className="flex items-center gap-1.5 text-meta font-semibold text-foreground">
-                <MapPin className="h-4 w-4 text-primary" />{" "}
-                See what&apos;s near you
-              </p>
-              <p className="mt-0.5 text-caption text-muted-foreground">
+              </button>
+            )}
+          </div>
+        </div>
+
+        {!origin && !locLoading && (
+          <div className="mx-4 mb-5 flex items-start gap-3 rounded-lg border border-border bg-card p-4">
+            <MapPin className="mt-0.5 h-5 w-5 flex-shrink-0 text-foreground" />
+            <div className="min-w-0 flex-1">
+              <p className="text-body font-semibold text-foreground">See what&apos;s near you</p>
+              <p className="text-meta text-muted-foreground">
                 {permission === "denied"
                   ? "Location is blocked for this site. Enable it in your browser settings, then tap below."
                   : "Turn on location to sort services by distance and see who covers your area."}
               </p>
-              <Button size="sm" onClick={() => void requestLocation()} disabled={gps} className="mt-2.5">
-                {gps ? <Loader2 className="h-4 w-4 animate-spin" /> : <Navigation className="h-4 w-4" />}
+              <button
+                onClick={() => void requestLocation()}
+                disabled={gps}
+                className="-mb-2 flex min-h-11 items-center gap-2 text-meta font-semibold text-foreground underline underline-offset-4"
+              >
+                {gps && <Loader2 className="h-4 w-4 animate-spin" />}
                 Use my location
-              </Button>
+              </button>
             </div>
-          )}
-        </div>
-
-        {/* Search */}
-        <div className="px-4 pb-3">
-          <div className="flex items-center gap-2 rounded-xl bg-muted px-3 py-2.5">
-            <Search className="h-4 w-4 text-muted-foreground" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search services…"
-              className="flex-1 bg-transparent text-body text-foreground placeholder:text-muted-foreground outline-none"
-            />
           </div>
-        </div>
+        )}
 
         {/* Distance filters — only meaningful once we know where the resident is.
             Two different kinds of control live here: distance is pick-one, and
@@ -143,11 +148,11 @@ export function ServicesScreen({ onNavigate }: { onNavigate?: (screen: string, i
             read as a filter letting you choose two. They are now visually and
             semantically distinct — a segmented control and a switch-style pill. */}
         {origin && (
-          <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
+          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4 pb-5">
             <div
               role="radiogroup"
               aria-label="Maximum distance"
-              className="inline-flex items-center gap-0.5 rounded-xl border border-border bg-muted p-0.5"
+              className="inline-flex flex-shrink-0 items-center rounded-full border border-border bg-card p-1"
             >
               {([null, 2, 5, 10, 25] as const).map((km) => {
                 const active = maxKm === km
@@ -157,9 +162,9 @@ export function ServicesScreen({ onNavigate }: { onNavigate?: (screen: string, i
                     role="radio"
                     aria-checked={active}
                     onClick={() => setMaxKm(km)}
-                    className={`rounded-[10px] px-2.5 py-1 text-caption font-semibold transition-colors ${
+                    className={`whitespace-nowrap rounded-full px-3 py-1.5 text-meta font-semibold transition-colors ${
                       active
-                        ? "bg-primary text-primary-foreground shadow-sm"
+                        ? "bg-foreground text-background"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
@@ -172,10 +177,10 @@ export function ServicesScreen({ onNavigate }: { onNavigate?: (screen: string, i
             <button
               aria-pressed={onlyServing}
               onClick={() => setOnlyServing((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-caption font-semibold transition-colors ${
+              className={`inline-flex min-h-11 flex-shrink-0 items-center gap-1.5 rounded-full border px-4 text-meta font-semibold transition-colors ${
                 onlyServing
-                  ? "border-primary bg-primary-soft text-foreground"
-                  : "border-border text-muted-foreground hover:text-foreground"
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border bg-card text-foreground hover:border-foreground"
               }`}
             >
               <Check className={`h-3.5 w-3.5 transition-opacity ${onlyServing ? "opacity-100" : "opacity-30"}`} />
@@ -191,7 +196,7 @@ export function ServicesScreen({ onNavigate }: { onNavigate?: (screen: string, i
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
             </div>
           ) : filtered.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center">
+            <div className="rounded-lg border border-border bg-card p-8 text-center">
               <Store className="mx-auto h-7 w-7 text-muted-foreground" />
               {hiddenByFilters > 0 ? (
                 <>
@@ -222,55 +227,63 @@ export function ServicesScreen({ onNavigate }: { onNavigate?: (screen: string, i
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((b) => (
-                <button
-                  key={b.id}
-                  onClick={() => onNavigate?.("business-detail", b.id)}
-                  className="flex items-start gap-3 rounded-2xl card-interactive p-3 text-left transition-transform active:scale-[0.98]"
-                >
-                  <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-primary-soft">
-                    <Store className="h-6 w-6 text-primary" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="truncate text-body font-semibold text-foreground">{b.name}</h3>
-                      <Badge variant={b.openNow ? "success" : "neutral"}>{b.openNow ? "Open" : "Closed"}</Badge>
-                    </div>
-                    <p className="mt-0.5 text-caption text-muted-foreground">{b.category}</p>
-                    {(b.address || b.city) && (
-                      <p className="mt-0.5 truncate text-caption text-muted-foreground">
-                        {[b.address, b.city].filter(Boolean).join(", ")}
-                      </p>
-                    )}
-                    {b.servesMe === true && (
-                      <Badge variant="success" className="mt-1">
-                        Serves your area
-                      </Badge>
-                    )}
-                    {b.servesMe === false && (
-                      <Badge variant="neutral" className="mt-1">
-                        Outside their service area
-                      </Badge>
-                    )}
-                    <div className="mt-1.5 flex items-center gap-2.5">
-                      {b.ratingCount > 0 && (
-                        <span className="flex items-center gap-1 text-caption text-foreground">
-                          <Star className="h-3 w-3 fill-primary text-primary" />
-                          {b.ratingAvg.toFixed(1)}
+            <div className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-y-8">
+              {filtered.map((b, i) => {
+                const distance =
+                  b.distanceKm == null
+                    ? null
+                    : b.distanceKm < 1
+                      ? `${Math.round(b.distanceKm * 1000)} m`
+                      : `${b.distanceKm.toFixed(1)} km`
+                return (
+                  /* With a picture the listing leads with it. Without one, a
+                     phone gets a compact row: a screen of large drawings would
+                     be a lot of scrolling for no information. */
+                  <button
+                    key={b.id}
+                    onClick={() => onNavigate?.("business-detail", b.id)}
+                    className={`min-w-0 text-left ${
+                      b.logoUrl ? "block" : "grid grid-cols-[96px_minmax(0,1fr)] items-center gap-4 sm:block"
+                    }`}
+                  >
+                    <BusinessImage
+                      src={b.logoUrl}
+                      category={b.category}
+                      sizes="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw"
+                      priority={i === 0}
+                      className={b.logoUrl ? "aspect-[4/3] w-full" : "aspect-square w-full sm:aspect-[4/3]"}
+                    />
+                    <span className={`block ${b.logoUrl ? "mt-3" : "sm:mt-3"}`}>
+                      <span className="flex items-baseline justify-between gap-3">
+                        <span className="truncate text-body font-semibold text-foreground">{b.name}</span>
+                        {b.ratingCount > 0 && (
+                          <span className="flex flex-shrink-0 items-center gap-1 text-meta text-foreground">
+                            <Star className="h-3.5 w-3.5 translate-y-px fill-current" aria-hidden="true" />
+                            {`${b.ratingAvg.toFixed(1)} (${b.ratingCount})`}
+                          </span>
+                        )}
+                      </span>
+                      <span className="block truncate text-meta text-muted-foreground">
+                        {[b.category, distance ? `${distance} away` : null, b.priceRange].filter(Boolean).join(" · ")}
+                      </span>
+                      {(b.address || b.city) && (
+                        <span className="block truncate text-meta text-muted-foreground">
+                          {[b.address, b.city].filter(Boolean).join(", ")}
                         </span>
                       )}
-                      {b.distanceKm != null && (
-                        <span className="flex items-center gap-1 text-caption text-muted-foreground">
-                          <MapPin className="h-3 w-3" />
-                          {b.distanceKm < 1 ? `${Math.round(b.distanceKm * 1000)} m` : `${b.distanceKm.toFixed(1)} km`}
-                        </span>
-                      )}
-                      {b.priceRange && <span className="text-caption text-muted-foreground">{b.priceRange}</span>}
-                    </div>
-                  </div>
-                </button>
-              ))}
+                      <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <Badge variant={b.openNow ? "success" : "neutral"} dot className={b.openNow ? "" : "gap-1.5 bg-transparent px-0"}>
+                          {b.openNow ? "Open" : "Closed"}
+                        </Badge>
+                        {b.servesMe === true && <span className="text-caption text-muted-foreground">Serves your area</span>}
+                        {b.servesMe === false && (
+                          <span className="text-caption text-muted-foreground">Outside their service area</span>
+                        )}
+                      </span>
+                    </span>
+                  </button>
+                )
+              })}
             </div>
           )}
         </section>

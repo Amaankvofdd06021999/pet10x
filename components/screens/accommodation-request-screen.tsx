@@ -27,6 +27,8 @@ import { Button } from "@/components/ui/button"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { isDirty } from "@/lib/unsaved"
 import { useUnsavedGuard } from "@/components/use-unsaved-guard"
+import Image from "next/image"
+import { Badge } from "@/components/ui/badge"
 import { IOSNavBar } from "@/components/ios-nav-bar"
 import { NavBackButton } from "@/components/nav-back-button"
 import { toast } from "sonner"
@@ -54,7 +56,16 @@ import {
   type AccommodationType,
   type DocKind,
 } from "@/lib/data/accommodations"
-import { Accessibility, Building2, Heart, Loader2, Paperclip, Shield, Trash2 } from "lucide-react"
+import { FileText, Heart, Loader2, Shield, Trash2 } from "lucide-react"
+
+const STATUS_VARIANT: Record<AccommodationRequestView["status"], "idle" | "warning" | "success" | "danger"> = {
+  draft: "idle",
+  pending: "warning",
+  approved: "success",
+  denied: "danger",
+  info_requested: "warning",
+  withdrawn: "idle",
+}
 
 /** What an `<input type="file">` will offer. Mirrors the bucket's allow-list. */
 const ACCEPT = "application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
@@ -91,12 +102,10 @@ export function AccommodationRequestScreen({
              helps, not a form that would be refused by `accom_resident_insert`
              (which requires `is_resident_of(building_id)` — an APPROVED link
              and a non-suspended profile). */
-          <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary-soft">
-              <Building2 className="h-6 w-6 text-primary" />
-            </div>
-            <h3 className="mt-4 text-body font-semibold text-foreground">Join your building first</h3>
-            <p className="mx-auto mt-1 max-w-[22rem] break-words text-meta leading-relaxed text-muted-foreground">
+          <div className="rounded-lg border border-border bg-card p-8 text-center">
+            <Image src="/site/role1.webp" alt="" width={96} height={96} className="mx-auto h-24 w-24 object-contain" />
+            <h3 className="mt-2 text-title text-foreground">Join your building first</h3>
+            <p className="mx-auto mt-1 max-w-[22rem] break-words text-meta text-muted-foreground">
               An accommodation request goes to the managers of the building you live in, so your membership has
               to be approved before you can file one.
             </p>
@@ -165,40 +174,41 @@ function RequestList({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-8">
       <section>
-        <h2 className="mb-2 text-meta font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 className="mb-3 text-title text-foreground">
           Your requests
         </h2>
         {requests.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-border bg-card p-5 text-center text-meta text-muted-foreground">
+          <p className="rounded-lg border border-border bg-card p-5 text-body text-muted-foreground">
             You haven&apos;t asked {buildingName} for an accommodation yet.
           </p>
         ) : (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-3">
             {requests.map((r) => (
               <button
                 key={r.id}
                 onClick={() => onOpen(r.id)}
-                className="w-full rounded-xl card-raised p-3 text-left active:bg-muted"
+                className="w-full rounded-lg card-interactive p-4 text-left"
               >
-                <div className="flex items-start gap-3">
-                  <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary-soft">
+                <div className="flex items-start gap-4">
+                  <span className="mt-0.5 flex-shrink-0">
                     {r.type === "esa" ? (
-                      <Heart className="h-5 w-5 text-primary" />
+                      <Heart className="h-5 w-5 text-foreground" />
                     ) : (
-                      <Shield className="h-5 w-5 text-primary" />
+                      <Shield className="h-5 w-5 text-foreground" />
                     )}
-                  </div>
+                  </span>
                   <div className="min-w-0 flex-1">
                     <p className="break-words text-body font-semibold text-foreground">
                       {ACCOMMODATION_TYPE_LABEL[r.type]}
                     </p>
-                    <p className="break-words text-caption text-muted-foreground">
-                      {STATUS_LABEL[r.status]}
-                      {r.submittedAt ? ` · sent ${shortDate(r.submittedAt)}` : ""}
-                      {r.petName ? ` · ${r.petName}` : ""}
-                    </p>
+                    {(r.submittedAt || r.petName) && (
+                      <p className="break-words text-meta text-muted-foreground">
+                        {[r.petName, r.submittedAt ? `sent ${shortDate(r.submittedAt)}` : null].filter(Boolean).join(", ")}
+                      </p>
+                    )}
+                    <Badge variant={STATUS_VARIANT[r.status]} className="mt-1">{STATUS_LABEL[r.status]}</Badge>
                     {r.decisionNote && (
                       <p className="mt-1 whitespace-pre-wrap break-words text-caption text-foreground">
                         {r.decisionNote}
@@ -213,20 +223,20 @@ function RequestList({
       </section>
 
       <section>
-        <h2 className="mb-2 text-meta font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 className="mb-3 text-title text-foreground">
           New request
         </h2>
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
           <TypeButton
             disabled={creating}
-            icon={<Heart className="h-5 w-5 text-primary" />}
+            icon={<Heart className="h-5 w-5 text-foreground" />}
             title="Emotional support animal"
             subtitle="You will be asked for a letter from your provider."
             onClick={() => void startRequest("esa")}
           />
           <TypeButton
             disabled={creating}
-            icon={<Shield className="h-5 w-5 text-primary" />}
+            icon={<Shield className="h-5 w-5 text-foreground" />}
             title="Service animal"
             subtitle="You will be asked for the provider's licence."
             onClick={() => void startRequest("service_animal")}
@@ -254,12 +264,12 @@ function TypeButton({
     <button
       onClick={onClick}
       disabled={disabled}
-      className="flex w-full items-start gap-3 rounded-xl card-raised p-3 text-left active:bg-muted disabled:opacity-60"
+      className="flex w-full items-start gap-4 rounded-lg card-interactive p-4 text-left disabled:opacity-60"
     >
-      <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary-soft">{icon}</div>
+      <span className="mt-0.5 flex-shrink-0">{icon}</span>
       <div className="min-w-0">
         <p className="break-words text-body font-semibold text-foreground">{title}</p>
-        <p className="break-words text-caption text-muted-foreground">{subtitle}</p>
+        <p className="break-words text-meta text-muted-foreground">{subtitle}</p>
       </div>
     </button>
   )
@@ -364,31 +374,26 @@ function RequestEditor({
   const kinds: DocKind[] = [...REQUIRED_KINDS[request.type], ...OPTIONAL_KINDS[request.type]]
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-8">
       <button
         onClick={() => {
           void confirmLeave().then((ok) => {
             if (ok) onClose()
           })
         }}
-        className="self-start text-body font-semibold text-foreground"
+        className="-mb-5 -mt-2 flex min-h-11 items-center self-start text-meta font-semibold text-foreground underline underline-offset-4"
       >
         All requests
       </button>
 
-      <div className="rounded-xl card-raised p-3">
-        <div className="flex items-center gap-2">
-          <Accessibility className="h-4 w-4 flex-shrink-0 text-primary" />
-          <p className="break-words text-body font-semibold text-foreground">
-            {ACCOMMODATION_TYPE_LABEL[request.type]}
-          </p>
-        </div>
-        <p className="mt-0.5 break-words text-caption text-muted-foreground">
-          {STATUS_LABEL[request.status]}
-          {request.submittedAt ? ` · sent ${shortDate(request.submittedAt)}` : ""}
-        </p>
+      <div>
+        <Badge variant={STATUS_VARIANT[request.status]}>{STATUS_LABEL[request.status]}</Badge>
+        <h2 className="mt-1 break-words text-display text-foreground">{ACCOMMODATION_TYPE_LABEL[request.type]}</h2>
+        {request.submittedAt && (
+          <p className="mt-1 text-body text-muted-foreground">{`Sent ${shortDate(request.submittedAt)}`}</p>
+        )}
         {request.decisionNote && (
-          <p className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-muted p-2 text-caption text-foreground">
+          <p className="mt-4 whitespace-pre-wrap break-words rounded-lg border border-border bg-card p-4 text-body text-foreground">
             {request.decisionNote}
           </p>
         )}
@@ -407,7 +412,7 @@ function RequestEditor({
           <h2 className="mb-1 text-meta font-semibold text-foreground">What you told your building</h2>
         )}
         {editable && (
-          <p className="mb-1.5 break-words text-caption text-muted-foreground">
+          <p className="mb-1.5 break-words text-meta text-muted-foreground">
             Your building manager will read this. Write it in your own words — there is no form to fill in and
             nothing you have to name.
           </p>
@@ -418,7 +423,7 @@ function RequestEditor({
             value={desc}
             onChange={(e) => setDesc(e.target.value)}
             rows={5}
-            className="w-full rounded-xl border border-border bg-card p-3 text-body text-foreground"
+            className="w-full rounded-md border border-input bg-card px-3.5 py-3 text-body text-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
           />
         ) : (
           /* Once it is decided this is a RECORD, not a field. A disabled
@@ -427,7 +432,7 @@ function RequestEditor({
              clipped out of the page's flow, which is the shape of the defect
              Phase 6 shipped. Prose with `break-words` shows all of it and wraps
              an unbroken token; `pre-wrap` alone wraps only at spaces. */
-          <p className="w-full whitespace-pre-wrap break-words rounded-xl border border-border bg-card p-3 text-body text-foreground">
+          <p className="w-full whitespace-pre-wrap break-words text-body text-muted-foreground">
             {desc}
           </p>
         )}
@@ -439,7 +444,7 @@ function RequestEditor({
             <label htmlFor="accom-pet" className="mb-1 block text-meta font-semibold text-foreground">
               Which animal? (optional)
             </label>
-            <p className="mb-1.5 break-words text-caption text-muted-foreground">
+            <p className="mb-1.5 break-words text-meta text-muted-foreground">
               An animal you have not registered yet is exactly what a request may be about, so this can be
               left blank.
             </p>
@@ -447,7 +452,7 @@ function RequestEditor({
               id="accom-pet"
               value={petId ?? ""}
               onChange={(e) => setPetId(e.target.value || null)}
-              className="w-full rounded-xl border border-border bg-card p-3 text-body text-foreground"
+              className="w-full rounded-md border border-input bg-card px-3.5 py-3 text-body text-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
             >
               <option value="">Not one of my registered pets</option>
               {pets.map((pet) => (
@@ -468,8 +473,8 @@ function RequestEditor({
       </section>
 
       <section>
-        <h2 className="mb-2 text-meta font-semibold uppercase tracking-wide text-muted-foreground">Documents</h2>
-        <div className="flex flex-col gap-2">
+        <h2 className="mb-3 text-title text-foreground">Documents</h2>
+        <div className="flex flex-col gap-3">
           {kinds.map((kind) => (
             <DocumentRow
               key={kind}
@@ -485,11 +490,11 @@ function RequestEditor({
       </section>
 
       {editable && (
-        <section className="flex flex-col gap-2">
+        <section className="flex flex-col gap-3">
           {missing.length > 0 && (
             /* A plain sentence naming what is still missing, never a silent
                no-op on a disabled button. */
-            <p className="break-words text-caption text-muted-foreground">
+            <p className="break-words text-meta text-muted-foreground">
               Still needed before you can send this: {missing.join(", ")}.
             </p>
           )}
@@ -506,7 +511,7 @@ function RequestEditor({
       )}
 
       {(editable || request.status === "pending") && (
-        <Button variant="secondary" onClick={() => void withdraw()} disabled={busy} className="w-full">
+        <Button variant="link" onClick={() => void withdraw()} disabled={busy} className="self-start">
           Withdraw this request
         </Button>
       )}
@@ -561,21 +566,21 @@ function DocumentRow({
   }
 
   return (
-    <div className="rounded-xl card-raised p-3">
-      <div className="flex items-start gap-3">
-        <Paperclip className="mt-0.5 h-4 w-4 flex-shrink-0 text-muted-foreground" />
+    <div className="rounded-lg border border-border bg-card p-4">
+      <div className="flex items-start gap-4">
+        <FileText className="mt-0.5 h-5 w-5 flex-shrink-0 text-foreground" />
         <div className="min-w-0 flex-1">
-          <p className="break-words text-meta font-semibold text-foreground">
+          <p className="break-words text-body font-semibold text-foreground">
             {DOC_KIND_LABEL[kind]}
             {required ? "" : " (optional)"}
           </p>
           {doc ? (
-            <p className="break-words text-caption text-muted-foreground">
+            <p className="break-words text-meta text-muted-foreground">
               {doc.label ?? "Attached"} &middot; {fileSize(doc.sizeBytes)}
               {doc.verified ? " · verified" : doc.status === "rejected" ? " · rejected" : ""}
             </p>
           ) : (
-            <p className="text-caption text-muted-foreground">Nothing attached yet</p>
+            <p className="text-meta text-muted-foreground">Nothing attached yet</p>
           )}
         </div>
         {doc && editable && (
@@ -583,22 +588,22 @@ function DocumentRow({
             onClick={() => void remove()}
             disabled={busy}
             aria-label={`Remove ${DOC_KIND_LABEL[kind]}`}
-            className="flex-shrink-0 rounded-lg p-1.5 text-destructive active:bg-muted disabled:opacity-60"
+            className="-mr-2 -mt-2 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-foreground hover:bg-muted disabled:opacity-60"
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash2 className="h-5 w-5" />
           </button>
         )}
       </div>
       {editable && (
-        <div className="mt-2">
+        <div className="mt-3 pl-9">
           {/* The label's `htmlFor` and the input's `id` must match exactly.
               Phase 5 shipped an id containing a space, which binds to nothing
               and leaves a control with no accessible name. */}
           <label
             htmlFor={inputId}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-muted px-3 py-1.5 text-caption font-semibold text-foreground"
+            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-5 text-meta font-semibold text-foreground hover:bg-muted"
           >
-            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
             {doc ? "Replace file" : "Choose a file"}
           </label>
           <input

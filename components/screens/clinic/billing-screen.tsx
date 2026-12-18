@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { Receipt, Plus, Ban } from "lucide-react"
+import { Receipt, Ban } from "lucide-react"
 import type { ClinicMembership } from "@/lib/data/clinic/context"
 import {
   useInvoices, setInvoiceStatus, recordPayment, voidInvoice, usePaymentsSince, invoiceFromVisit,
@@ -26,7 +26,7 @@ import { Field } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { SegmentedTabs } from "@/components/ui/segmented-tabs"
 import { Toolbar } from "@/components/ui/toolbar"
-import { StatTile } from "@/components/ui/stat-tile"
+import { StatStrip, StatTile } from "@/components/ui/stat-tile"
 import { ErrorText } from "@/components/ui/error-text"
 
 const ACTION_LABEL: Record<InvoiceAction, string> = {
@@ -149,8 +149,8 @@ export function ClinicBillingScreen({
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="flex flex-col gap-8">
+      <StatStrip>
         <StatTile label="Outstanding" value={formatMoney(outstanding)} tone={outstanding > 0 ? "warn" : "good"} />
         <TakenTodayTile
           totals={takenToday}
@@ -160,7 +160,7 @@ export function ClinicBillingScreen({
         />
         <StatTile label="Open invoices" value={invoicesForView(invoices.data, "open").length} />
         <StatTile label="Estimates" value={invoicesForView(invoices.data, "estimates").length} />
-      </div>
+      </StatStrip>
 
       <Toolbar>
         <SegmentedTabs
@@ -175,7 +175,7 @@ export function ClinicBillingScreen({
         />
         <div className="ml-auto">
           <Button size="sm" onClick={() => setNewOpen(true)}>
-            <Plus className="h-4 w-4" aria-hidden="true" /> New invoice
+            New invoice
           </Button>
         </div>
       </Toolbar>
@@ -192,22 +192,22 @@ export function ClinicBillingScreen({
         />
       ) : (
         <SectionCard>
-          <ul className="flex flex-col gap-2">
+          <ul className="divide-y divide-border">
             {rows.map((i) => (
-              <li key={i.id} className="rounded-xl border border-border p-3">
+              <li key={i.id} className="py-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => setOpenId(i.id)}
                     className="min-w-0 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <p className="flex flex-wrap items-center gap-2 text-meta font-semibold text-foreground">
+                    <p className="flex flex-wrap items-center gap-2 text-body font-semibold text-foreground">
                       {i.patientName} · {i.customerName}
                       <StatusPill bill={i} />
                       {i.kind === "estimate" && <Badge variant="info">Estimate</Badge>}
                       {i.ownerApprovedAt && <Badge variant="success">Owner approved</Badge>}
                     </p>
-                    <p className="text-caption text-muted-foreground">
+                    <p className="text-meta text-muted-foreground">
                       {formatDateShort(i.issuedOn ?? i.createdAt)} · {i.lines.length} line
                       {i.lines.length === 1 ? "" : "s"}
                       {isPartlyPaid(i) ? ` · ${formatMoney(i.paidCents, i.currency)} paid, ${formatMoney(remainingCents(i), i.currency)} left` : ""}
@@ -262,15 +262,15 @@ export function ClinicBillingScreen({
                     ? convertedTotalNote(converted.estimateTotalCents, openBill.totalCents, openBill.currency)
                     : null
                 return note ? (
-                  <p role="status" className="rounded-lg bg-warning-soft px-2.5 py-1.5 text-caption font-medium text-foreground">
+                  <p role="status" className="rounded-lg border border-border bg-card p-4 text-meta text-foreground">
                     {note}
                   </p>
                 ) : null
               })()}
               {openBill.lines.length === 0 ? (
-                <p className="text-caption text-muted-foreground">No lines on this bill.</p>
+                <p className="text-meta text-muted-foreground">No lines on this bill.</p>
               ) : (
-                <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
+                <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
                   {openBill.lines.map((l) => (
                     <li key={l.id} className="flex items-center justify-between gap-2 px-3 py-2 text-meta">
                       <span className="text-foreground">
@@ -289,15 +289,15 @@ export function ClinicBillingScreen({
                 <span className="tabular-nums">{formatMoney(openBill.totalCents, openBill.currency)}</span>
               </p>
               {isPartlyPaid(openBill) && (
-                <p className="text-caption text-muted-foreground">{paymentProgress(openBill)}</p>
+                <p className="text-meta text-muted-foreground">{paymentProgress(openBill)}</p>
               )}
               {shortPaidNote(openBill) && (
-                <p className="text-caption text-muted-foreground">{shortPaidNote(openBill)}</p>
+                <p className="text-meta text-muted-foreground">{shortPaidNote(openBill)}</p>
               )}
               {openBill.payments.length > 0 && (
                 <div className="flex flex-col gap-1.5">
                   <p className="text-caption font-semibold text-foreground">Payments</p>
-                  <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
+                  <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
                     {paymentRows(openBill.payments, clinic.timezone, openBill.currency).map((p) => (
                       <li key={p.id} className="flex items-center justify-between gap-2 px-3 py-2 text-meta">
                         <span className="text-foreground">
@@ -310,12 +310,12 @@ export function ClinicBillingScreen({
                 </div>
               )}
               {openBill.status === "declined" && (
-                <p className="text-caption text-muted-foreground">
+                <p className="text-meta text-muted-foreground">
                   The owner declined this estimate. Write a new one if the plan changes.
                 </p>
               )}
               {openBill.status === "draft" && (
-                <p className="text-caption text-muted-foreground">
+                <p className="text-meta text-muted-foreground">
                   Only you can see a draft. Send it and the owner gets it in their app.
                 </p>
               )}
@@ -537,7 +537,7 @@ function PaymentModal({
             ))}
           </div>
           {errors.method && (
-            <ErrorText className="text-caption font-medium">{errors.method}</ErrorText>
+            <ErrorText>{errors.method}</ErrorText>
           )}
         </div>
       </div>
@@ -603,14 +603,14 @@ function NewInvoiceModal({
             detail="Record a visit and add its services from the patient's chart, then bill it here."
           />
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="divide-y divide-border">
             {list.map((v) => (
-              <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3">
+              <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 py-4">
                 <div className="min-w-0">
-                  <p className="text-meta font-semibold text-foreground">
+                  <p className="text-body font-semibold text-foreground">
                     {v.patientName} · {v.customerName}
                   </p>
-                  <p className="text-caption text-muted-foreground">
+                  <p className="text-meta text-muted-foreground">
                     {v.reason ?? "Visit"} · {formatDateShort(v.visitedOn)} · {v.serviceCount} service
                     {v.serviceCount === 1 ? "" : "s"} · {formatMoney(v.totalCents)}
                   </p>
@@ -622,7 +622,7 @@ function NewInvoiceModal({
             ))}
           </ul>
         )}
-        {error && <ErrorText className="text-caption">{error}</ErrorText>}
+        {error && <ErrorText>{error}</ErrorText>}
       </div>
     </Modal>
   )

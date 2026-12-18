@@ -2,6 +2,8 @@
 
 import { Input } from "@/components/ui/input"
 import { useMemo, useState } from "react"
+import { ChoiceChip } from "@/components/ui/choice-chip"
+import { SegmentedTabs } from "@/components/ui/segmented-tabs"
 import { IOSNavBar } from "@/components/ios-nav-bar"
 import { AlertTriangle, Inbox, Loader2, Search } from "lucide-react"
 import { useIncidents, isOpenIncident, INCIDENT_TYPE_LABEL, type IncidentStatus } from "@/lib/data/incidents"
@@ -95,29 +97,18 @@ export function ManagerIncidentsScreen() {
       />
 
       <div className="sticky top-16 z-30 bg-background px-4 pb-3">
-        <div className="mb-2.5 flex gap-1 rounded-xl bg-muted p-1" role="tablist" aria-label="Report source">
-          {(
-            [
-              { id: "building", label: "Building reports" },
-              { id: "municipal", label: "Municipal" },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.id}
-              role="tab"
-              aria-selected={source === t.id}
-              onClick={() => setSource(t.id)}
-              className={`flex-1 rounded-lg py-1.5 text-meta font-semibold transition-colors ${
-                source === t.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedTabs
+          label="Report source"
+          active={source}
+          onChange={setSource}
+          tabs={[
+            { id: "building", label: "Building reports" },
+            { id: "municipal", label: "Municipal" },
+          ]}
+        />
         {source === "building" && (
           <>
-            <div className="relative mb-2.5">
+            <div className="relative mb-3 mt-4">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={q}
@@ -127,18 +118,11 @@ export function ManagerIncidentsScreen() {
                 className="pl-9"
               />
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
               {FILTERS.map((f) => (
-                <button
-                  key={f.id}
-                  onClick={() => setFilter(f.id)}
-                  className={`rounded-full px-3 py-1.5 text-caption font-semibold transition-all ${
-                    filter === f.id ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
-                  }`}
-                >
-                  {f.label}
-                  <span className="ml-1 opacity-70">({counts[f.id] ?? 0})</span>
-                </button>
+                <ChoiceChip key={f.id} selected={filter === f.id} onClick={() => setFilter(f.id)}>
+                  {f.label} ({counts[f.id] ?? 0})
+                </ChoiceChip>
               ))}
             </div>
           </>
@@ -154,25 +138,23 @@ export function ManagerIncidentsScreen() {
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         ) : visible.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border bg-card p-8 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary-soft">
-              {incidents.length === 0 ? (
-                <Inbox className="h-6 w-6 text-primary" />
+          <div className="rounded-lg border border-border bg-card p-8 text-center">
+            {incidents.length === 0 ? (
+                <Inbox className="h-6 w-6 text-foreground" />
               ) : (
-                <AlertTriangle className="h-6 w-6 text-primary" />
+                <AlertTriangle className="mx-auto h-7 w-7 text-foreground" />
               )}
-            </div>
-            <h3 className="mt-4 text-body font-semibold text-foreground">
+            <h3 className="mt-3 text-title text-foreground">
               {incidents.length === 0 ? "No reports yet" : "Nothing matches"}
             </h3>
-            <p className="mx-auto mt-1 max-w-[24rem] text-meta leading-relaxed text-muted-foreground">
+            <p className="mx-auto mt-1 max-w-[24rem] text-meta text-muted-foreground">
               {incidents.length === 0
                 ? "Reports filed by residents, or by anyone with your building code, land here."
                 : "Try a different filter or search term."}
             </p>
           </div>
         ) : (
-          <div className="grid gap-2.5 lg:grid-cols-2 lg:items-start">
+          <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
             {visible.map((incident) => (
               <IncidentCard
                 key={incident.id}

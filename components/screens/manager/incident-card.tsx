@@ -6,16 +6,7 @@ import { canOptimize } from "@/lib/image-src"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Camera,
-  CheckCircle2,
-  Clock,
-  Gavel,
-  MapPin,
-  PawPrint,
-  UserX,
-  XCircle,
-} from "lucide-react"
+import { MapPin, PawPrint } from "lucide-react"
 import {
   setIncidentStatus,
   escalateIncident,
@@ -59,12 +50,12 @@ export function locationLabel(location: string): string {
  * `database.types.ts` -> this map is missing a key. Until 2026-08-23 it was a
  * hand-written union with the same six members, and this comment claimed a
  * guarantee that stopped at the hand. */
-const INCIDENT_STATUS_BADGE: Record<IncidentStatus, "neutral" | "brand" | "success" | "warning" | "danger" | "info"> = {
+const INCIDENT_STATUS_BADGE: Record<IncidentStatus, "idle" | "brand" | "success" | "warning" | "danger" | "info"> = {
   submitted: "danger",
-  triaged: "brand",
+  triaged: "info",
   investigating: "warning",
-  linked_to_violation: "brand",
-  dismissed: "neutral",
+  linked_to_violation: "info",
+  dismissed: "idle",
   resolved: "success",
 }
 
@@ -106,24 +97,18 @@ export function IncidentCard({
   }
 
   return (
-    <div className="rounded-lg card-raised p-4">
+    <div className="rounded-lg border border-border bg-card p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-body font-semibold text-foreground">
-              {INCIDENT_TYPE_LABEL[incident.type]}
-            </h3>
-            <Badge variant={INCIDENT_STATUS_BADGE[incident.status] ?? "neutral"}>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <Badge variant={INCIDENT_STATUS_BADGE[incident.status] ?? "idle"}>
               {INCIDENT_STATUS_LABEL[incident.status]}
             </Badge>
-            {incident.isAnonymous && (
-              <span className="flex items-center gap-1 text-caption text-muted-foreground">
-                <UserX className="h-3 w-3" /> Anonymous
-              </span>
-            )}
+            {incident.isAnonymous && <span className="text-meta text-muted-foreground">Anonymous</span>}
           </div>
-          {buildingName && <p className="mt-1 text-caption font-semibold text-muted-foreground">{buildingName}</p>}
-          <p className="mt-1.5 text-meta leading-relaxed text-muted-foreground">{incident.description}</p>
+          <h3 className="mt-0.5 text-title text-foreground">{INCIDENT_TYPE_LABEL[incident.type]}</h3>
+          {buildingName && <p className="text-meta text-muted-foreground">{buildingName}</p>}
+          <p className="mt-1.5 text-body text-foreground">{incident.description}</p>
 
           {/* What the reporter photographed. Most reports carry nothing, so this
               renders only when there is something to show — an empty state here
@@ -131,9 +116,8 @@ export function IncidentCard({
               photos we couldn't sign says so instead of going quiet, because a
               silent strip and an empty one would otherwise read the same. */}
           {incident.evidenceCount > 0 && (
-            <div className="mt-2.5">
-              <p className="flex items-center gap-1 text-caption font-semibold text-muted-foreground">
-                <Camera className="h-3 w-3" />
+            <div className="mt-4">
+              <p className="text-meta text-muted-foreground">
                 {incident.evidenceUrls.length === 0
                   ? `${incident.evidenceCount} photo${incident.evidenceCount === 1 ? "" : "s"} attached — couldn't load ${incident.evidenceCount === 1 ? "it" : "them"} just now`
                   : `${incident.evidenceUrls.length} photo${incident.evidenceUrls.length === 1 ? "" : "s"} from the reporter`}
@@ -146,13 +130,13 @@ export function IncidentCard({
                     target="_blank"
                     rel="noopener noreferrer"
                     title="Open full size"
-                    className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg bg-muted"
+                    className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-md bg-muted"
                   >
                     <Image
                       src={url}
                       alt={`Evidence photo ${i + 1} of ${incident.evidenceUrls.length}`}
                       fill
-                      sizes="64px"
+                      sizes="80px"
                       className="object-cover"
                       // Private evidence: a resized copy would sit in the server's image
                       // cache after the signed link expires. Serve the original.
@@ -170,8 +154,8 @@ export function IncidentCard({
               means knocking on a door. The identification is the reporter's
               guess, so it is labelled as one rather than stated as fact. */}
           {incident.petId && (
-            <div className="mt-2.5 flex items-center gap-2.5 rounded-xl card-inset p-2.5">
-              <span className="relative h-11 w-11 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
+            <div className="mt-4 flex items-center gap-3 border-t border-border pt-4">
+              <span className="relative h-11 w-11 flex-shrink-0 overflow-hidden rounded-full bg-muted">
                 {incident.petPhotoUrl ? (
                   <Image src={incident.petPhotoUrl} alt="" fill sizes="44px" className="object-cover" unoptimized={!canOptimize(incident.petPhotoUrl)} />
                 ) : (
@@ -181,13 +165,13 @@ export function IncidentCard({
                 )}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-meta font-semibold text-foreground">
+                <p className="truncate text-body font-semibold text-foreground">
                   {incident.petName}
                   {incident.petBreed ? (
                     <span className="font-normal text-muted-foreground"> · {incident.petBreed}</span>
                   ) : null}
                 </p>
-                <p className="truncate text-caption text-muted-foreground">
+                <p className="truncate text-meta text-muted-foreground">
                   {[incident.petUnit && `Unit ${incident.petUnit}`, incident.petOwnerName]
                     .filter(Boolean)
                     .join(" · ") || "Owner not on file"}
@@ -199,7 +183,7 @@ export function IncidentCard({
             </div>
           )}
 
-          <p className="mt-1.5 text-caption text-muted-foreground">
+          <p className="mt-3 text-meta text-muted-foreground">
             {incident.reference && <span className="font-mono">{incident.reference}</span>}
             {incident.location && (
               <>
@@ -217,7 +201,7 @@ export function IncidentCard({
               </>
             )}
             {incident.unitInvolved && <> &middot; Unit {incident.unitInvolved}</>}
-            {incident.buildingName && <> &middot; {incident.buildingName}</>}
+            {!buildingName && incident.buildingName && <> &middot; {incident.buildingName}</>}
             {" · "}
             {new Date(incident.createdAt).toLocaleDateString()}
           </p>
@@ -225,10 +209,9 @@ export function IncidentCard({
       </div>
 
       {open && (
-        <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
+        <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
           {incident.status === "submitted" && (
             <Button size="sm" variant="secondary" loading={busy} onClick={() => move("triaged", "Acknowledged")}>
-              {!busy && <CheckCircle2 className="h-3.5 w-3.5" />}
               Acknowledge
             </Button>
           )}
@@ -239,17 +222,17 @@ export function IncidentCard({
               disabled={busy}
               onClick={() => move("investigating", "Marked as investigating")}
             >
-              <Clock className="h-3.5 w-3.5 text-warning" /> Investigate
+              Investigate
             </Button>
           )}
           <Button size="sm" variant="secondary" disabled={busy} onClick={escalate}>
-            <Gavel className="h-3.5 w-3.5 text-destructive" /> Escalate to violation
+            Escalate to violation
           </Button>
           <Button size="sm" disabled={busy} onClick={() => move("resolved", "Marked resolved")}>
-            <CheckCircle2 className="h-3.5 w-3.5" /> Resolve
+            Resolve
           </Button>
           <Button size="sm" variant="quiet" disabled={busy} onClick={() => move("dismissed", "Dismissed")}>
-            <XCircle className="h-3.5 w-3.5" /> Dismiss
+            Dismiss
           </Button>
         </div>
       )}

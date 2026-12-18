@@ -2,8 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import Image from "next/image"
 import { ArrowUpRight } from "lucide-react"
-import { LandingNav } from "@/components/landing/landing-nav"
-import { SiteFooter } from "@/components/landing/site-footer"
+import { SiteChrome } from "@/components/site/site-shell"
 import { ARTICLES } from "@/lib/landing-content"
 
 export const metadata: Metadata = {
@@ -13,9 +12,8 @@ export const metadata: Metadata = {
 
 export default function JournalPage() {
   return (
-    <div className="min-h-dvh bg-card text-foreground">
-      <LandingNav />
-      <main className="px-5 pb-24 pt-32 sm:px-8 md:pt-44 lg:pt-36">
+    <SiteChrome>
+      <main className="px-5 pb-24 pt-14 sm:px-8 sm:pt-20">
         <div className="mx-auto max-w-7xl">
           <p className="flex items-center gap-2.5 text-caption font-medium uppercase tracking-[0.12em]">
             <span className="h-1.5 w-1.5 rounded-full bg-primary" />
@@ -69,7 +67,6 @@ export default function JournalPage() {
           </div>
         </div>
       </main>
-      <SiteFooter />
-    </div>
+    </SiteChrome>
   )
 }

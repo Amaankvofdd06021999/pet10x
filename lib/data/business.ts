@@ -294,6 +294,7 @@ export interface NearbyBusiness {
    * radius. Null when either side has no coordinates — unknown, so never hidden.
    */
   servesMe: boolean | null
+  logoUrl: string | null
 }
 
 /** Does this business's service radius cover the given distance? */
@@ -317,7 +318,7 @@ export function useNearbyBusinesses(origin: { lat: number; lng: number } | null)
     const { data: rows, error: err } = await supabase
       .from("businesses")
       .select(
-        "id, name, category, description, price_range, is_open, rating_avg, rating_count, latitude, longitude, tags, hours, address, city, region, postal_code, service_radius_m",
+        "id, name, category, description, price_range, is_open, rating_avg, rating_count, latitude, longitude, tags, hours, address, city, region, postal_code, service_radius_m, logo_url",
       )
       .eq("is_verified", true)
     if (err) {
@@ -355,6 +356,7 @@ export function useNearbyBusinesses(origin: { lat: number; lng: number } | null)
         longitude: r.longitude,
         serviceRadiusM: r.service_radius_m,
         servesMe: servesDistance(distanceKm, r.service_radius_m),
+        logoUrl: r.logo_url,
       }
     })
     mapped.sort((a, b) => {
@@ -400,7 +402,7 @@ export function usePublicBusiness(businessId?: string) {
     const { data: r, error: err } = await supabase
       .from("businesses")
       .select(
-        "id, name, category, description, price_range, is_open, rating_avg, rating_count, latitude, longitude, tags, hours, address, city, region, postal_code, service_radius_m, business_kind, contact_phone, contact_email",
+        "id, name, category, description, price_range, is_open, rating_avg, rating_count, latitude, longitude, tags, hours, address, city, region, postal_code, service_radius_m, logo_url, business_kind, contact_phone, contact_email",
       )
       .eq("id", businessId)
       .maybeSingle()
@@ -431,6 +433,7 @@ export function usePublicBusiness(businessId?: string) {
         longitude: r.longitude,
         serviceRadiusM: r.service_radius_m,
         servesMe: null,
+        logoUrl: r.logo_url,
         businessKind: r.business_kind,
         contactPhone: r.contact_phone,
         contactEmail: r.contact_email,

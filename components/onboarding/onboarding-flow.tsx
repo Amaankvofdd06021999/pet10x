@@ -1,6 +1,9 @@
 "use client"
 
 import { ErrorText } from "@/components/ui/error-text"
+import Image from "next/image"
+import { AuthShell } from "@/components/auth/auth-shell"
+import { BrandLogo } from "@/components/brand-logo"
 import { Button } from "@/components/ui/button"
 import { useId, useRef, useState } from "react"
 import { useAuth } from "@/lib/auth-context"
@@ -14,19 +17,7 @@ import { userError } from "@/lib/user-error"
 import { SpeciesTiles } from "@/components/screens/pet/species-tiles"
 import { RequiredTag } from "@/components/screens/pet/required-tag"
 import { toast } from "sonner"
-import {
-  PawPrint,
-  Building2,
-  ArrowLeft,
-  KeyRound,
-  Loader2,
-  CheckCircle2,
-  Share2,
-  Sparkles,
-  ImagePlus,
-  Dog,
-  Cat,
-} from "lucide-react"
+import { PawPrint, Building2, ArrowLeft, Loader2, ImagePlus, Dog, Cat } from "lucide-react"
 import { historyStateWithout } from "@/lib/history-state"
 
 /* "unit" sits between code and linked: the manager needs a unit to place the
@@ -202,7 +193,8 @@ export function OnboardingFlow() {
   const otherPersona = personas.find((p) => p !== "pet-owner")
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background px-6 pt-[env(safe-area-inset-top,56px)] pb-[env(safe-area-inset-bottom,32px)]">
+    <AuthShell>
+      <div className="flex flex-1 flex-col pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] lg:flex-none">
       {otherPersona && (
         <button
           onClick={() => setActivePersona(otherPersona)}
@@ -216,16 +208,14 @@ export function OnboardingFlow() {
       {/* Intro */}
       {step === "intro" && (
         <div className="flex flex-1 flex-col">
-          <div className="mt-6 flex h-16 w-16 items-center justify-center rounded-[18px] bg-primary">
-            <PawPrint className="h-8 w-8 text-primary-foreground" strokeWidth={2.5} />
-          </div>
-          <h1 className="mt-6 text-[26px] font-semibold leading-tight text-foreground">Welcome, {firstName} 👋</h1>
+          <BrandLogo className="mt-2 h-11 self-start" />
+          <h1 className="mt-6 text-display text-foreground">Welcome, {firstName} 👋</h1>
           {/* The strata question is gone. Most people arriving here were
               handed a code by their building and have no idea whether that
               counts as "managing pets, registration, rules or compliance" —
               the question asked them to classify their landlord. The code is
               the thing they physically have. */}
-          <p className="mt-2 text-body leading-relaxed text-muted-foreground">
+          <p className="mt-2 text-body text-muted-foreground">
             If your property management uses Pet10x, they&apos;ve given you a building code. Enter it and
             we&apos;ll ask them to add you. Then you&apos;ll tell us about your pet.
           </p>
@@ -233,27 +223,23 @@ export function OnboardingFlow() {
           <div className="mt-8 flex flex-col gap-3">
             <button
               onClick={() => goTo("code")}
-              className="flex items-center gap-3 rounded-2xl card-interactive p-4 text-left transition-transform active:scale-[0.98]"
+              className="flex items-center gap-4 rounded-lg card-interactive p-5 text-left"
             >
-              <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-primary-soft">
-                <Building2 className="h-5 w-5 text-primary" />
-              </div>
               <div className="flex-1">
                 <p className="text-body font-semibold text-foreground">I have a Pet10x code</p>
                 <p className="text-meta text-muted-foreground">From my building or property management</p>
               </div>
+              <Image src="/site/desk-3.webp" alt="" width={64} height={64} className="h-16 w-16 flex-shrink-0 object-contain" />
             </button>
             <button
               onClick={() => goTo("standalone")}
-              className="flex items-center gap-3 rounded-2xl card-interactive p-4 text-left transition-transform active:scale-[0.98]"
+              className="flex items-center gap-4 rounded-lg card-interactive p-5 text-left"
             >
-              <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-primary-soft">
-                <PawPrint className="h-5 w-5 text-primary" />
-              </div>
               <div className="flex-1">
                 <p className="text-body font-semibold text-foreground">I don&apos;t have a code</p>
                 <p className="text-meta text-muted-foreground">Just here for my pet — skip building setup</p>
               </div>
+              <Image src="/site/desk-1.webp" alt="" width={64} height={64} className="h-16 w-16 flex-shrink-0 object-contain" />
             </button>
           </div>
         </div>
@@ -262,23 +248,22 @@ export function OnboardingFlow() {
       {/* Building code */}
       {step === "code" && (
         <div className="flex flex-1 flex-col">
-          <button onClick={() => goTo("intro")} className="-ml-1 flex w-fit items-center gap-1 text-foreground" aria-label="Back">
-            <ArrowLeft className="h-5 w-5" />
-            <span className="text-body">Back</span>
-          </button>
-          <div className="mt-6 flex h-16 w-16 items-center justify-center rounded-[18px] bg-info-soft">
-            <Building2 className="h-8 w-8 text-info" />
-          </div>
-          <h1 className="mt-6 text-heading font-semibold text-foreground">Enter your building code</h1>
-          <p className="mt-2 text-body leading-relaxed text-muted-foreground">
+          <Button type="button" variant="quiet" size="icon" onClick={() => goTo("intro")} className="-ml-2 self-start" aria-label="Back">
+            <ArrowLeft className="h-5 w-5 text-foreground" />
+          </Button>
+          <h1 className="mt-3 text-display text-foreground">Enter your building code</h1>
+          <p className="mt-2 text-body text-muted-foreground">
             Your property management shares this code. Entering it sends them a request to add you — your
             pets stay yours either way.
           </p>
 
           <div className="mt-6">
-            <div className="relative">
-              <KeyRound className="absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-muted-foreground" />
+            <label htmlFor="onboarding-code" className="mb-1.5 block text-meta font-semibold text-foreground">
+              Building code
+            </label>
+            <div>
               <input
+                id="onboarding-code"
                 type="text"
                 value={code}
                 onChange={(e) => {
@@ -290,7 +275,7 @@ export function OnboardingFlow() {
                 autoComplete="off"
                 maxLength={12}
                 onKeyDown={(e) => e.key === "Enter" && linkBuilding()}
-                className="w-full rounded-xl border border-input bg-card py-3 pl-11 pr-4 text-title font-mono font-semibold tracking-widest text-foreground placeholder:font-normal placeholder:tracking-normal placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring"
+                className="w-full rounded-md border border-input bg-card px-3.5 py-3 text-body font-semibold tracking-widest text-foreground placeholder:font-normal placeholder:tracking-normal placeholder:text-muted-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
               />
             </div>
             {error && <ErrorText className="mt-1.5 text-meta">{error}</ErrorText>}
@@ -300,7 +285,7 @@ export function OnboardingFlow() {
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             Request to join
           </Button>
-          <button onClick={() => goTo("standalone")} className="mt-3 text-center text-meta font-medium text-muted-foreground">
+          <button onClick={() => goTo("standalone")} className="mt-1 flex min-h-11 items-center self-center text-meta font-semibold text-foreground underline underline-offset-4">
             I don&apos;t have a code
           </button>
         </div>
@@ -309,25 +294,21 @@ export function OnboardingFlow() {
       {/* Unit */}
       {step === "unit" && (
         <div className="flex flex-1 flex-col">
-          <button
-            onClick={() => goTo("code")}
-            className="-ml-1 flex w-fit items-center gap-1 text-foreground"
-            aria-label="Back"
-          >
-            <ArrowLeft className="h-5 w-5" />
-            <span className="text-body">Back</span>
-          </button>
-          <div className="mt-6 flex h-16 w-16 items-center justify-center rounded-[18px] bg-primary-soft">
-            <KeyRound className="h-8 w-8 text-primary" />
-          </div>
-          <h1 className="mt-6 text-heading font-semibold text-foreground">Which unit are you in?</h1>
-          <p className="mt-2 text-body leading-relaxed text-muted-foreground">
+          <Button type="button" variant="quiet" size="icon" onClick={() => goTo("code")} className="-ml-2 self-start" aria-label="Back">
+            <ArrowLeft className="h-5 w-5 text-foreground" />
+          </Button>
+          <h1 className="mt-3 text-display text-foreground">Which unit are you in?</h1>
+          <p className="mt-2 text-body text-muted-foreground">
             <span className="font-semibold text-foreground">{linkedBuilding}</span> needs this to place you on
             their register.
           </p>
 
           <div className="mt-6">
+            <label htmlFor="onboarding-unit" className="mb-1.5 block text-meta font-semibold text-foreground">
+              Unit
+            </label>
             <input
+              id="onboarding-unit"
               type="text"
               value={unit}
               onChange={(e) => {
@@ -337,7 +318,7 @@ export function OnboardingFlow() {
               placeholder="e.g. 2104"
               autoFocus
               onKeyDown={(e) => e.key === "Enter" && saveUnitAndContinue()}
-              className="w-full rounded-xl border border-input bg-card px-4 py-3 text-title font-semibold text-foreground placeholder:font-normal placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring"
+              className="w-full rounded-md border border-input bg-card px-3.5 py-3 text-body text-foreground placeholder:font-normal placeholder:text-muted-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
             />
             {error && <ErrorText className="mt-1.5 text-meta">{error}</ErrorText>}
           </div>
@@ -348,7 +329,7 @@ export function OnboardingFlow() {
           </Button>
           <button
             onClick={() => goTo("linked")}
-            className="mt-3 text-center text-meta font-medium text-muted-foreground"
+            className="mt-1 flex min-h-11 items-center self-center text-meta font-semibold text-foreground underline underline-offset-4"
           >
             I don&apos;t know it yet
           </button>
@@ -358,11 +339,11 @@ export function OnboardingFlow() {
       {/* Linked (pending) */}
       {step === "linked" && (
         <div className="flex flex-1 flex-col items-center justify-center text-center">
-          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-success-soft">
-            <CheckCircle2 className="h-10 w-10 text-success" />
-          </div>
-          <h1 className="mt-6 text-heading font-semibold text-foreground">Request sent</h1>
-          <p className="mt-2 max-w-sm text-body leading-relaxed text-muted-foreground">
+          <span className="flex h-40 w-40 items-center justify-center rounded-full border border-border bg-card">
+            <Image src="/site/desk-3.webp" alt="" width={120} height={120} />
+          </span>
+          <h1 className="mt-6 text-display text-foreground">Request sent</h1>
+          <p className="mt-2 max-w-sm text-body text-muted-foreground">
             We&apos;ve asked <span className="font-semibold text-foreground">{linkedBuilding}</span>{" "}
             to add you. You&apos;ll be notified once approved. Next, tell us about your pet.
           </p>
@@ -375,34 +356,30 @@ export function OnboardingFlow() {
       {/* Standalone */}
       {step === "standalone" && (
         <div className="flex flex-1 flex-col">
-          <button onClick={() => goTo("intro")} className="-ml-1 flex w-fit items-center gap-1 text-foreground" aria-label="Back">
-            <ArrowLeft className="h-5 w-5" />
-            <span className="text-body">Back</span>
-          </button>
-          <div className="mt-6 flex h-16 w-16 items-center justify-center rounded-[18px] bg-primary-soft">
-            <Sparkles className="h-8 w-8 text-primary" />
-          </div>
-          <h1 className="mt-6 text-heading font-semibold text-foreground">You&apos;re all set</h1>
-          <p className="mt-2 text-body leading-relaxed text-muted-foreground">
+          <Button type="button" variant="quiet" size="icon" onClick={() => goTo("intro")} className="-ml-2 self-start" aria-label="Back">
+            <ArrowLeft className="h-5 w-5 text-foreground" />
+          </Button>
+          <h1 className="mt-3 text-display text-foreground">You&apos;re all set</h1>
+          <p className="mt-2 text-body text-muted-foreground">
             Track your pet&apos;s food, medicine and care, set reminders, and explore the community — no building needed. You
             can link a building anytime from your profile.
           </p>
 
-          <div className="mt-7 rounded-2xl card-raised p-4">
+          <div className="mt-7 rounded-lg border border-border bg-card p-5">
             <div className="flex items-center gap-2">
-              <Building2 className="h-4.5 w-4.5 text-info" />
+              <Building2 className="h-5 w-5 text-foreground" />
               <p className="text-body font-semibold text-foreground">Does your building manage pets?</p>
             </div>
-            <p className="mt-1 text-meta leading-relaxed text-muted-foreground">
+            <p className="mt-1 text-meta text-muted-foreground">
               Invite your property management to Pet10x — they can run registration, compliance and incident reporting for the
               whole building.
             </p>
             <Button variant="secondary" onClick={shareApp} className="mt-3">
-              <Share2 className="h-4 w-4" /> Share with my management
+              Share with my management
             </Button>
           </div>
 
-          <div className="mt-auto pt-8">
+          <div className="mt-auto pt-8 lg:mt-0">
             <Button size="lg" onClick={() => goTo("pet")} className="w-full">
               Continue
             </Button>
@@ -415,25 +392,23 @@ export function OnboardingFlow() {
           last step of signing up into a form. */}
       {shownStep === "pet" && (
         <div className="flex flex-1 flex-col">
-          <h1 className="mt-6 text-heading font-semibold text-foreground">Tell us about your pet</h1>
-          <p className="mt-2 text-body leading-relaxed text-muted-foreground">
+          <h1 className="mt-3 text-display text-foreground">Tell us about your pet</h1>
+          <p className="mt-2 text-body text-muted-foreground">
             A name and what kind of pet. You can add the rest later.
           </p>
 
-          <button
-            type="button"
-            onClick={() => photoInput.current?.click()}
-            className="mx-auto mt-6 flex h-24 w-24 flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl border-2 border-dashed border-border bg-card transition-colors hover:bg-muted"
-          >
-            {photoPreview ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={photoPreview} alt="Pet preview" className="h-full w-full object-cover" />
-            ) : (
-              <>
-                <ImagePlus className="h-6 w-6 text-muted-foreground" />
-                <span className="text-caption text-muted-foreground">Add photo</span>
-              </>
-            )}
+          <button type="button" onClick={() => photoInput.current?.click()} className="mt-6 flex items-center gap-5">
+            <span className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border border-border bg-card">
+              {photoPreview ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={photoPreview} alt="Pet preview" className="h-full w-full object-cover" />
+              ) : (
+                <ImagePlus className="h-6 w-6 text-foreground" />
+              )}
+            </span>
+            <span className="rounded-full border border-border bg-card px-5 py-2.5 text-meta font-semibold text-foreground">
+              {photoPreview ? "Change photo" : "Add photo"}
+            </span>
           </button>
           <input
             ref={photoInput}
@@ -449,7 +424,7 @@ export function OnboardingFlow() {
 
           <label
             htmlFor={petNameId}
-            className="mb-2 mt-6 flex items-center gap-1.5 text-meta font-semibold uppercase tracking-wide text-muted-foreground"
+            className="mb-2 mt-6 flex items-center gap-1.5 text-meta font-semibold text-foreground"
           >
             Name <RequiredTag />
           </label>
@@ -462,10 +437,10 @@ export function OnboardingFlow() {
               setError(null)
             }}
             placeholder="e.g. Max"
-            className="mb-5 w-full rounded-xl border border-input bg-card px-4 py-3 text-title text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring"
+            className="mb-5 w-full rounded-md border border-input bg-card px-3.5 py-3 text-body text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
           />
 
-          <p className="mb-2 flex items-center gap-1.5 text-meta font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="mb-2 flex items-center gap-1.5 text-meta font-semibold text-foreground">
             Species <RequiredTag />
           </p>
           <SpeciesTiles
@@ -482,7 +457,7 @@ export function OnboardingFlow() {
             </ErrorText>
           )}
 
-          <div className="mt-auto pt-8">
+          <div className="mt-auto pt-8 lg:mt-0">
             <Button
               size="lg"
               onClick={savePet}
@@ -495,7 +470,7 @@ export function OnboardingFlow() {
             <button
               onClick={finish}
               disabled={loading}
-              className="mt-3 w-full text-center text-meta font-medium text-muted-foreground"
+              className="mt-1 flex min-h-11 items-center self-center text-meta font-semibold text-foreground underline underline-offset-4 mx-auto"
             >
               Skip for now
             </button>
@@ -506,7 +481,8 @@ export function OnboardingFlow() {
       {shownStep === "done" && donePet && (
         <PetAdded pet={donePet} busy={loading} error={error} onDoItNow={finishAt} onLater={finish} />
       )}
-    </div>
+      </div>
+    </AuthShell>
   )
 }
 
@@ -546,27 +522,18 @@ function PetAdded({
 
   return (
     <div className="flex flex-1 flex-col">
-      <div className="mt-6 flex h-16 w-16 items-center justify-center rounded-[18px] bg-success-soft">
-        <CheckCircle2 className="h-8 w-8 text-success" />
-      </div>
-      <h1 className="mt-6 text-heading font-semibold text-foreground">{pet.name} is on Pet10x</h1>
+      {pet.photo ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={pet.photo} alt="" className="aspect-square w-full rounded-lg object-cover lg:aspect-[4/3]" />
+      ) : (
+        <span className="mt-8 flex h-40 w-40 items-center justify-center self-center rounded-full border border-border bg-card">
+          <Icon className="h-14 w-14 text-foreground" />
+        </span>
+      )}
+      <h1 className="mt-6 text-display text-foreground">{pet.name} is on Pet10x</h1>
+      <p className="mt-1 text-body text-muted-foreground">{speciesLabel(pet.species)}</p>
 
-      <div className="mt-6 flex items-center gap-3 rounded-2xl card-raised p-4">
-        <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary-soft">
-          {pet.photo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={pet.photo} alt="" className="h-full w-full object-cover" />
-          ) : (
-            <Icon className="h-6 w-6 text-primary" />
-          )}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-title font-semibold text-foreground">{pet.name}</p>
-          <p className="text-meta text-muted-foreground">{speciesLabel(pet.species)}</p>
-        </div>
-      </div>
-
-      <div className="mt-auto pt-8">
+      <div className="mt-auto pt-8 lg:mt-0">
         {error && (
           <ErrorText className="mb-3 text-meta">
             {error}
@@ -582,15 +549,15 @@ function PetAdded({
             <button
               onClick={onLater}
               disabled={busy}
-              className="mt-3 w-full text-center text-meta font-medium text-muted-foreground"
+              className="mt-1 flex min-h-11 items-center self-center text-meta font-semibold text-foreground underline underline-offset-4 mx-auto"
             >
               Later
             </button>
           </>
         ) : next ? (
           <>
-            <p className="text-meta font-semibold uppercase tracking-wide text-muted-foreground">Next step</p>
-            <p className="mt-1 text-title font-semibold text-foreground">{next.label}</p>
+            <p className="text-meta text-muted-foreground">Next step</p>
+            <p className="font-headline text-title font-semibold text-foreground">{next.label}</p>
             <Button size="lg" onClick={() => onDoItNow(next.target)} disabled={busy} className="mt-4 w-full">
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}
               Do it now
@@ -598,7 +565,7 @@ function PetAdded({
             <button
               onClick={onLater}
               disabled={busy}
-              className="mt-3 w-full text-center text-meta font-medium text-muted-foreground"
+              className="mt-1 flex min-h-11 items-center self-center text-meta font-semibold text-foreground underline underline-offset-4 mx-auto"
             >
               Later
             </button>

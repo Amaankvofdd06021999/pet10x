@@ -30,8 +30,8 @@ export default function PrivacyPage() {
           Pet10x is a pet governance and community service for residential buildings, operated by Park10x Services
           Inc. in British Columbia, Canada. This policy explains what personal information Pet10x collects, why, who
           can see it, how long it is kept, and how to see, export or delete it. It is written for Canada&apos;s{" "}
-          <em>Personal Information Protection and Electronic Documents Act</em> (PIPEDA) and British Columbia&apos;s{" "}
-          <em>Personal Information Protection Act</em> (PIPA).
+          <em>Personal Information Protection and Electronic Documents Act</em>{" "}(PIPEDA) and British Columbia&apos;s{" "}
+          <em>Personal Information Protection Act</em>{" "}(PIPA).
         </p>
       }
     >
@@ -124,16 +124,16 @@ export default function PrivacyPage() {
       <LegalSection title="Who can see it">
         <LegalList>
           <li>
-            <strong>Building managers</strong> of a building you link to can see your name, unit, your pets and their
+            <strong>Building managers</strong>{" "}of a building you link to can see your name, unit, your pets and their
             records, incident reports and bylaw cases involving you or your pets, and accommodation requests you send
             them with their documents. They cannot see your AI assistant conversations.
           </li>
           <li>
-            <strong>Your neighbours</strong> in a linked building can see what you post to its community: posts,
+            <strong>Your neighbours</strong>{" "}in a linked building can see what you post to its community: posts,
             comments, photos, lost-and-found notices and events.
           </li>
           <li>
-            <strong>Vets and clinics you share with.</strong> When you share a pet&apos;s records with a verified
+            <strong>Vets and clinics you share with.</strong>{" "}When you share a pet&apos;s records with a verified
             clinic, its clinical staff can read what you shared until you stop sharing, and the clinic can send
             records back to your pet&apos;s profile. In an emergency a verified clinic can open a limited emergency
             view of a pet — name, species, breed, sex, age, colour, weight, allergies, conditions, medications and
@@ -141,15 +141,15 @@ export default function PrivacyPage() {
             straight away.
           </li>
           <li>
-            <strong>Businesses you book</strong> see your name and the booking details you give them.
+            <strong>Businesses you book</strong>{" "}see your name and the booking details you give them.
           </li>
           <li>
-            <strong>First responders</strong> with a valid emergency QR code issued by your building see, for each
+            <strong>First responders</strong>{" "}with a valid emergency QR code issued by your building see, for each
             unit, the pets&apos; names, species, whether they are home, handling notes and one emergency phone
             number. They do not see your name or your pets&apos; medical history. Each view is logged.
           </li>
           <li>
-            <strong>Pet10x administrators</strong> can access data to operate the service, verify businesses and
+            <strong>Pet10x administrators</strong>{" "}can access data to operate the service, verify businesses and
             respond to support requests.
           </li>
           <li>Anyone we are legally required to disclose information to.</li>
@@ -159,10 +159,10 @@ export default function PrivacyPage() {
       <LegalSection title="Service providers">
         <p>We use these providers to run Pet10x. They process information on our behalf and only for that purpose:</p>
         <LegalList>
-          <li><strong>Supabase</strong> — database, sign-in and file storage.</li>
-          <li><strong>Vercel</strong> — website hosting and anonymous page-view analytics.</li>
-          <li><strong>Resend</strong> — sending email.</li>
-          <li><strong>Groq</strong> — running the AI assistant&apos;s language and image models.</li>
+          <li><strong>Supabase</strong>{" "}— database, sign-in and file storage.</li>
+          <li><strong>Vercel</strong>{" "}— website hosting and anonymous page-view analytics.</li>
+          <li><strong>Resend</strong>{" "}— sending email.</li>
+          <li><strong>Groq</strong>{" "}— running the AI assistant&apos;s language and image models.</li>
         </LegalList>
         <p>Some of these providers store or process information outside British Columbia and outside Canada, including in the United States, where it may be subject to the laws of that country.</p>
       </LegalSection>
@@ -170,32 +170,32 @@ export default function PrivacyPage() {
       <LegalSection title="How long we keep it">
         <LegalList>
           <li>
-            <strong>AI assistant photos</strong> are deleted automatically 7 days after they are attached, and at
+            <strong>AI assistant photos</strong>{" "}are deleted automatically 7 days after they are attached, and at
             once if you delete the conversation. Deleting a conversation deletes its messages and its title; we keep
             only the fact that a conversation was started, and when, for usage counts.
           </li>
           <li>
-            <strong>Incident evidence</strong> uploaded for a report that is never submitted is deleted after 24
+            <strong>Incident evidence</strong>{" "}uploaded for a report that is never submitted is deleted after 24
             hours. Evidence on a submitted report is kept with the report as part of the building&apos;s record.
           </li>
           <li>
-            <strong>Accommodation documents</strong> attached to a request that is never sent are deleted after 24
+            <strong>Accommodation documents</strong>{" "}attached to a request that is never sent are deleted after 24
             hours. Once a request is decided or withdrawn, the document file is deleted 400 days later; the record
             that a document was provided and checked is kept.
           </li>
-          <li><strong>Unverified sign-ups</strong> stop working when the 15-minute code expires, and are deleted by a daily sweep.</li>
+          <li><strong>Unverified sign-ups</strong>{" "}stop working when the 15-minute code expires, and are deleted by a daily sweep.</li>
           <li>Everything else is kept while your account is open, and removed when you delete it.</li>
         </LegalList>
       </LegalSection>
 
       <LegalSection title="Your choices: export and delete">
         <p>
-          <strong>Export.</strong> In the app, go to Profile &rsaquo; Privacy &amp; data &rsaquo; Export my data to
+          <strong>Export.</strong>{" "}In the app, go to Profile &rsaquo; Privacy &amp; data &rsaquo; Export my data to
           download a file with your profile, your pets (including removed pets) with their vaccinations, documents
           and emergency contacts, your care log and your building links. For anything not in the file, email us.
         </p>
         <p>
-          <strong>Delete.</strong> Profile &rsaquo; Privacy &amp; data &rsaquo; Delete account removes your account,
+          <strong>Delete.</strong>{" "}Profile &rsaquo; Privacy &amp; data &rsaquo; Delete account removes your account,
           your pets and their records, any business you own, your building links, and the files you uploaded: pet
           photos and documents, your profile photo, accommodation documents, community images and incident
           evidence. Records other people rely on — a closed bylaw case or fine, an incident report you filed, a

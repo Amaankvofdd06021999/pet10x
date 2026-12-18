@@ -508,6 +508,8 @@ export interface Registration {
   resident: string
   species: Species
   name: string
+  /** A link the browser can load, or null when the pet has no photo. */
+  photo: string | null
   breed: string
   weight: string
   age: string

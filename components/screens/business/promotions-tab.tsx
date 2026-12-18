@@ -20,7 +20,7 @@ import { SectionCard } from "@/components/ui/section-card"
 import { Spinner } from "@/components/ui/spinner"
 import { EmptyState } from "@/components/ui/empty"
 import { TextInput, Field } from "./business-ui"
-import { Megaphone, Plus, Trash2, Building2, Users, Dog, Cat } from "lucide-react"
+import { Megaphone, Trash2, Building2, Users, Dog, Cat } from "lucide-react"
 
 const KINDS: CampaignKind[] = ["community_sponsored", "directory_featured", "banner"]
 
@@ -77,21 +77,21 @@ export function PromotionsTab({ business }: { business: MyBusiness }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-9">
       <SectionCard
         title="Campaigns"
         actions={
-          <Button size="sm" onClick={() => setCreating((v) => !v)}>
-            <Plus className="h-3.5 w-3.5" /> {creating ? "Close" : "New campaign"}
+          <Button variant={creating ? "secondary" : "primary"} onClick={() => setCreating((v) => !v)}>
+            {creating ? "Close" : "New campaign"}
           </Button>
         }
       >
-        <p className="mb-3 text-caption text-muted-foreground">
+        <p className="mb-3 text-meta text-muted-foreground">
           Sponsor a specific building&apos;s community feed — an audience of verified, local pet owners.
         </p>
 
         {creating && (
-          <div className="mb-4 flex flex-col gap-3 rounded-xl border border-border bg-background p-3.5">
+          <div className="mb-4 flex max-w-xl flex-col gap-5 border-t border-border pt-5">
             <Field label="Placement">
               <NativeSelect
                 value={kind}
@@ -121,15 +121,15 @@ export function PromotionsTab({ business }: { business: MyBusiness }) {
                 </NativeSelect>
                 {/* Aggregate reach only — never a resident list */}
                 {target && (
-                  <div className="mt-2 flex flex-wrap items-center gap-3 rounded-lg bg-primary-soft px-3 py-2 text-caption text-foreground">
+                  <div className="mt-2 flex flex-wrap items-center gap-3 text-meta text-foreground">
                     <span className="inline-flex items-center gap-1">
-                      <Users className="h-3.5 w-3.5 text-primary" /> {target.petOwners} pet owners
+                      <Users className="h-3.5 w-3.5 text-foreground" /> {target.petOwners} pet owners
                     </span>
                     <span className="inline-flex items-center gap-1">
-                      <Dog className="h-3.5 w-3.5 text-primary" /> {target.dogs} dogs
+                      <Dog className="h-3.5 w-3.5 text-foreground" /> {target.dogs} dogs
                     </span>
                     <span className="inline-flex items-center gap-1">
-                      <Cat className="h-3.5 w-3.5 text-primary" /> {target.cats} cats
+                      <Cat className="h-3.5 w-3.5 text-foreground" /> {target.cats} cats
                     </span>
                   </div>
                 )}
@@ -145,7 +145,7 @@ export function PromotionsTab({ business }: { business: MyBusiness }) {
             </Field>
 
             {/* Said before the button, so nobody wonders what launching costs. */}
-            <p className="text-caption font-semibold text-foreground">Free during beta</p>
+            <p className="text-meta font-semibold text-foreground">Free during beta</p>
             <Button
               onClick={create}
               loading={busy}
@@ -155,7 +155,7 @@ export function PromotionsTab({ business }: { business: MyBusiness }) {
               Launch campaign
             </Button>
             {launchBlock && (
-              <p id="launch-block" className="-mt-1 text-center text-caption text-muted-foreground">
+              <p id="launch-block" className="-mt-2 text-meta text-muted-foreground">
                 {launchBlock}
               </p>
             )}
@@ -167,15 +167,13 @@ export function PromotionsTab({ business }: { business: MyBusiness }) {
         ) : campaigns.length === 0 ? (
           <EmptyState icon={<Megaphone className="h-8 w-8" />} title="No campaigns yet" detail="Sponsor a building to reach its pet owners." />
         ) : (
-          <div className="space-y-2">
+          <div className="divide-y divide-border">
             {campaigns.map((c) => (
-              <div key={c.id} className="flex items-center gap-3 rounded-xl border border-border bg-background p-3">
-                <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-primary-soft">
-                  {c.buildingId ? <Building2 className="h-4 w-4 text-primary" /> : <Megaphone className="h-4 w-4 text-primary" />}
-                </span>
+              <div key={c.id} className="flex items-center gap-3 py-4">
+                <span className="flex-shrink-0">{c.buildingId ? <Building2 className="h-5 w-5 text-foreground" /> : <Megaphone className="h-5 w-5 text-foreground" />}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-meta font-semibold text-foreground">{CAMPAIGN_LABEL[c.kind]}</p>
-                  <p className="truncate text-caption text-muted-foreground">
+                  <p className="text-body font-semibold text-foreground">{CAMPAIGN_LABEL[c.kind]}</p>
+                  <p className="text-meta text-muted-foreground">
                     {c.buildingId ? nameFor(c.buildingId) : c.radiusM ? `${Math.round(c.radiusM / 1000)} km radius` : "Everywhere"}
                     {c.endsAt ? ` · until ${new Date(c.endsAt).toLocaleDateString()}` : ""}
                   </p>
@@ -190,7 +188,7 @@ export function PromotionsTab({ business }: { business: MyBusiness }) {
                   onClick={() => setDeletingId(c.id)}
                   aria-label={`Delete ${CAMPAIGN_LABEL[c.kind]} campaign`}
                 >
-                  <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                  <Trash2 className="h-4 w-4 text-destructive" />
                 </Button>
               </div>
             ))}
@@ -209,29 +207,29 @@ export function PromotionsTab({ business }: { business: MyBusiness }) {
       />
 
       <SectionCard title="Reachable audience">
-        <p className="mb-3 text-caption text-muted-foreground">
+        <p className="mb-3 text-meta text-muted-foreground">
           Aggregate counts only — Pet10x never exposes resident identities to businesses.
         </p>
         <div className="overflow-x-auto">
           <table className="w-full text-meta">
             <thead>
-              <tr className="border-b border-border text-left text-caption uppercase tracking-wide text-muted-foreground">
-                <th className="py-2 pr-3 font-semibold">Building</th>
-                <th className="py-2 pr-3 text-right font-semibold">Pet owners</th>
-                <th className="py-2 pr-3 text-right font-semibold">Dogs</th>
-                <th className="py-2 text-right font-semibold">Cats</th>
+              <tr className="border-b border-border text-left text-caption text-muted-foreground">
+                <th className="py-2 pr-3 font-medium">Building</th>
+                <th className="py-3 pr-3 text-right font-medium">Pet owners</th>
+                <th className="py-3 pr-3 text-right font-medium">Dogs</th>
+                <th className="py-3 text-right font-medium">Cats</th>
               </tr>
             </thead>
             <tbody>
               {buildings.map((b) => (
                 <tr key={b.id} className="border-b border-border last:border-0">
-                  <td className="py-2 pr-3 font-medium text-foreground">
+                  <td className="py-3.5 pr-3 font-medium text-foreground">
                     {b.name}
                     {b.city ? <span className="ml-1 text-caption text-muted-foreground">{b.city}</span> : null}
                   </td>
-                  <td className="py-2 pr-3 text-right tabular-nums">{b.petOwners}</td>
-                  <td className="py-2 pr-3 text-right tabular-nums text-muted-foreground">{b.dogs}</td>
-                  <td className="py-2 text-right tabular-nums text-muted-foreground">{b.cats}</td>
+                  <td className="py-3.5 pr-3 text-right tabular-nums">{b.petOwners}</td>
+                  <td className="py-3.5 pr-3 text-right tabular-nums text-muted-foreground">{b.dogs}</td>
+                  <td className="py-3.5 text-right tabular-nums text-muted-foreground">{b.cats}</td>
                 </tr>
               ))}
             </tbody>

@@ -7,6 +7,9 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { DialogDescription, DialogLayer, DialogTitle } from "@/components/ui/dialog"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { BusinessImage } from "@/components/business-image"
+import { NavBackButton } from "@/components/nav-back-button"
+import { SegmentedTabs } from "@/components/ui/segmented-tabs"
 import { IOSNavBar } from "@/components/ios-nav-bar"
 import {
   useMyBookings,
@@ -20,16 +23,16 @@ import { formatPrice } from "@/lib/data/business"
 import { bookingContactState } from "@/lib/data/business-contact"
 import { userError } from "@/lib/user-error"
 import { ContactLinks } from "@/components/screens/shared/contact-links"
-import { ArrowLeft, CalendarDays, Loader2, Star, Store, Inbox } from "lucide-react"
+import { Loader2, Star, Inbox } from "lucide-react"
 
-const STATUS_VARIANT: Record<BookingStatus, "warning" | "brand" | "info" | "success" | "danger" | "neutral"> = {
+const STATUS_VARIANT: Record<BookingStatus, "warning" | "brand" | "info" | "success" | "danger" | "idle"> = {
   requested: "warning",
-  confirmed: "brand",
+  confirmed: "success",
   in_progress: "info",
   completed: "success",
   paid: "success",
   declined: "danger",
-  cancelled: "neutral",
+  cancelled: "idle",
 }
 
 const STATUS_HINT: Partial<Record<BookingStatus, string>> = {
@@ -40,8 +43,16 @@ const STATUS_HINT: Partial<Record<BookingStatus, string>> = {
   paid: "Paid",
 }
 
+const TEXT_ACTION =
+  "-my-2 flex min-h-11 items-center text-meta font-semibold text-foreground underline underline-offset-4 disabled:opacity-60"
+
+/** Still to happen: not finished, not called off. */
+const isUpcoming = (s: BookingStatus) => s === "requested" || s === "confirmed" || s === "in_progress"
+
 export function MyBookingsScreen({ onBack }: { onBack: () => void }) {
   const { data: bookings, isLoading, refetch } = useMyBookings()
+  const [tab, setTab] = useState<"upcoming" | "past">("upcoming")
+  const shown = bookings.filter((b) => isUpcoming(b.status) === (tab === "upcoming"))
   const [busy, setBusy] = useState<string | null>(null)
   const [reviewing, setReviewing] = useState<CustomerBooking | null>(null)
   const [cancelling, setCancelling] = useState<CustomerBooking | null>(null)
@@ -75,11 +86,7 @@ export function MyBookingsScreen({ onBack }: { onBack: () => void }) {
       <IOSNavBar
         title="My bookings"
         largeTitle={false}
-        leftAction={
-          <button onClick={onBack} className="flex items-center gap-1 text-body text-foreground">
-            <ArrowLeft className="h-5 w-5" />
-          </button>
-        }
+        leftAction={<NavBackButton onClick={onBack} />}
       />
 
       <main className="ios-scroll flex-1 px-4 pb-24 pt-3">
@@ -88,93 +95,104 @@ export function MyBookingsScreen({ onBack }: { onBack: () => void }) {
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         ) : bookings.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center">
+          <div className="rounded-lg border border-border bg-card p-8 text-center">
             <Inbox className="mx-auto h-7 w-7 text-muted-foreground" />
-            <p className="mt-2 text-body font-semibold text-foreground">No bookings yet</p>
-            <p className="mt-1 text-caption text-muted-foreground">
+            <p className="mt-3 text-title text-foreground">No bookings yet</p>
+            <p className="mt-1 text-meta text-muted-foreground">
               Book groomers and walkers in Services. Vet appointments are under My vets.
             </p>
           </div>
         ) : (
-          <div className="space-y-2.5">
-            {bookings.map((b) => (
-              <div key={b.id} className="rounded-2xl card-raised p-3.5">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary-soft">
-                    <Store className="h-5 w-5 text-primary" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={STATUS_VARIANT[b.status]}>{BOOKING_STATUS_LABEL[b.status]}</Badge>
-                      <p className="text-body font-semibold text-foreground">{b.serviceName ?? "Service"}</p>
+          <>
+            <SegmentedTabs
+              label="Bookings"
+              active={tab}
+              onChange={setTab}
+              tabs={[
+                { id: "upcoming", label: "Upcoming" },
+                { id: "past", label: "Past" },
+              ]}
+            />
+            {shown.length === 0 && (
+              <p className="py-10 text-center text-body text-muted-foreground">
+                {tab === "upcoming" ? "Nothing coming up." : "No past bookings."}
+              </p>
+            )}
+            <div className="mt-5 flex flex-col gap-3">
+              {shown.map((b) => {
+                const canCancel = b.status === "requested" || b.status === "confirmed"
+                const canReview = (b.status === "completed" || b.status === "paid") && b.businessId
+                return (
+                  <div key={b.id} className="rounded-lg border border-border bg-card">
+                    <div className="flex items-start gap-4 p-4">
+                      <BusinessImage category={b.businessCategory} sizes="88px" className="h-[88px] w-[88px] flex-shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <Badge variant={STATUS_VARIANT[b.status]}>{BOOKING_STATUS_LABEL[b.status]}</Badge>
+                        <p className="mt-0.5 text-body font-semibold text-foreground">
+                          {b.serviceName ?? "Service"}
+                          {b.petName ? ` for ${b.petName}` : ""}
+                        </p>
+                        {b.scheduledFor && (
+                          <p className="text-meta text-muted-foreground">
+                            {new Date(b.scheduledFor).toLocaleString(undefined, {
+                              weekday: "short",
+                              month: "short",
+                              day: "numeric",
+                              hour: "numeric",
+                              minute: "2-digit",
+                            })}
+                          </p>
+                        )}
+                        <p className="text-meta text-muted-foreground">
+                          {b.businessName}, {formatPrice(b.amount * 100, b.currency)}
+                        </p>
+                        {STATUS_HINT[b.status] && (
+                          <p className="mt-1 text-meta text-muted-foreground">{STATUS_HINT[b.status]}</p>
+                        )}
+                        {b.declinedReason && <p className="mt-1 text-meta text-foreground">{b.declinedReason}</p>}
+                        {blocked === b.id && (
+                          <ErrorText className="mt-1 text-meta">
+                            This booking can&apos;t be cancelled any more.{" "}
+                            <a href={`#booking-contact-${b.id}`} className="font-semibold underline underline-offset-2">
+                              Contact {b.businessName}
+                            </a>
+                            .
+                          </ErrorText>
+                        )}
+                        {/* Once confirmed, both sides can reach each other — the
+                            business sees the customer's details from the same point. */}
+                        {(bookingContactState(b.status) === "shared" || blocked === b.id) &&
+                          (b.businessPhone || b.businessEmail) && (
+                            <div id={`booking-contact-${b.id}`} className="mt-2">
+                              <ContactLinks phone={b.businessPhone} email={b.businessEmail} />
+                            </div>
+                          )}
+                      </div>
                     </div>
-                    <p className="mt-0.5 text-caption text-muted-foreground">
-                      {b.businessName}
-                      {b.petName ? ` · ${b.petName}` : ""}
-                    </p>
-                    {b.scheduledFor && (
-                      <p className="mt-0.5 inline-flex items-center gap-1 text-caption text-muted-foreground">
-                        <CalendarDays className="h-3 w-3" />
-                        {new Date(b.scheduledFor).toLocaleString(undefined, {
-                          weekday: "short",
-                          month: "short",
-                          day: "numeric",
-                          hour: "numeric",
-                          minute: "2-digit",
-                        })}
-                      </p>
+                    {(canCancel || canReview) && (
+                      <div className="border-t border-border px-4 py-3">
+                        {canCancel && (
+                          <button onClick={() => setCancelling(b)} disabled={busy === b.id} className={TEXT_ACTION}>
+                            {busy === b.id ? "Cancelling…" : "Cancel booking"}
+                          </button>
+                        )}
+                        {canReview &&
+                          (b.reviewId ? (
+                            <span className="flex items-center gap-1.5 text-meta text-muted-foreground">
+                              <Star className="h-4 w-4 fill-foreground text-foreground" /> You rated {b.reviewRating}/5
+                            </span>
+                          ) : (
+                            <button onClick={() => setReviewing(b)} className={TEXT_ACTION}>
+                              Leave a review
+                            </button>
+                          ))}
+                      </div>
                     )}
-                    {STATUS_HINT[b.status] && (
-                      <p className="mt-0.5 text-caption text-muted-foreground">{STATUS_HINT[b.status]}</p>
-                    )}
-                    {b.declinedReason && <p className="mt-1 text-caption text-foreground">{b.declinedReason}</p>}
-                    {blocked === b.id && (
-                      <ErrorText className="mt-1 text-caption">
-                        This booking can&apos;t be cancelled any more.{" "}
-                        <a href={`#booking-contact-${b.id}`} className="font-semibold underline underline-offset-2">
-                          Contact {b.businessName}
-                        </a>
-                        .
-                      </ErrorText>
-                    )}
-                    {/* Once confirmed, both sides can reach each other — the
-                        business sees the customer's details from the same point. */}
-                    {(bookingContactState(b.status) === "shared" || blocked === b.id) &&
-                      (b.businessPhone || b.businessEmail) && (
-                        <div id={`booking-contact-${b.id}`} className="mt-1.5">
-                          <ContactLinks phone={b.businessPhone} email={b.businessEmail} />
-                        </div>
-                      )}
                   </div>
-                  <span className="flex-shrink-0 text-body font-bold text-foreground">{formatPrice(b.amount * 100, b.currency)}</span>
-                </div>
-
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {(b.status === "requested" || b.status === "confirmed") && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setCancelling(b)}
-                      disabled={busy === b.id}
-                    >
-                      {busy === b.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Cancel
-                    </Button>
-                  )}
-                  {(b.status === "completed" || b.status === "paid") &&
-                    b.businessId &&
-                    (b.reviewId ? (
-                      <span className="inline-flex items-center gap-1 text-caption text-muted-foreground">
-                        <Star className="h-3.5 w-3.5 fill-warning text-warning" /> You rated {b.reviewRating}/5
-                      </span>
-                    ) : (
-                      <Button variant="secondary" size="sm" onClick={() => setReviewing(b)}>
-                        <Star className="h-3.5 w-3.5" /> Leave a review
-                      </Button>
-                    ))}
-                </div>
-              </div>
-            ))}
-          </div>
+                )
+              })}
+            </div>
+          </>
         )}
       </main>
 
@@ -244,7 +262,7 @@ function ReviewSheet({
       }}
       described
       overlayClassName="flex items-end justify-center bg-black/40 sm:items-center"
-      className="w-full max-w-md rounded-t-3xl bg-card shadow-float p-5 sm:rounded-3xl"
+      className="w-full max-w-md rounded-t-lg bg-card p-5 sm:rounded-lg"
     >
         <DialogTitle className="text-title font-semibold leading-normal text-foreground">Review {booking.businessName}</DialogTitle>
         <DialogDescription className="mt-0.5 text-meta text-muted-foreground">{booking.serviceName}</DialogDescription>
@@ -252,7 +270,7 @@ function ReviewSheet({
         <div className="mt-4 flex justify-center gap-2">
           {[1, 2, 3, 4, 5].map((i) => (
             <button key={i} onClick={() => setRating(i)} aria-label={`${i} star${i === 1 ? "" : "s"}`}>
-              <Star className={`h-9 w-9 ${i <= rating ? "fill-warning text-warning" : "text-muted-foreground"}`} />
+              <Star className={`h-9 w-9 ${i <= rating ? "fill-foreground text-foreground" : "text-muted-foreground"}`} />
             </button>
           ))}
         </div>
@@ -263,7 +281,7 @@ function ReviewSheet({
           rows={3}
           aria-label="Your review"
           placeholder="How did it go?"
-          className="mt-4 w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-body text-foreground focus:border-primary focus:outline-none"
+          className="mt-4 w-full rounded-md border border-input bg-card px-3.5 py-3 text-body text-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
         />
 
         <div className="mt-3 flex gap-2">

@@ -34,10 +34,10 @@ export function MunicipalReportsList({ buildingId }: { buildingId: string | null
 
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="flex items-start gap-2 rounded-xl border border-border bg-muted p-3">
-        <Info className="mt-0.5 h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
-        <p className="text-caption leading-relaxed text-muted-foreground">
-          <span className="font-semibold text-foreground">Pet10x does not file with the city.</span> These are counts of
+      <div className="flex items-start gap-3 rounded-lg border border-border bg-card p-4">
+        <Info className="mt-0.5 h-5 w-5 flex-shrink-0 text-foreground" aria-hidden="true" />
+        <p className="text-meta text-muted-foreground">
+          <span className="font-semibold text-foreground">Pet10x does not file with the city.</span>{" "}These are counts of
           reports people made through Pet10x about animals in your building&apos;s city. They were not sent to animal
           control. To protect the people who made them, what was written, where and by whom is not shown.
         </p>
@@ -50,24 +50,22 @@ export function MunicipalReportsList({ buildingId }: { buildingId: string | null
       ) : error ? (
         <LoadError message={error} onRetry={refetch} />
       ) : summary.total === 0 ? (
-        <div className="rounded-lg border border-dashed border-border bg-card p-8 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary-soft">
-            <Landmark className="h-6 w-6 text-primary" aria-hidden="true" />
-          </div>
-          <h3 className="mt-4 text-body font-semibold text-foreground">No city reports</h3>
-          <p className="mx-auto mt-1 max-w-[24rem] text-meta leading-relaxed text-muted-foreground">
+        <div className="rounded-lg border border-border bg-card p-8 text-center">
+          <Landmark className="mx-auto h-7 w-7 text-foreground" aria-hidden="true" />
+          <h3 className="mt-3 text-title text-foreground">No city reports</h3>
+          <p className="mx-auto mt-1 max-w-[24rem] text-meta text-muted-foreground">
             Nobody has reported an animal in this building&apos;s city through Pet10x — or a Pet10x admin has not set
             which city the building is in yet.
           </p>
         </div>
       ) : (
         <>
-          <div className="rounded-xl card-raised p-3.5">
-            <p className="text-meta font-semibold text-foreground">
+          <div className="rounded-lg border border-border bg-card p-5">
+            <p className="font-headline text-title font-semibold text-foreground">
               {summary.total} report{summary.total === 1 ? "" : "s"}
               {city ? ` in ${city}` : ""}
             </p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
               {summary.byType.map((t) => (
                 <Badge key={t.type} variant={TYPE_BADGE[t.type] ?? "neutral"}>
                   {municipalTypeLabel(t.type)} · {t.count}
@@ -75,18 +73,18 @@ export function MunicipalReportsList({ buildingId }: { buildingId: string | null
               ))}
             </div>
           </div>
-          <ul className="flex flex-col gap-2">
+          <ul className="divide-y divide-border rounded-lg border border-border bg-card px-5">
             {summary.byMonth.map((m) => (
-              <li key={m.month} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl card-raised px-3.5 py-2.5">
-                <span className="w-32 text-caption font-semibold text-foreground">{m.label}</span>
-                <span className="flex flex-1 flex-wrap gap-x-3 gap-y-0.5 text-caption text-muted-foreground">
+              <li key={m.month} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3.5">
+                <span className="w-32 text-meta font-semibold text-foreground">{m.label}</span>
+                <span className="flex flex-1 flex-wrap gap-x-3 gap-y-0.5 text-meta text-muted-foreground">
                   {Object.entries(m.counts).map(([type, n]) => (
                     <span key={type}>
                       {municipalTypeLabel(type)} <span className="tabular-nums text-foreground">{n}</span>
                     </span>
                   ))}
                 </span>
-                <span className="text-caption tabular-nums text-muted-foreground">{m.total}</span>
+                <span className="text-meta tabular-nums text-muted-foreground">{m.total}</span>
               </li>
             ))}
           </ul>

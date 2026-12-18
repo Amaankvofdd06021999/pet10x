@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button"
 import { useState } from "react"
 import { toast } from "sonner"
-import { CalendarClock, Loader2, Plus, Stethoscope, Trash2, X } from "lucide-react"
+import { CalendarClock, Loader2, Stethoscope, Trash2, X } from "lucide-react"
 import { usePetVetVisits, addVetVisit, deleteVetVisit } from "@/lib/data"
 import { DialogLayer, DialogTitle } from "@/components/ui/dialog"
 /* `visited_on` and `follow_up_on` are `date` columns. This screen already got
@@ -29,14 +29,14 @@ export function VetRecords({ petId }: { petId: string }) {
   const [adding, setAdding] = useState(false)
 
   return (
-    <section className="mb-5">
-      <div className="mb-2.5 flex items-center justify-between">
-        <h3 className="text-body font-semibold text-foreground">Vet records</h3>
+    <section className="mt-8">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-title text-foreground">Vet records</h2>
         <button
           onClick={() => setAdding(true)}
-          className="flex items-center gap-1.5 text-meta font-semibold text-foreground"
+          className="-my-2 flex min-h-11 items-center text-meta font-semibold text-foreground underline underline-offset-4"
         >
-          <Plus className="h-3.5 w-3.5" /> Add visit
+          Add visit
         </button>
       </div>
 
@@ -47,23 +47,20 @@ export function VetRecords({ petId }: { petId: string }) {
       ) : visits.length === 0 ? (
         <button
           onClick={() => setAdding(true)}
-          className="flex w-full flex-col items-center gap-1 rounded-2xl border border-dashed border-border bg-card px-4 py-8"
+          className="flex w-full flex-col items-center gap-1 rounded-lg border border-dashed border-border bg-card px-4 py-8"
         >
           <Stethoscope className="h-6 w-6 text-muted-foreground" />
           <span className="text-meta font-semibold text-foreground">No visits recorded</span>
           <span className="text-caption text-muted-foreground">Check-ups, dentals, treatments</span>
         </button>
       ) : (
-        <div className="flex flex-col gap-2">
+        <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
           {visits.map((v) => (
-            <div key={v.id} className="rounded-2xl card-raised p-3.5">
+            <div key={v.id} className="py-3.5">
               <div className="flex items-start gap-3">
-                <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-primary-soft">
-                  <Stethoscope className="h-4.5 w-4.5 text-primary" />
-                </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-body font-semibold text-foreground">{v.reason}</p>
-                  <p className="mt-0.5 text-caption text-muted-foreground">
+                  <p className="text-body text-foreground">{v.reason}</p>
+                  <p className="mt-0.5 text-meta text-muted-foreground">
                     {parseDbDate(v.visitedOn)?.toLocaleDateString("en-CA", {
                       day: "numeric",
                       month: "short",
@@ -72,7 +69,7 @@ export function VetRecords({ petId }: { petId: string }) {
                     {v.clinic ? ` · ${v.clinic}` : ""}
                     {v.vetName ? ` · ${v.vetName}` : ""}
                   </p>
-                  {v.notes && <p className="mt-1.5 text-caption leading-relaxed text-foreground">{v.notes}</p>}
+                  {v.notes && <p className="mt-1.5 text-meta text-foreground">{v.notes}</p>}
                   {v.followUpOn && (
                     <p className="mt-1.5 flex items-center gap-1.5 text-caption font-medium text-foreground">
                       <CalendarClock className="h-3.5 w-3.5" />
@@ -147,7 +144,7 @@ function AddVisit({ petId, onClose, onSaved }: { petId: string; onClose: () => v
         if (!next && !saving) onClose()
       }}
       overlayClassName="flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
-      className="relative max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-card shadow-float p-5 shadow-xl"
+      className="relative max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-lg bg-card shadow-float p-5"
     >
           <div className="mb-4 flex items-center justify-between gap-3">
             <DialogTitle className="text-title font-semibold leading-normal text-foreground">Add a vet visit</DialogTitle>
@@ -167,7 +164,7 @@ function AddVisit({ petId, onClose, onSaved }: { petId: string; onClose: () => v
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Annual check-up, dental, limping…"
                 autoFocus
-                className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-body focus:border-primary focus:outline-none"
+                className="w-full rounded-md border border-input bg-card px-3.5 py-3 text-body text-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
               />
             </Field>
             <div className="grid grid-cols-2 gap-2">
@@ -177,7 +174,7 @@ function AddVisit({ petId, onClose, onSaved }: { petId: string; onClose: () => v
                   value={visitedOn}
                   max={today}
                   onChange={(e) => setVisitedOn(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-body focus:border-primary focus:outline-none"
+                  className="w-full rounded-md border border-input bg-card px-3 py-3 text-body text-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
                 />
               </Field>
               <Field label="Follow-up (optional)">
@@ -185,7 +182,7 @@ function AddVisit({ petId, onClose, onSaved }: { petId: string; onClose: () => v
                   type="date"
                   value={followUpOn}
                   onChange={(e) => setFollowUpOn(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-body focus:border-primary focus:outline-none"
+                  className="w-full rounded-md border border-input bg-card px-3 py-3 text-body text-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
                 />
               </Field>
             </div>
@@ -195,7 +192,7 @@ function AddVisit({ petId, onClose, onSaved }: { petId: string; onClose: () => v
                   value={clinic}
                   onChange={(e) => setClinic(e.target.value)}
                   placeholder="Optional"
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-body focus:border-primary focus:outline-none"
+                  className="w-full rounded-md border border-input bg-card px-3.5 py-3 text-body text-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
                 />
               </Field>
               <Field label="Vet">
@@ -203,7 +200,7 @@ function AddVisit({ petId, onClose, onSaved }: { petId: string; onClose: () => v
                   value={vetName}
                   onChange={(e) => setVetName(e.target.value)}
                   placeholder="Optional"
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-body focus:border-primary focus:outline-none"
+                  className="w-full rounded-md border border-input bg-card px-3.5 py-3 text-body text-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
                 />
               </Field>
             </div>
@@ -213,7 +210,7 @@ function AddVisit({ petId, onClose, onSaved }: { petId: string; onClose: () => v
                 onChange={(e) => setNotes(e.target.value)}
                 rows={3}
                 placeholder="What the vet said, medication started, anything to watch…"
-                className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-body focus:border-primary focus:outline-none"
+                className="w-full rounded-md border border-input bg-card px-3.5 py-3 text-body text-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
               />
             </Field>
           </div>
@@ -228,7 +225,7 @@ function AddVisit({ petId, onClose, onSaved }: { petId: string; onClose: () => v
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-caption font-semibold text-muted-foreground">{label}</span>
+      <span className="mb-1 block text-meta font-semibold text-foreground">{label}</span>
       {children}
     </label>
   )

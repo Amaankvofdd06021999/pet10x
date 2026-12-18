@@ -10,7 +10,10 @@ import { BuildingBylawsEditor, RULE_TOGGLES, impactOf } from "./bylaws-editor"
 import { BuildingRulesEditor } from "@/components/screens/manager/building-rules-editor"
 import { stripFineSchedule } from "@/lib/data/fine-schedule"
 import { SectionCard, Spinner, LoadError } from "./strata-ui"
-import { ChevronDown, Save, Layers, AlertTriangle, Trash2 } from "lucide-react"
+import { ChevronDown, AlertTriangle, Trash2 } from "lucide-react"
+import { ChoiceChip } from "@/components/ui/choice-chip"
+import { Input } from "@/components/ui/input"
+import { NativeSelect } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
 
 interface Template {
@@ -58,7 +61,7 @@ export function BylawsScreen() {
   if (error) return <LoadError message={error} onRetry={refetch} />
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-9">
       <BulkApply
         buildings={buildings}
         templates={templates}
@@ -72,28 +75,26 @@ export function BylawsScreen() {
       />
 
       <SectionCard title="Per-building bylaws">
-        <div className="space-y-2">
+        <div className="divide-y divide-border">
           {buildings.map((b) => {
             const open = openId === b.id
             return (
-              <div key={b.id} className="rounded-xl border border-border">
+              <div key={b.id}>
                 <button
                   onClick={() => setOpenId(open ? null : b.id)}
-                  className="flex w-full items-center gap-3 p-3 text-left"
+                  aria-expanded={open}
+                  className="flex w-full items-center gap-3 py-4 text-left"
                 >
-                  <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-info-soft">
-                    <Layers className="h-4 w-4 text-info" />
-                  </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[14px] font-semibold text-foreground">{b.name}</p>
-                    <p className="text-[11.5px] text-muted-foreground">
+                    <p className="truncate text-body font-semibold text-foreground">{b.name}</p>
+                    <p className="text-meta text-muted-foreground">
                       {RULE_TOGGLES.filter((r) => b.rules?.[r.key]).length} rules active · {petsByBuilding.get(b.id)?.length ?? 0} pets
                     </p>
                   </div>
-                  <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
+                  <ChevronDown className={`h-5 w-5 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
                 </button>
                 {open && (
-                  <div className="border-t border-border p-3">
+                  <div className="max-w-2xl pb-6">
                     <BuildingBylawsEditor
                       building={b}
                       pets={petsByBuilding.get(b.id) ?? []}
@@ -109,9 +110,9 @@ export function BylawsScreen() {
                         Same component the in-app manager's Settings sheet
                         mounts — building it twice is what produced the bug this
                         work started from. */}
-                    <div className="mt-4 border-t border-border pt-4">
-                      <h4 className="mb-1 text-[13.5px] font-semibold text-foreground">House rules</h4>
-                      <p className="mb-3 text-[12px] leading-relaxed text-muted-foreground">
+                    <div className="mt-7 border-t border-border pt-7">
+                      <h4 className="mb-1 font-headline text-title font-semibold text-foreground">House rules</h4>
+                      <p className="mb-3 text-meta text-muted-foreground">
                         Written notices residents read in their account. These are statements, not compliance
                         checks &mdash; nothing here moves anybody&apos;s compliance score.
                       </p>
@@ -203,17 +204,19 @@ function BulkApply({
   return (
     <SectionCard title="Templates & bulk apply">
       {/* Save a template */}
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <input
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <Input
           value={templateName}
           onChange={(e) => setTemplateName(e.target.value)}
           placeholder="Template name (e.g. Coastline Standard 2026)"
-          className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-[13px] focus:border-info focus:outline-none"
+          aria-label="Template name"
+          className="min-w-0 flex-1"
         />
-        <select
+        <NativeSelect
           value={sourceId}
           onChange={(e) => setSourceId(e.target.value)}
-          className="rounded-lg border border-border bg-background px-3 py-2 text-[13px] text-foreground focus:border-info focus:outline-none"
+          aria-label="Copy rules from"
+          className="sm:w-60"
         >
           <option value="">Copy rules from…</option>
           {buildings.map((b) => (
@@ -221,28 +224,28 @@ function BulkApply({
               {b.name}
             </option>
           ))}
-        </select>
-        <Button variant="secondary" size="sm" onClick={saveTemplate}>
-          <Save /> Save
+        </NativeSelect>
+        <Button variant="secondary" onClick={saveTemplate}>
+          Save
         </Button>
       </div>
 
       {templates.length > 0 && (
         <div className="mt-4 border-t border-border pt-4">
-          <p className="mb-2 text-[11.5px] font-semibold uppercase tracking-wide text-muted-foreground">Apply a template</p>
-          <div className="flex flex-wrap gap-1.5">
+          <p className="mb-3 text-body font-semibold text-foreground">Apply a template</p>
+          <div className="flex flex-wrap gap-2">
             {templates.map((t) => (
               <span
                 key={t.name}
-                className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] ${
-                  selectedTemplate === t.name ? "border-info bg-info-soft text-foreground" : "border-border text-foreground"
+                className={`flex min-h-10 items-center gap-2 rounded-full border px-4 text-meta ${
+                  selectedTemplate === t.name ? "border-foreground bg-foreground text-background" : "border-border text-foreground"
                 }`}
               >
                 <button onClick={() => setSelectedTemplate(selectedTemplate === t.name ? "" : t.name)} className="font-semibold">
                   {t.name}
                 </button>
                 <button onClick={() => onDeleteTemplate(t.name)} title="Delete template" aria-label={`Delete template ${t.name}`}>
-                  <Trash2 className="h-3 w-3 text-destructive" />
+                  <Trash2 className="h-4 w-4 text-destructive" />
                 </button>
               </span>
             ))}
@@ -251,13 +254,14 @@ function BulkApply({
           {template && (
             <div className="mt-3 space-y-3">
               <div>
-                <p className="mb-1.5 text-[12px] text-muted-foreground">Apply to:</p>
-                <div className="flex flex-wrap gap-1.5">
+                <p className="mb-2 text-meta text-muted-foreground">Apply to:</p>
+                <div className="flex flex-wrap gap-2">
                   {buildings.map((b) => {
                     const on = targets.has(b.id)
                     return (
-                      <button
+                      <ChoiceChip
                         key={b.id}
+                        selected={on}
                         onClick={() =>
                           setTargets((prev) => {
                             const next = new Set(prev)
@@ -266,12 +270,9 @@ function BulkApply({
                             return next
                           })
                         }
-                        className={`rounded-lg border px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
-                          on ? "border-info bg-info-soft text-foreground" : "border-border text-foreground hover:bg-muted"
-                        }`}
                       >
                         {b.name}
-                      </button>
+                      </ChoiceChip>
                     )
                   })}
                 </div>
@@ -279,11 +280,9 @@ function BulkApply({
 
               {targets.size > 0 && (
                 <div
-                  className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-[12.5px] ${
-                    impact.breaks > 0 ? "border-border bg-warning-soft" : "border-border bg-muted"
-                  }`}
+                  className="flex items-start gap-3 rounded-md border border-border p-4 text-meta"
                 >
-                  {impact.breaks > 0 && <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-warning" />}
+                  {impact.breaks > 0 && <AlertTriangle className="h-5 w-5 flex-shrink-0 text-warning-foreground" />}
                   <span className="text-foreground">
                     Applying to {impact.buildings} building{impact.buildings === 1 ? "" : "s"}:{" "}
                     <strong>{impact.breaks}</strong> pet{impact.breaks === 1 ? "" : "s"} become non-compliant

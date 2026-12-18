@@ -98,11 +98,11 @@ export default function EmergencyPage({ params }: { params: Promise<{ code: stri
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background p-6">
         <div className="w-full max-w-sm text-center">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-destructive-soft">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center">
             <Ban className="h-6 w-6 text-destructive" />
           </span>
-          <h1 className="mt-4 text-[20px] font-bold text-foreground">Access ended</h1>
-          <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
+          <h1 className="mt-4 text-heading text-foreground">Access ended</h1>
+          <p className="mt-2 text-meta text-muted-foreground">
             This emergency link has expired or been revoked. Scan the placard again, or contact building management for
             a new one.
           </p>
@@ -115,11 +115,11 @@ export default function EmergencyPage({ params }: { params: Promise<{ code: stri
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background p-6">
         <div className="w-full max-w-sm text-center">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-muted">
-            <WifiOff className="h-6 w-6 text-muted-foreground" />
+          <span className="mx-auto flex h-12 w-12 items-center justify-center">
+            <WifiOff className="h-6 w-6 text-foreground" />
           </span>
-          <h1 className="mt-4 text-[20px] font-bold text-foreground">Couldn&apos;t connect</h1>
-          <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
+          <h1 className="mt-4 text-heading text-foreground">Couldn&apos;t connect</h1>
+          <p className="mt-2 text-meta text-muted-foreground">
             Check your signal and try again. This link may still be good.
           </p>
           <Button onClick={() => void retry()} loading={retrying} className="mt-5 px-6">
@@ -138,23 +138,22 @@ export default function EmergencyPage({ params }: { params: Promise<{ code: stri
 
   return (
     <div className="min-h-dvh bg-background">
-      <header className="sticky top-0 z-50 border-b border-border bg-background/95 px-4 pt-safe backdrop-blur-xl">
-        <div className="flex items-center justify-between py-3">
+      <header className="sticky top-0 z-50 border-b border-border bg-background/95 pt-safe backdrop-blur-xl">
+        <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 py-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 flex-shrink-0 text-destructive" />
-              <h1 className="truncate text-[17px] font-bold text-foreground">Emergency pet info</h1>
+              <p className="truncate text-body font-semibold text-destructive">Emergency pet info</p>
             </div>
-            <p className="mt-0.5 truncate text-[12px] text-muted-foreground">{data.building.name}</p>
           </div>
           <div
-            className={`flex flex-shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 ${
-              urgent ? "bg-destructive-soft" : "bg-muted"
+            className={`flex flex-shrink-0 items-center gap-2 rounded-full border bg-card px-3 py-1.5 ${
+              urgent ? "border-destructive" : "border-border"
             }`}
           >
-            <Clock className={`h-3 w-3 ${urgent ? "text-destructive" : "text-muted-foreground"}`} />
+            <Clock className={`h-4 w-4 ${urgent ? "text-destructive" : "text-muted-foreground"}`} />
             <span
-              className="font-mono text-[12px] font-bold tabular-nums text-foreground"
+              className="text-meta font-semibold tabular-nums text-foreground"
             >
               {clock}
             </span>
@@ -163,42 +162,40 @@ export default function EmergencyPage({ params }: { params: Promise<{ code: stri
       </header>
 
       {stale && lastOk !== null && (
-        <div role="status" className="flex items-center justify-between gap-3 bg-warning-soft px-4 py-2">
-          <p className="text-[13px] text-foreground">
+        <div role="status" className="mx-auto mt-4 flex w-[calc(100%-2rem)] max-w-2xl items-center justify-between gap-3 rounded-lg border border-border bg-card py-2 pl-4 pr-1">
+          <p className="text-meta text-foreground">
             Couldn&apos;t refresh. Showing data from {new Date(lastOk).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.
           </p>
           <button
             onClick={() => void retry()}
             disabled={retrying}
-            className="min-h-11 flex-shrink-0 rounded-md px-3 text-[13px] font-semibold text-foreground underline disabled:opacity-60"
+            className="min-h-11 flex-shrink-0 rounded-md px-3 text-meta font-semibold text-foreground underline disabled:opacity-60"
           >
             Retry
           </button>
         </div>
       )}
 
-      <main className="px-4 pb-10">
-        <section className="mt-4 mb-4">
-          <div className="rounded-xl card-raised p-3">
-            <p className="text-[14px] font-semibold text-foreground">{data.building.name}</p>
-            {data.building.address && (
-              <p className="mt-0.5 text-[12px] text-muted-foreground">{data.building.address}</p>
-            )}
-          </div>
+      <main className="mx-auto w-full max-w-2xl px-4 pb-10">
+        <section className="mb-5 mt-6">
+          <h1 className="text-display text-foreground">{data.building.name}</h1>
+          {data.building.address && (
+            <p className="mt-1 text-body text-muted-foreground">{data.building.address}</p>
+          )}
         </section>
 
         <section className="mb-4">
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-border bg-border">
             <Tally value={data.totals.total} label="Total pets" />
-            <Tally value={data.totals.dogs} label="Dogs" icon={<Dog className="h-4 w-4 text-primary" />} />
-            <Tally value={data.totals.cats} label="Cats" icon={<Cat className="h-4 w-4 text-info" />} />
+            <Tally value={data.totals.dogs} label="Dogs" />
+            <Tally value={data.totals.cats} label="Cats" />
           </div>
         </section>
 
-        <section className="mb-4">
-          <div className="flex gap-2 rounded-xl border border-border bg-destructive-soft p-3">
-            <Info className="mt-0.5 h-4 w-4 flex-shrink-0 text-destructive" />
-            <p className="text-[12px] leading-relaxed text-foreground">
+        <section className="mb-8">
+          <div className="flex gap-3 rounded-lg border border-border bg-card p-4">
+            <Info className="h-5 w-5 flex-shrink-0 text-destructive" />
+            <p className="text-meta text-foreground">
               Supplementary information only. Not a life-safety system. Pet presence is based on last known status and
               may not reflect reality. Always follow standard fire and rescue protocols.
             </p>
@@ -206,56 +203,54 @@ export default function EmergencyPage({ params }: { params: Promise<{ code: stri
         </section>
 
         <section>
-          <h2 className="mb-2.5 text-[15px] font-semibold text-foreground">Floor-by-floor pet presence</h2>
+          <h2 className="mb-3 text-title text-foreground">Floor-by-floor pet presence</h2>
 
           {data.floors.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center">
+            <div className="rounded-lg border border-border bg-card p-8 text-center">
               <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-muted">
                 <PawPrint className="h-6 w-6 text-muted-foreground" />
               </span>
-              <h3 className="mt-4 text-[15px] font-semibold text-foreground">No pets registered</h3>
-              <p className="mx-auto mt-1 max-w-[22rem] text-[12px] leading-relaxed text-muted-foreground">
+              <h3 className="mt-4 text-body font-semibold text-foreground">No pets registered</h3>
+              <p className="mx-auto mt-1 max-w-[22rem] text-meta text-muted-foreground">
                 No pets are on record for this building yet.
               </p>
             </div>
           ) : (
-            <div className="flex flex-col gap-2">
+            <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
               {data.floors.map((floor) => {
                 const pets = floor.units.flatMap((u) => u.pets)
                 const isOpen = openFloor === floor.floor
                 const hasCaution = pets.some((p) => isCaution(p.notes))
 
                 return (
-                  <div key={floor.floor} className="overflow-hidden rounded-xl card-raised">
+                  <div key={floor.floor}>
                     <button
                       onClick={() => setOpenFloor(isOpen ? null : floor.floor)}
-                      className="flex w-full items-center gap-3 p-3 text-left active:bg-muted"
+                      aria-expanded={isOpen}
+                      className="flex w-full items-center gap-3 px-4 py-4 text-left active:bg-muted"
                     >
-                      <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-muted text-[13px] font-bold text-foreground">
-                        {floor.floor}
-                      </span>
                       <span className="flex-1">
-                        <span className="block text-[14px] font-semibold text-foreground">Floor {floor.floor}</span>
-                        <span className="block text-[12px] text-muted-foreground">
+                        <span className="block text-body font-semibold text-foreground">Floor {floor.floor}</span>
+                        <span className="block text-meta text-muted-foreground">
                           {pets.length} pet{pets.length !== 1 ? "s" : ""} &middot; {floor.units.length} unit
                           {floor.units.length !== 1 ? "s" : ""}
                         </span>
                       </span>
                       {hasCaution && (
-                        <Badge variant="danger" dot className="text-[12px]">CAUTION</Badge>
+                        <Badge variant="danger" dot className="text-caption">CAUTION</Badge>
                       )}
                       {isOpen ? (
-                        <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                        <ChevronUp className="h-5 w-5 text-muted-foreground" />
                       ) : (
-                        <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                        <ChevronDown className="h-5 w-5 text-muted-foreground" />
                       )}
                     </button>
 
                     {isOpen && (
-                      <div className="border-t border-border px-3 pb-3 pt-2">
+                      <div className="px-4 pb-2">
                         {floor.units.map((unit) => (
-                          <div key={unit.unit} className="mb-2 last:mb-0">
-                            <p className="mb-1.5 text-[12px] font-semibold text-muted-foreground">UNIT {unit.unit}</p>
+                          <div key={unit.unit} className="border-t border-border pt-3">
+                            <p className="text-meta font-semibold text-muted-foreground">UNIT {unit.unit}</p>
                             {unit.pets.map((pet) => (
                               <PetRow key={`${unit.unit}-${pet.name}`} pet={pet} />
                             ))}
@@ -270,7 +265,7 @@ export default function EmergencyPage({ params }: { params: Promise<{ code: stri
           )}
         </section>
 
-        <p className="mt-6 text-center text-[12px] text-muted-foreground">
+        <p className="mt-6 text-center text-caption text-muted-foreground">
           Pet10x Emergency Access &middot; Park10x Services Inc.
         </p>
       </main>
@@ -278,14 +273,11 @@ export default function EmergencyPage({ params }: { params: Promise<{ code: stri
   )
 }
 
-function Tally({ value, label, icon }: { value: number; label: string; icon?: React.ReactNode }) {
+function Tally({ value, label }: { value: number; label: string }) {
   return (
-    <div className="rounded-xl card-raised p-3 text-center">
-      <div className="flex items-center justify-center gap-1">
-        {icon}
-        <p className="text-[22px] font-bold tabular-nums text-foreground">{value}</p>
-      </div>
-      <p className="text-[12px] font-medium text-muted-foreground">{label}</p>
+    <div className="bg-card px-4 py-3.5">
+      <p className="text-caption text-muted-foreground">{label}</p>
+      <p className="mt-1 font-headline text-heading font-semibold tabular-nums text-foreground">{value}</p>
     </div>
   )
 }
@@ -295,25 +287,21 @@ function PetRow({ pet }: { pet: EmergencyPet }) {
   const Icon = pet.species === "dog" ? Dog : pet.species === "cat" ? Cat : PawPrint
 
   return (
-    <div
-      className={`mb-1.5 rounded-lg p-2.5 ${
-        caution ? "border border-destructive bg-destructive-soft" : "bg-muted"
-      }`}
-    >
-      <div className="mb-1 flex flex-wrap items-center gap-2">
-        <Icon className={`h-4 w-4 ${pet.species === "dog" ? "text-primary" : "text-info"}`} />
-        <span className="text-[13px] font-semibold text-foreground">{pet.name}</span>
-        {caution && <Badge className="border-0 bg-destructive text-[12px] text-white">CAUTION</Badge>}
+    <div className={`py-3 ${caution ? "border-l-4 border-destructive pl-3" : ""}`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Icon className="h-5 w-5 text-foreground" />
+        <span className="text-body font-semibold text-foreground">{pet.name}</span>
+        {caution && <Badge variant="danger">CAUTION</Badge>}
         {/* Presence, per the pet's own status — an away pet may not be in the unit. */}
         {!pet.present && (
-          <Badge className="border-0 bg-background text-[12px] text-muted-foreground">
+          <Badge>
             {pet.status === "at_vet" ? "AT VET" : pet.status === "vacation" ? "AWAY" : "NOT HOME"}
           </Badge>
         )}
       </div>
 
       {pet.notes && (
-        <p className={`text-[12px] leading-relaxed ${caution ? "text-foreground" : "text-muted-foreground"}`}>
+        <p className={`mt-1 text-meta ${caution ? "text-foreground" : "text-muted-foreground"}`}>
           {pet.notes}
         </p>
       )}
@@ -321,9 +309,9 @@ function PetRow({ pet }: { pet: EmergencyPet }) {
       {pet.emergency && (
         <a
           href={`tel:${pet.emergency}`}
-          className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] font-medium text-info"
+          className="mt-1 inline-flex min-h-11 items-center gap-2 text-meta font-semibold text-foreground underline underline-offset-4"
         >
-          <Phone className="h-3 w-3" />
+          <Phone className="h-4 w-4" />
           {pet.emergency}
         </a>
       )}

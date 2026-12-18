@@ -3,9 +3,13 @@
 import { ErrorText } from "@/components/ui/error-text"
 import { Button } from "@/components/ui/button"
 import { useState } from "react"
+import Image from "next/image"
+import { IOSNavBar } from "@/components/ios-nav-bar"
+import { NavBackButton } from "@/components/nav-back-button"
+import { Badge } from "@/components/ui/badge"
 import { useMyBuildingLink, requestBuildingLink, leaveBuilding } from "@/lib/data"
 import { toast } from "sonner"
-import { ArrowLeft, Building2, KeyRound, Loader2, CheckCircle2, Clock, LogOut } from "lucide-react"
+import { Loader2 } from "lucide-react"
 
 interface LinkBuildingScreenProps {
   onBack: () => void
@@ -46,65 +50,55 @@ export function LinkBuildingScreen({ onBack }: LinkBuildingScreenProps) {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="sticky top-0 z-40 border-b border-border bg-card px-4 pt-safe">
-        <div className="flex h-12 items-center gap-2">
-          <button onClick={onBack} className="flex items-center gap-1 text-foreground" aria-label="Back">
-            <ArrowLeft className="h-5 w-5" />
-            <span className="text-title">Back</span>
-          </button>
-          <h1 className="absolute left-1/2 -translate-x-1/2 text-title font-semibold text-foreground">Building</h1>
-        </div>
-      </header>
+      <IOSNavBar title="Building" leftAction={<NavBackButton onClick={onBack} />} />
 
-      <main className="ios-scroll flex-1 px-5 pb-24 pt-6">
+      <main className="ios-scroll flex-1 px-4 pb-24 pt-2">
         {isLoading ? (
           <div className="flex justify-center py-16">
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
         ) : link ? (
-          <div className="flex flex-col items-center text-center">
-            <div
-              className={`flex h-16 w-16 items-center justify-center rounded-2xl ${
-                link.status === "approved" ? "bg-success-soft" : "bg-warning-soft"
-              }`}
-            >
-              {link.status === "approved" ? (
-                <CheckCircle2 className="h-8 w-8 text-success" />
-              ) : (
-                <Clock className="h-8 w-8 text-foreground" />
-              )}
+          <div>
+            <div className="overflow-hidden rounded-lg border border-border bg-card">
+              <Image
+                src="/site/maple-house.webp"
+                alt=""
+                width={1200}
+                height={600}
+                sizes="(min-width: 768px) 700px, 100vw"
+                className="aspect-[2/1] w-full object-cover"
+              />
+              <div className="p-5">
+                <Badge variant={link.status === "approved" ? "success" : "warning"}>
+                  {link.status === "approved" ? "Approved" : "Pending"}
+                </Badge>
+                <h2 className="mt-1 text-heading text-foreground">{link.buildingName}</h2>
+                <p className="mt-1 text-body text-muted-foreground">
+                  {link.status === "approved"
+                    ? `You're a member${link.unit ? ` · Unit ${link.unit}` : ""}.`
+                    : "Membership pending — your building manager will review your request."}
+                </p>
+              </div>
             </div>
-            <h2 className="mt-5 text-heading font-semibold text-foreground">{link.buildingName}</h2>
-            <p className="mt-1.5 text-body text-muted-foreground">
-              {link.status === "approved"
-                ? `You're a member${link.unit ? ` · Unit ${link.unit}` : ""}.`
-                : "Membership pending — your building manager will review your request."}
-            </p>
-            <Button
-              variant="secondary"
-              onClick={leave}
-              disabled={loading}
-              className="mt-8 w-full"
-            >
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4 text-destructive" />}
+            <Button variant="secondary" onClick={leave} loading={loading} className="mt-6 w-full sm:w-auto sm:px-10">
               {link.status === "approved" ? "Leave building" : "Cancel request"}
             </Button>
-            <p className="mt-3 text-caption text-muted-foreground">Your pets and data stay with you either way.</p>
+            <p className="mt-3 text-meta text-muted-foreground">Your pets and data stay with you either way.</p>
           </div>
         ) : (
           <div>
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-info-soft">
-              <Building2 className="h-8 w-8 text-info" />
-            </div>
-            <h2 className="mt-5 text-center text-heading font-semibold text-foreground">Link your building</h2>
-            <p className="mt-1.5 text-center text-body leading-relaxed text-muted-foreground">
+            <h2 className="text-display text-foreground">Link your building</h2>
+            <p className="mt-2 text-body text-muted-foreground">
               Enter the code from your property management to join. They&apos;ll approve your request — your pets stay yours.
             </p>
 
             <div className="mt-6">
-              <div className="relative">
-                <KeyRound className="absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-muted-foreground" />
+              <label htmlFor="building-code" className="mb-1.5 block text-meta font-semibold text-foreground">
+                Building code
+              </label>
+              <div>
                 <input
+                  id="building-code"
                   type="text"
                   value={code}
                   onChange={(e) => {
@@ -116,7 +110,7 @@ export function LinkBuildingScreen({ onBack }: LinkBuildingScreenProps) {
                   autoComplete="off"
                   maxLength={12}
                   onKeyDown={(e) => e.key === "Enter" && submit()}
-                  className="w-full rounded-xl border border-input bg-card py-3 pl-11 pr-4 text-title font-mono font-semibold tracking-widest text-foreground placeholder:font-normal placeholder:tracking-normal placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="w-full rounded-md border border-input bg-card px-3.5 py-3 text-body font-semibold tracking-widest text-foreground placeholder:font-normal placeholder:tracking-normal placeholder:text-muted-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
                 />
               </div>
               {error && <ErrorText className="mt-1.5 text-meta">{error}</ErrorText>}

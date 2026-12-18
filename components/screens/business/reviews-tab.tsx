@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { SectionCard } from "@/components/ui/section-card"
 import { Spinner } from "@/components/ui/spinner"
 import { EmptyState } from "@/components/ui/empty"
-import { StatTile } from "@/components/ui/stat-tile"
+import { StatStrip, StatTile } from "@/components/ui/stat-tile"
 import { Stars } from "./business-ui"
 import { MessageSquare, CornerDownRight } from "lucide-react"
 
@@ -20,12 +20,12 @@ export function ReviewsTab({ business }: { business: MyBusiness }) {
   if (isLoading) return <Spinner />
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-3">
+    <div className="space-y-7">
+      <StatStrip>
         <StatTile label="Rating" value={business.ratingCount ? business.ratingAvg.toFixed(1) : "—"} hint="average" tone="good" />
         <StatTile label="Reviews" value={business.ratingCount} hint="total" />
         <StatTile label="Awaiting reply" value={unreplied} hint="replying builds trust" tone={unreplied ? "warn" : "default"} />
-      </div>
+      </StatStrip>
 
       {reviews.length === 0 ? (
         <EmptyState
@@ -34,7 +34,7 @@ export function ReviewsTab({ business }: { business: MyBusiness }) {
           detail="Customers can review you once a booking is completed."
         />
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-4">
           {reviews.map((r) => (
             <ReviewCard key={r.id} review={r} onReplied={refetch} />
           ))}
@@ -67,27 +67,27 @@ function ReviewCard({ review, onReplied }: { review: ReviewItem; onReplied: () =
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <Stars rating={review.rating} />
-            <span className="text-meta font-semibold text-foreground">{review.authorName}</span>
+            <span className="text-body font-semibold text-foreground">{review.authorName}</span>
           </div>
-          {review.comment && <p className="mt-1 text-meta text-foreground">{review.comment}</p>}
+          {review.comment && <p className="mt-1 text-body text-foreground">{review.comment}</p>}
         </div>
-        <span className="flex-shrink-0 text-caption text-muted-foreground">
+        <span className="flex-shrink-0 text-meta text-muted-foreground">
           {new Date(review.createdAt).toLocaleDateString()}
         </span>
       </div>
 
       {review.ownerReply ? (
-        <div className="mt-3 flex gap-2 rounded-lg bg-muted p-3">
-          <CornerDownRight className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
+        <div className="mt-4 flex gap-3 border-t border-border pt-4">
+          <CornerDownRight className="mt-0.5 h-4 w-4 flex-shrink-0 text-foreground" />
           <div>
-            <p className="text-caption text-foreground">{review.ownerReply}</p>
-            <p className="mt-0.5 text-caption text-muted-foreground">
+            <p className="text-body text-foreground">{review.ownerReply}</p>
+            <p className="mt-0.5 text-meta text-muted-foreground">
               Your reply{review.repliedAt ? ` · ${new Date(review.repliedAt).toLocaleDateString()}` : ""}
             </p>
           </div>
         </div>
       ) : replying ? (
-        <div className="mt-3 flex flex-col gap-2">
+        <div className="mt-4 flex flex-col gap-3">
           <Textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -104,7 +104,7 @@ function ReviewCard({ review, onReplied }: { review: ReviewItem; onReplied: () =
           </div>
         </div>
       ) : (
-        <Button variant="link" size="sm" className="mt-3" onClick={() => setReplying(true)}>
+        <Button variant="secondary" size="sm" className="mt-4" onClick={() => setReplying(true)}>
           Reply to this review
         </Button>
       )}

@@ -1,8 +1,8 @@
 "use client"
 
 import { Gavel, ChevronRight, ShieldCheck } from "lucide-react"
-import { useMyCases } from "@/lib/data/live"
-import { useMyBuildingLink } from "@/lib/data"
+import type { useMyCases } from "@/lib/data/live"
+import type { useMyBuildingLink } from "@/lib/data"
 import { isTerminal, STAGE_LABEL } from "@/lib/data/violations"
 
 /**
@@ -18,14 +18,24 @@ import { isTerminal, STAGE_LABEL } from "@/lib/data/violations"
  * It is absent only for a resident with no approved link, who cannot have a
  * case at all.
  */
-export function CaseCard({ onNavigate }: { onNavigate?: (screen: string, id?: string) => void }) {
-  const { data: link } = useMyBuildingLink()
-  const { data: cases, isLoading } = useMyCases()
-
+export function CaseCard({
+  show,
+  cases: { data: cases, isLoading },
+  link,
+  onNavigate,
+}: {
+  /** An open case is asked for at the top of Home, the all-clear further down
+   *  beside the building, so Home mounts this twice over one read. */
+  show: "open" | "clear"
+  cases: ReturnType<typeof useMyCases>
+  link: ReturnType<typeof useMyBuildingLink>["data"]
+  onNavigate?: (screen: string, id?: string) => void
+}) {
   if (link?.status !== "approved") return null
 
   if (isLoading) {
-    return <div className="mb-4 h-[86px] animate-pulse rounded-2xl bg-secondary" aria-hidden="true" />
+    if (show === "open") return null
+    return <div className="h-[76px] animate-pulse rounded-lg bg-secondary" aria-hidden="true" />
   }
 
   const live = cases.filter((c) => !isTerminal(c.stage))
@@ -33,18 +43,17 @@ export function CaseCard({ onNavigate }: { onNavigate?: (screen: string, id?: st
 
   /* ------------------------------ all clear ------------------------------ */
   if (live.length === 0) {
+    if (show === "open") return null
     return (
       <button
         type="button"
         onClick={() => onNavigate?.("my-cases")}
-        className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-4 text-left transition-colors active:bg-muted"
+        className="flex w-full items-center gap-3 rounded-lg card-interactive p-4 text-left"
       >
-        <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-success-soft">
-          <ShieldCheck className="h-5 w-5 text-success" aria-hidden="true" />
-        </span>
+        <ShieldCheck className="h-5 w-5 flex-shrink-0 text-foreground" aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <span className="block text-body font-semibold text-foreground">No bylaw violations</span>
-          <span className="mt-0.5 block text-caption text-muted-foreground">
+          <span className="mt-0.5 block text-meta text-muted-foreground">
             {closed > 0
               ? `Nothing open with ${link.buildingName}. ${closed} closed ${closed === 1 ? "case" : "cases"} on file.`
               : `Nothing open with ${link.buildingName}.`}
@@ -56,6 +65,7 @@ export function CaseCard({ onNavigate }: { onNavigate?: (screen: string, id?: st
   }
 
   /* ------------------------- something to address ------------------------ */
+  if (show === "clear") return null
   const owed = live.reduce(
     (sum, c) =>
       sum +
@@ -73,18 +83,16 @@ export function CaseCard({ onNavigate }: { onNavigate?: (screen: string, id?: st
     <button
       type="button"
       onClick={() => onNavigate?.("my-cases", live.length === 1 ? headline.id : undefined)}
-      className="mb-4 flex w-full items-start gap-3 rounded-2xl border border-border bg-warning-soft p-4 text-left transition-colors active:brightness-95"
+      className="mb-6 flex w-full items-start gap-3 rounded-lg card-interactive p-4 text-left"
     >
-      <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-warning-soft">
-        <Gavel className="h-5 w-5 text-foreground" aria-hidden="true" />
-      </span>
+      <Gavel className="mt-0.5 h-5 w-5 flex-shrink-0 text-warning-foreground" aria-hidden="true" />
       <span className="min-w-0 flex-1">
         <span className="block text-body font-semibold text-foreground">
           {live.length === 1
             ? `A bylaw case about ${headline.petName ?? "your pet"}`
             : `${live.length} open bylaw cases`}
         </span>
-        <span className="mt-0.5 block text-caption leading-relaxed text-muted-foreground">
+        <span className="mt-0.5 block text-meta text-muted-foreground">
           {live.length === 1
             ? `${headline.type} · ${STAGE_LABEL[headline.stage]}`
             : "Your building has open cases involving your unit."}
@@ -97,7 +105,7 @@ export function CaseCard({ onNavigate }: { onNavigate?: (screen: string, id?: st
             </>
           )}
         </span>
-        <span className="mt-1 block text-caption font-medium text-foreground">
+        <span className="mt-2 block text-meta font-semibold text-foreground underline underline-offset-4">
           {appealed > 0 ? "Your appeal is with the managers" : "Read it, and appeal if you disagree"}
         </span>
       </span>

@@ -2,7 +2,6 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { CheckCircle2, ExternalLink, XCircle } from "lucide-react"
 import { reviewPetDocument } from "@/lib/data/manager-queues"
 import { canApprovePetDocument } from "@/lib/data/pet-document-review"
 import { petFileSignedUrl } from "@/lib/supabase/storage"
@@ -64,28 +63,26 @@ export function PetDocumentReviewControls({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         {doc.storagePath && (
           <Button size="sm" variant="secondary" onClick={() => void view()} disabled={busy !== null} loading={busy === "view"}>
-            {busy !== "view" && <ExternalLink className="h-3.5 w-3.5" />}
             View
           </Button>
         )}
         {canApprovePetDocument(doc, localDayKey(new Date())) && (
           <Button size="sm" onClick={() => void decide("approve")} disabled={busy !== null} loading={busy === "approve"}>
-            {busy !== "approve" && <CheckCircle2 className="h-3.5 w-3.5" />}
             Approve
           </Button>
         )}
         {!rejecting && (
           <Button size="sm" variant="secondary" onClick={() => setRejecting(true)} disabled={busy !== null}>
-            <XCircle className="h-3.5 w-3.5 text-destructive" /> Reject
+            Reject
           </Button>
         )}
       </div>
       {rejecting && (
-        <div className="flex flex-col gap-1.5">
-          <label className="text-caption font-semibold text-foreground" htmlFor={`reject-${doc.id}`}>
+        <div className="flex flex-col gap-2">
+          <label className="text-meta font-semibold text-foreground" htmlFor={`reject-${doc.id}`}>
             Why? The owner reads this exactly as written.
           </label>
           <Textarea
@@ -95,7 +92,7 @@ export function PetDocumentReviewControls({
             rows={2}
             placeholder="The licence shown expired in March — please upload the renewal."
           />
-          <div className="flex gap-1.5">
+          <div className="flex gap-2">
             <Button
               size="sm"
               variant="danger"

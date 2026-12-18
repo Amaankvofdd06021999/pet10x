@@ -5,8 +5,7 @@ import { cn } from '@/lib/utils'
 export type StatTone = 'default' | 'good' | 'warn' | 'bad' | 'info' | 'accent'
 
 // The number stays dark; the tone is a small solid dot beside the label.
-// Coloured numerals were the old way, and orange or amber digits on white are
-// exactly the unreadable text the palette rules out.
+// Coloured digits on white are hard to read.
 const TONE_DOT: Record<StatTone, string | null> = {
   default: null,
   good: 'bg-success',
@@ -14,6 +13,23 @@ const TONE_DOT: Record<StatTone, string | null> = {
   bad: 'bg-destructive',
   info: 'bg-info',
   accent: 'bg-primary',
+}
+
+/**
+ * Numbers sit together in one white strip with hairlines between them, rather
+ * than in a row of separate boxes. Put every StatTile inside one of these.
+ */
+export function StatStrip({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div
+      className={cn(
+        'grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none',
+        className,
+      )}
+    >
+      {children}
+    </div>
+  )
 }
 
 export function StatTile({
@@ -37,23 +53,23 @@ export function StatTile({
     <Tag
       {...(onClick ? { type: 'button' as const, onClick } : {})}
       className={cn(
-        'rounded-lg border border-border bg-card p-4 text-left',
+        'bg-card px-4 py-3.5 text-left',
         onClick &&
-          'transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          'transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
       )}
     >
-      <p className="flex items-center gap-1.5 text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+      <p className="flex items-center gap-1.5 text-caption text-muted-foreground">
         {dot && <span aria-hidden="true" className={cn('size-2 rounded-full', dot)} />}
         {label}
       </p>
       <p
         aria-describedby={hint ? hintId : undefined}
-        className="mt-1 text-heading font-semibold leading-none tabular-nums text-foreground"
+        className="mt-1 font-headline text-heading font-semibold tabular-nums tracking-tight text-foreground"
       >
         {value}
       </p>
       {hint && (
-        <div id={hintId} className="mt-1 text-caption text-muted-foreground">
+        <div id={hintId} className="text-caption text-muted-foreground">
           {hint}
         </div>
       )}

@@ -5,9 +5,9 @@ import { useBuildingPets } from "@/lib/data"
 import { useWorkQueue } from "@/lib/data/work-queue"
 import { useStrata } from "./portal-context"
 import { BuildingDetail } from "./building-detail"
-import { Spinner, LoadError, buildingState, STATE_LABEL, STATE_BADGE, STATE_DOT } from "./strata-ui"
+import { Spinner, LoadError, buildingState, STATE_LABEL, STATE_BADGE } from "./strata-ui"
 import { Badge } from "@/components/ui/badge"
-import { Building2, ChevronRight, Inbox } from "lucide-react"
+import { ChevronRight } from "lucide-react"
 
 export function BuildingsScreen() {
   const { buildings, isLoading: bLoading, error: bError, refetch } = useStrata()
@@ -49,39 +49,34 @@ export function BuildingsScreen() {
   if (pError) return <LoadError message={pError} onRetry={refetchPets} />
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="divide-y divide-border rounded-lg border border-border bg-card px-5">
       {cards.map((b) => {
         const state = buildingState(b.compliance)
         return (
           <button
             key={b.id}
             onClick={() => setOpenId(b.id)}
-            className="flex items-center gap-3 rounded-2xl card-interactive p-4 text-left transition-colors hover:shadow-float"
+            className="flex w-full items-center gap-4 py-4 text-left outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-info-soft">
-              <Building2 className="h-5 w-5 text-info" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <p className="truncate text-[15px] font-semibold text-foreground">{b.name}</p>
-                <span className={`h-2 w-2 flex-shrink-0 rounded-full ${STATE_DOT[state]}`} />
-              </div>
-              <p className="truncate text-[12px] text-muted-foreground">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-body font-semibold text-foreground">{b.name}</span>
+              <span className="block truncate text-meta text-muted-foreground">
                 {b.code}
                 {b.city ? ` · ${b.city}` : ""}
-              </p>
-              <div className="mt-1.5 flex items-center gap-3 text-[12px]">
-                <span className="font-semibold text-foreground">{b.compliance}%</span>
-                <Badge variant={STATE_BADGE[state]}>{STATE_LABEL[state]}</Badge>
-                <span className="text-muted-foreground">{b.pets} pets</span>
-                {b.queueCount > 0 && (
-                  <span className="flex items-center gap-1 text-foreground">
-                    <Inbox className="h-3.5 w-3.5 text-info" /> {b.queueCount}
-                  </span>
-                )}
-              </div>
-            </div>
-            <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+              </span>
+              <span className="block text-meta text-muted-foreground sm:hidden">
+                {b.pets} pets{b.queueCount > 0 ? `, ${b.queueCount} waiting` : ""}
+              </span>
+            </span>
+            <span className="hidden w-24 text-meta text-foreground sm:block">{b.pets} pets</span>
+            <span className="hidden w-28 text-meta text-foreground sm:block">
+              {b.queueCount > 0 ? `${b.queueCount} waiting` : ""}
+            </span>
+            <span className="flex flex-col items-end sm:w-24 sm:items-start">
+              <span className="font-headline text-title font-semibold tabular-nums text-foreground">{b.compliance}%</span>
+              <Badge variant={STATE_BADGE[state]}>{STATE_LABEL[state]}</Badge>
+            </span>
+            <ChevronRight className="h-5 w-5 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
           </button>
         )
       })}

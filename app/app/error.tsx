@@ -1,6 +1,8 @@
 "use client"
 
 import { useEffect } from "react"
+import Image from "next/image"
+import { Button } from "@/components/ui/button"
 import { isChunkLoadError } from "@/lib/chunk-error"
 
 /**
@@ -17,17 +19,15 @@ export default function AppError({ error, reset }: { error: Error; reset: () => 
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
-      <p className="text-[15px] font-semibold">{download ? "Couldn't load this screen." : "Something went wrong on this screen."}</p>
-      <p className="text-[13px] text-muted-foreground">
+      <Image src="/site/ziggy.webp" alt="" width={190} height={127} className="h-28 w-auto" />
+      <h1 className="text-title text-foreground">{download ? "Couldn't load this screen." : "Something went wrong on this screen."}</h1>
+      <p className="text-body text-muted-foreground">
         {download ? "Check your connection and try again." : "Try again."}
       </p>
-      <button
-        type="button"
-        onClick={() => (download ? window.location.reload() : reset())}
-        className="rounded-xl bg-primary px-4 py-2 text-[14px] font-semibold text-primary-foreground"
-      >
+      <Button
+        onClick={() => (download ? window.location.reload() : reset())}>
         Try again
-      </button>
+      </Button>
     </div>
   )
 }

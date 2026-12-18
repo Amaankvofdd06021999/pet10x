@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Pet10x park scene</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#fff}
+canvas{display:block}
+#veil{display:none}
+/* tilt-shift: softens the distance between the two pets like a macro lens */
+#soft{position:fixed;inset:0;pointer-events:none;-webkit-backdrop-filter:blur(1.7px);backdrop-filter:blur(1.7px);transition:opacity .4s;opacity:0;--m:linear-gradient(90deg,transparent var(--a),#000 var(--b),#000 var(--c),transparent var(--d)),linear-gradient(180deg,transparent var(--t),#000 var(--u),#000 var(--v),transparent var(--w));-webkit-mask-image:var(--m);mask-image:var(--m);-webkit-mask-composite:source-in;mask-composite:intersect}
+</style>
+</head>
+<body>
+<div id="soft"></div>
+<div id="veil"></div>
+<script type="module" src="scene.js"></script>
+</body>
+</html>

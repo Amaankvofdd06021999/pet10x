@@ -7,8 +7,8 @@ import { useOutstandingFines } from "@/lib/data/portfolio"
 import { toCsv, downloadCsv } from "@/lib/csv"
 import { complianceCensusCsv } from "@/lib/data/compliance-report"
 import { useStrata } from "./portal-context"
-import { SectionCard, Spinner, StatTile } from "./strata-ui"
-import { ArrowDownRight, ArrowUpRight, Download, FileSpreadsheet } from "lucide-react"
+import { SectionCard, Spinner, StatStrip, StatTile } from "./strata-ui"
+import { ArrowDownRight, ArrowUpRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 interface Metric {
@@ -95,8 +95,8 @@ export function ReportsScreen() {
   if (isLoading) return <Spinner />
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    <div className="space-y-9">
+      <StatStrip>
         <StatTile label="Portfolio median" value={`${median}%`} sub="benchmark line" tone="info" />
         <StatTile label="Buildings" value={buildings.length} />
         <StatTile
@@ -104,25 +104,25 @@ export function ReportsScreen() {
           value={`$${metrics.reduce((s, m) => s + m.finesOutstanding, 0).toFixed(0)}`}
           tone="destructive"
         />
-      </div>
+      </StatStrip>
 
       <SectionCard
         title="Portfolio summary"
         action={
-          <Button size="sm" onClick={exportPortfolio}>
-            <Download /> Export CSV
+          <Button variant="secondary" onClick={exportPortfolio}>
+            Export CSV
           </Button>
         }
       >
         <div className="overflow-x-auto">
-          <table className="w-full text-[13px]">
+          <table className="w-full text-meta">
             <thead>
-              <tr className="border-b border-border text-left text-[11.5px] uppercase tracking-wide text-muted-foreground">
-                <th className="py-2 pr-3 font-semibold">Building</th>
-                <th className="py-2 pr-3 text-right font-semibold">Compliance</th>
-                <th className="py-2 pr-3 text-right font-semibold">vs median</th>
-                <th className="py-2 pr-3 text-right font-semibold">Open viol.</th>
-                <th className="py-2 text-right font-semibold">Fines</th>
+              <tr className="border-b border-border text-left text-caption text-muted-foreground">
+                <th className="py-2 pr-3 font-medium">Building</th>
+                <th className="py-3 pr-3 text-right font-medium">Compliance</th>
+                <th className="py-3 pr-3 text-right font-medium">vs median</th>
+                <th className="py-3 pr-3 text-right font-medium">Open viol.</th>
+                <th className="py-3 text-right font-medium">Fines</th>
               </tr>
             </thead>
             <tbody>
@@ -130,10 +130,10 @@ export function ReportsScreen() {
                 const delta = m.compliance - median
                 return (
                   <tr key={m.id} className="border-b border-border last:border-0">
-                    <td className="py-2 pr-3 font-medium text-foreground">{m.name}</td>
-                    <td className="py-2 pr-3 text-right font-semibold tabular-nums">{m.compliance}%</td>
+                    <td className="py-3.5 pr-3 font-medium text-foreground">{m.name}</td>
+                    <td className="py-3.5 pr-3 text-right font-semibold tabular-nums">{m.compliance}%</td>
                     {/* Dark figures; the arrow's colour carries above or below. */}
-                    <td className="py-2 pr-3 text-right tabular-nums text-foreground">
+                    <td className="py-3.5 pr-3 text-right tabular-nums text-foreground">
                       <span className="inline-flex items-center gap-0.5">
                         {delta < 0 ? (
                           <ArrowDownRight className="h-3.5 w-3.5 text-destructive" aria-hidden="true" />
@@ -144,8 +144,8 @@ export function ReportsScreen() {
                         {delta}
                       </span>
                     </td>
-                    <td className="py-2 pr-3 text-right tabular-nums text-muted-foreground">{m.openViolations}</td>
-                    <td className="py-2 text-right tabular-nums text-muted-foreground">
+                    <td className="py-3.5 pr-3 text-right tabular-nums text-muted-foreground">{m.openViolations}</td>
+                    <td className="py-3.5 text-right tabular-nums text-muted-foreground">
                       ${m.finesOutstanding.toFixed(0)}
                     </td>
                   </tr>
@@ -157,21 +157,18 @@ export function ReportsScreen() {
       </SectionCard>
 
       <SectionCard title="Board packs (per building)">
-        <div className="space-y-2">
+        <div className="divide-y divide-border">
           {metrics.map((m) => (
-            <div key={m.id} className="flex items-center gap-3 rounded-lg card-raised p-3">
-              <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-info-soft">
-                <FileSpreadsheet className="h-4.5 w-4.5 text-info" />
-              </span>
+            <div key={m.id} className="flex items-center gap-3 py-4">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[13.5px] font-semibold text-foreground">{m.name}</p>
-                <p className="text-[11.5px] text-muted-foreground">
+                <p className="truncate text-body font-semibold text-foreground">{m.name}</p>
+                <p className="text-meta text-muted-foreground">
                   {m.compliance}% compliant · {m.pets} pets · {m.openViolations} open · ${m.finesOutstanding.toFixed(0)}{" "}
                   owed
                 </p>
               </div>
               <Button variant="secondary" size="sm" onClick={() => exportBoardPack(m)}>
-                <Download /> CSV
+                CSV
               </Button>
             </div>
           ))}

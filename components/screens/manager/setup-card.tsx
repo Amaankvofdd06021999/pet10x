@@ -122,7 +122,7 @@ export function SetupCard({
             <h2 id="setup-title" className="text-title font-semibold text-foreground">
               Get your building ready
             </h2>
-            <p className="text-caption text-muted-foreground">Share the code so residents can join {building.name}.</p>
+            <p className="text-meta text-muted-foreground">Share the code so residents can join {building.name}.</p>
           </div>
           {complete && (
             <Button variant="quiet" size="sm" className="flex-shrink-0" onClick={hide}>
@@ -131,12 +131,12 @@ export function SetupCard({
           )}
         </div>
 
-        <div className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-muted px-4 py-3">
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-md border border-border bg-background px-4 py-3">
           <div className="min-w-0">
-            <p className="text-caption font-medium uppercase text-muted-foreground">Building code</p>
+            <p className="text-caption font-medium text-muted-foreground">Building code</p>
             <span
               ref={codeRef}
-              className="block select-all break-all font-mono text-[28px] font-bold leading-tight tracking-widest text-foreground"
+              className="block select-all break-all font-mono text-display font-semibold tracking-widest text-foreground"
             >
               {building.code}
             </span>
@@ -154,14 +154,14 @@ export function SetupCard({
                 className="flex w-full items-center gap-3 py-2.5 text-left"
               >
                 <span
-                  className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border ${
-                    row.done ? "border-success bg-success text-success-foreground" : "border-border"
+                  className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border ${
+                    row.done ? "border-foreground bg-foreground text-background" : "border-border"
                   }`}
                   aria-hidden
                 >
                   {row.done && <Check className="h-3 w-3" strokeWidth={3} />}
                 </span>
-                <span className={`flex-1 text-body ${row.done ? "text-muted-foreground line-through" : "text-foreground"}`}>
+                <span className={`flex-1 text-body ${row.done ? "text-muted-foreground" : "text-foreground"}`}>
                   {row.label}
                 </span>
                 <span className="sr-only">{row.done ? "Done" : "To do"}</span>

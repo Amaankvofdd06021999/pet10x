@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Siren, ShieldAlert, Phone, Clock, AlertTriangle } from "lucide-react"
+import { Siren, Clock, AlertTriangle } from "lucide-react"
 import type { ClinicMembership } from "@/lib/data/clinic/context"
 import { capabilities } from "@/lib/data/clinic/context"
 import {
@@ -18,7 +18,6 @@ import { Badge } from "@/components/ui/badge"
 import { Modal } from "@/components/ui/dialog"
 import { Field } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Toolbar } from "@/components/ui/toolbar"
 
 export function ClinicEmergencyScreen({ clinic }: { clinic: ClinicMembership }) {
   const arrivals = useEmergencyArrivals(clinic.businessId)
@@ -28,14 +27,14 @@ export function ClinicEmergencyScreen({ clinic }: { clinic: ClinicMembership }) 
   const caps = capabilities(clinic.role, clinic.tier, clinic.isOwner)
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-8">
       <SectionCard
         title="On their way"
         subtitle="Sent by owners from the Pet10x emergency card"
         actions={
           caps.emergencyPull && (
             <Button size="sm" variant="danger" onClick={() => setPullOpen(true)}>
-              <ShieldAlert className="h-4 w-4" aria-hidden="true" /> Emergency lookup
+              Emergency lookup
             </Button>
           )
         }
@@ -51,9 +50,9 @@ export function ClinicEmergencyScreen({ clinic }: { clinic: ClinicMembership }) 
             icon={<Siren className="h-5 w-5" aria-hidden="true" />}
           />
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="divide-y divide-border">
             {arrivals.data.map((a) => (
-              <li key={a.id} className="rounded-xl border border-destructive bg-destructive-soft p-3">
+              <li key={a.id} className="py-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2 text-body font-semibold text-foreground">
@@ -63,7 +62,7 @@ export function ClinicEmergencyScreen({ clinic }: { clinic: ClinicMembership }) 
                       <Badge variant="neutral">{a.status}</Badge>
                     </p>
                     <p className="mt-0.5 text-meta text-foreground">{a.problem}</p>
-                    <p className="text-caption text-muted-foreground">
+                    <p className="text-meta text-muted-foreground">
                       {[
                         a.species,
                         a.weightGrams ? `${(a.weightGrams / 1000).toFixed(1)} kg` : null,
@@ -82,7 +81,7 @@ export function ClinicEmergencyScreen({ clinic }: { clinic: ClinicMembership }) 
                     {a.contactPhone && (
                       <Button asChild variant="secondary" size="sm">
                         <a href={`tel:${a.contactPhone.replace(/[^\d+]/g, "")}`}>
-                          <Phone className="h-3.5 w-3.5" aria-hidden="true" /> Call owner
+                          Call owner
                         </a>
                       </Button>
                     )}
@@ -119,12 +118,12 @@ export function ClinicEmergencyScreen({ clinic }: { clinic: ClinicMembership }) 
         {onCall.data.length === 0 ? (
           <EmptyState title="No on-call cover set" icon={<Clock className="h-5 w-5" aria-hidden="true" />} />
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="divide-y divide-border">
             {onCall.data.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3">
+              <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-4">
                 <div>
                   <p className="text-meta font-semibold text-foreground">{s.staffName}</p>
-                  <p className="text-caption text-muted-foreground">
+                  <p className="text-meta text-muted-foreground">
                     {formatDateShort(s.startsAt)} → {formatDateShort(s.endsAt)}
                   </p>
                 </div>
@@ -139,11 +138,11 @@ export function ClinicEmergencyScreen({ clinic }: { clinic: ClinicMembership }) 
         {pulls.data.length === 0 ? (
           <EmptyState title="No emergency lookups" detail="Break-glass access is rare by design and always recorded." />
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="divide-y divide-border">
             {pulls.data.map((p) => (
-              <li key={p.id} className="rounded-xl border border-border p-3">
+              <li key={p.id} className="py-4">
                 <p className="text-meta font-medium text-foreground">{p.reason}</p>
-                <p className="text-caption text-muted-foreground">
+                <p className="text-meta text-muted-foreground">
                   {formatDateShort(p.pulledAt)} ·{" "}
                   {p.reviewedAt ? `reviewed: ${p.reviewOutcome}` : "awaiting review"}
                 </p>
@@ -216,7 +215,7 @@ function EmergencyPullModal({
     >
       {result ? (
         <div className="flex flex-col gap-2">
-          <p className="rounded-xl bg-warning-soft p-3 text-caption font-medium text-foreground">
+          <p className="rounded-lg border border-border bg-card p-4 text-meta text-foreground">
             The owner has been notified and this lookup is logged.
           </p>
           <dl className="grid gap-2 sm:grid-cols-2">
@@ -232,7 +231,7 @@ function EmergencyPullModal({
               ["Owner phone", result.owner_phone],
             ].map(([k, v]) => (
               <div key={String(k)}>
-                <dt className="text-caption font-semibold uppercase tracking-wide text-muted-foreground">{k}</dt>
+                <dt className="text-caption font-semibold text-muted-foreground">{k}</dt>
                 <dd className="text-meta text-foreground">{v ? String(v) : "—"}</dd>
               </div>
             ))}

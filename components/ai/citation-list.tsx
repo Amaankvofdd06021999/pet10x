@@ -1,6 +1,6 @@
 "use client"
 
-import { ExternalLink } from "lucide-react"
+import { FileText } from "lucide-react"
 import type { Citation } from "@/lib/ai/types"
 
 /**
@@ -13,24 +13,21 @@ export function CitationList({ citations }: { citations: Citation[] }) {
   if (citations.length === 0) return null
 
   return (
-    <div className="mt-2.5">
-      <p className="mb-1.5 text-caption font-semibold uppercase tracking-wide text-muted-foreground">
-        Veterinary references
-      </p>
-      <div className="flex flex-col gap-1.5">
+    <div className="mt-4">
+      <p className="mb-2 text-caption text-muted-foreground">Veterinary references</p>
+      <div className="flex flex-wrap gap-2">
         {citations.map((citation) => (
           <a
             key={citation.url}
             href={citation.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-start gap-2 rounded-xl card-interactive p-2.5 transition-colors hover:shadow-float"
+            title={`${citation.title} (${citation.source})`}
+            className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-full border border-border bg-card px-3.5 text-meta text-foreground transition-colors hover:border-foreground"
           >
-            <ExternalLink className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-primary" />
-            <span className="min-w-0 flex-1">
-              <span className="line-clamp-2 text-caption font-medium leading-snug text-foreground">{citation.title}</span>
-              <span className="mt-0.5 block truncate text-caption text-muted-foreground">{citation.source}</span>
-            </span>
+            <FileText className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+            <span className="min-w-0 truncate">{citation.title}</span>
+            <span className="max-w-28 flex-shrink-0 truncate text-muted-foreground">{citation.source}</span>
           </a>
         ))}
       </div>

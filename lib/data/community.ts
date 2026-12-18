@@ -62,6 +62,8 @@ export function categoryClass(category: string | null | undefined): string {
 }
 
 export interface EventDateParts {
+  /** "Dec" */
+  month: string
   /** "Fri" — the weekday chip. */
   day: string
   /** "27" — the day number under it. */
@@ -85,12 +87,12 @@ export interface EventDateParts {
  */
 export function formatEventDate(startsAt: string | null | undefined): EventDateParts {
   const d = parseDbDate(startsAt ?? null)
-  if (d === null) return { day: "—", date: "—", full: "—", time: "—" }
+  if (d === null) return { day: "—", date: "—", month: "—", full: "—", time: "—" }
   const day = d.toLocaleDateString("en-US", { weekday: "short" })
   const date = String(d.getDate())
   const month = d.toLocaleDateString("en-US", { month: "short" })
   const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
-  return { day, date, time, full: `${day}, ${month} ${date} · ${time}` }
+  return { day, date, month, time, full: `${day}, ${month} ${date} · ${time}` }
 }
 
 /**

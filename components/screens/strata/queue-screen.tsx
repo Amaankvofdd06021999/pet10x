@@ -15,21 +15,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { decisionError } from "@/lib/data/decision-errors"
 import { useStrata } from "./portal-context"
-import { LoadError, Spinner, EmptyState, BuildingTag } from "./strata-ui"
-import {
-  Inbox,
-  CheckCircle2,
-  XCircle,
-  ArrowUpRight,
-  Ban,
-  DollarSign,
-  FileText,
-  PawPrint,
-  UserPlus,
-  ShieldAlert,
-  Accessibility,
-  CheckCheck,
-} from "lucide-react"
+import { LoadError, Spinner, EmptyState } from "./strata-ui"
+import { Inbox, DollarSign, FileText, PawPrint, UserPlus, ShieldAlert, Accessibility } from "lucide-react"
 
 // A call that threw rather than answering: the same sentence a failed save gets.
 const THROWN = decisionError({}) ?? "Couldn't save that. Try again."
@@ -244,13 +231,12 @@ export function WorkQueueScreen({ scopeOverride }: { scopeOverride?: string } = 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-meta text-muted-foreground">
           <span className="font-semibold text-foreground">{scoped.length}</span> item{scoped.length === 1 ? "" : "s"} ·{" "}
           {effectiveScope === "all" ? "all buildings" : nameFor(effectiveScope)} · urgency-sorted
         </p>
         {safe.length > 0 && (
           <Button size="sm" onClick={() => setBulkOpen(true)} loading={bulkBusy} className="ml-auto">
-            {!bulkBusy && <CheckCheck />}
             Approve {safe.length}{" "}
             safe
           </Button>
@@ -260,36 +246,32 @@ export function WorkQueueScreen({ scopeOverride }: { scopeOverride?: string } = 
       {scoped.length === 0 ? (
         <EmptyState icon={<Inbox className="h-8 w-8" />} title="Inbox zero" sub="Nothing is waiting on you in this scope." />
       ) : (
-        <div className="space-y-2">
+        <div className="divide-y divide-border lg:rounded-lg lg:border lg:border-border lg:bg-card lg:px-5">
           {scoped.map((item) => {
             const Icon = KIND_ICON[item.kind]
             const actions = actionsFor(item)
             const rowBusy = busy === item.key
             return (
-              <div
-                key={item.key}
-                className="flex flex-col gap-3 rounded-xl card-raised p-3.5 sm:flex-row sm:items-center"
-              >
-                <span className={`hidden h-2 w-2 flex-shrink-0 rounded-full sm:block ${URGENCY_DOT[item.urgency]}`} />
-                <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-muted">
-                  <Icon className="h-4.5 w-4.5 text-muted-foreground" />
-                </span>
+              <div key={item.key} className="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:gap-5">
+                <Icon className="hidden h-5 w-5 flex-shrink-0 text-foreground lg:block" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={`h-2 w-2 flex-shrink-0 rounded-full sm:hidden ${URGENCY_DOT[item.urgency]}`} />
-                    <BuildingTag name={nameFor(item.buildingId)} />
-                    <span className="text-[13.5px] font-semibold text-foreground">{item.title}</span>
-                    <span className="text-[11px] text-muted-foreground">· {item.ageLabel}</span>
-                  </div>
-                  <p className="mt-0.5 line-clamp-2 text-[12.5px] text-muted-foreground">{item.subtitle}</p>
-                  <p className="mt-0.5 text-[11.5px] text-muted-foreground">{item.meta}</p>
+                  <p className="text-body font-semibold text-foreground">{item.title}</p>
+                  <p className="line-clamp-2 text-meta text-muted-foreground">{item.subtitle}</p>
+                  <p className="text-meta text-muted-foreground">{item.meta}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-foreground lg:w-56 lg:flex-col lg:items-start lg:gap-0">
+                  <span>{nameFor(item.buildingId)}</span>
+                  <span className="flex items-center gap-2 text-muted-foreground">
+                    <span className={`h-2 w-2 flex-shrink-0 rounded-full ${URGENCY_DOT[item.urgency]}`} />
+                    {item.ageLabel}
+                  </span>
                 </div>
                 {item.kind === "document" && item.doc ? (
-                  <div className="flex-shrink-0">
+                  <div className="flex-shrink-0 lg:flex lg:w-80 lg:justify-end">
                     <PetDocumentReviewControls doc={item.doc} onDone={refetchAll} />
                   </div>
                 ) : actions.length > 0 ? (
-                  <div className="flex flex-shrink-0 flex-wrap items-center gap-1.5">
+                  <div className="flex flex-shrink-0 flex-row-reverse flex-wrap items-center justify-end gap-2 lg:w-80 lg:justify-start">
                     {actions.map((a) => (
                       <Button
                         key={a.label}
@@ -298,13 +280,12 @@ export function WorkQueueScreen({ scopeOverride }: { scopeOverride?: string } = 
                         onClick={() => runAction(item, a)}
                         loading={rowBusy}
                       >
-                        {!rowBusy && <ActionIcon tone={a.tone} />}
                         {a.label}
                       </Button>
                     ))}
                   </div>
                 ) : (
-                  <span className="flex-shrink-0 text-[11.5px] italic text-muted-foreground">Informational</span>
+                  <span className="flex-shrink-0 text-meta text-muted-foreground lg:w-80 lg:text-right">Informational</span>
                 )}
               </div>
             )
@@ -322,9 +303,9 @@ export function WorkQueueScreen({ scopeOverride }: { scopeOverride?: string } = 
             <span className="block">Each has no flags against its building&apos;s rules. They are told right away.</span>
             {groupBulkByBuilding(safe, nameFor).map((g) => (
               <span key={g.building} className="block">
-                <span className="block text-[12px] font-semibold text-foreground">{g.building}</span>
+                <span className="block text-caption font-semibold text-foreground">{g.building}</span>
                 {g.labels.map((l, i) => (
-                  <span key={i} className="block text-[12.5px]">
+                  <span key={i} className="block text-caption">
                     {l}
                   </span>
                 ))}
@@ -350,11 +331,4 @@ export function WorkQueueScreen({ scopeOverride }: { scopeOverride?: string } = 
       />
     </div>
   )
-}
-
-function ActionIcon({ tone }: { tone: RowAction["tone"] }) {
-  if (tone === "approve") return <CheckCircle2 className="h-3.5 w-3.5" />
-  if (tone === "deny") return <XCircle className="h-3.5 w-3.5 text-destructive" />
-  if (tone === "escalate") return <ArrowUpRight className="h-3.5 w-3.5 text-info" />
-  return <Ban className="h-3.5 w-3.5" />
 }

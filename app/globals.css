@@ -3,163 +3,142 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* One palette (docs/superpowers/specs/2026-10-15-ui-system-design.md §1).
+/* One palette: the approved Figma brand (file "Pet10x", page Design system).
  *
- * The rule the whole palette hangs on: text is never orange. Every word is
- * `--foreground` or `--muted-foreground`, and white appears only on a primary
- * or destructive fill. Orange is for buttons, icons, indicators and the soft
- * highlight. That is what lets the brand colour be the true #FD9340 again
- * instead of the brown stops it used to be deepened to.
+ * The app is off-white ground, white cards, grey hairlines. Zoomie Blue is the
+ * one action colour: primary buttons, links and the selected tab. Everything
+ * else is Ink or grey, and photos carry the colour.
  *
- * Each status colour has exactly two strengths: the solid (fills, icons, dots)
- * and `-soft` (the tinted background a badge or banner sits on, always with
- * `--foreground` text). Opacity tints like `bg-success/10` are not a third
- * strength — they become the `-soft` token.
+ * Each status colour has exactly two strengths: the solid (icons, dots, danger
+ * buttons) and `-soft` (a tinted ground, always with `--foreground` text).
+ * Status in a list is a dot and a word (components/ui/badge.tsx); the
+ * soft grounds are for messages. Opacity tints like `bg-success/10` are not a
+ * third strength.
  *
  * eslint-rules/no-raw-colors.js holds class strings to exactly these names:
  * a colour that is not a token here does not pass lint. */
 :root {
-  /* Two grounds, not one. A tinted page ground is what lets a white card read
-   * as a card rather than white-on-white with a 1px line. */
-  --background: #F8F9FD; /* page ground — cards float on this */
-  --card: #FFFFFF; /* every raised surface */
+  --background: #FAFAF7; /* page ground */
+  --card: #FFFFFF; /* every raised surface, always with a --border hairline */
   --popover: #FFFFFF;
 
-  /* Headings carry the near-black; everything explanatory drops to grey. */
-  --foreground: #2C2E30;
-  --card-foreground: #2C2E30;
-  --popover-foreground: #2C2E30;
-  --muted-foreground: #646569;
+  --foreground: #0B1033; /* Ink */
+  --card-foreground: #0B1033;
+  --popover-foreground: #0B1033;
+  --muted-foreground: #6A6B74;
 
-  /* Brand. #FD9340 under white bold text is about 2.2:1 — below AA, a known
-   * trade-off chosen in the brainstorm. Bold weight helps a little, and
-   * because every button reads this one token, a future change is one line. */
-  --primary: #FD9340;
-  --primary-hover: color-mix(in oklab, #FD9340, black 8%);
-  --primary-soft: #FFF1E6;
+  --primary: #0033FF; /* Zoomie Blue */
+  --primary-hover: #022FCC;
+  --primary-soft: #E4E9FF; /* Puppy Blue */
   --primary-foreground: #FFFFFF;
 
-  /* Marketing grounds. Cream is the quiet warm panel (shop rail, footer, the
-   * third hero card); peach is a stronger warm accent used for decoration,
-   * like the footer wordmark — never for text the reader has to read. */
-  --cream: #FFF8EF;
-  --peach: #FFDCC6;
+  /* Brand grounds, for marketing panels and the initials avatar. */
+  --cream: #F8F5D1; /* Butter Cream */
+  --peach: #FFEBCB; /* Biscuit */
 
-  --secondary: #EDEEF6;
-  --secondary-foreground: #2C2E30;
-  --muted: #EDEEF6;
+  --secondary: #F0F0EC;
+  --secondary-foreground: #0B1033;
+  --muted: #F0F0EC;
 
-  /* Hairline for a card sitting ON white. Cool-tinted to belong with the
-   * ground rather than a neutral grey borrowed from a different palette. */
-  --border: #E9EAF2;
-  --input: #E1E2EC;
-  --ring: #FD9340;
+  --border: #DDDDD8;
+  --input: #DDDDD8;
+  --ring: #0033FF;
 
-  /* Status. Red is reserved for genuine danger — destructive actions and
-   * error states — never a CTA colour, so red always means something is
-   * wrong. Text on any `-soft` background is `--foreground`. */
-  --success: #1E9E62;
-  --success-soft: #E6F5EE;
+  /* Red is reserved for genuine danger, never a call to action. */
+  --success: #077C5D;
+  --success-soft: #EFFAF6;
   --success-foreground: #FFFFFF;
-  --warning: #F0A81E;
-  /* The old hard-coded yellows (#FFF6E0, #FFF9E6, #FFFBEF) all fold into this. */
-  --warning-soft: #FFF6E0;
-  --warning-foreground: #2C2E30;
-  --destructive: #D93A2B;
-  --destructive-soft: #FDECEA;
+  --warning: #FFA31B; /* Fetch Orange */
+  --warning-soft: #FFF5EB;
+  --warning-foreground: #0B1033;
+  --destructive: #D93A1F;
+  --destructive-soft: #FFF4F2;
   --destructive-foreground: #FFFFFF;
-  --info: #2555C7;
-  --info-soft: #E9EEFA;
+  --info: #0033FF;
+  --info-soft: #F3F7FF;
   --info-foreground: #FFFFFF;
 
   --chart-1: var(--primary);
   --chart-2: var(--success);
-  --chart-3: var(--info);
+  --chart-3: var(--foreground);
   --chart-4: var(--warning);
   --chart-5: var(--destructive);
 
   /* Radius: sm 8, md 12, lg 16 (and `full` from Tailwind). */
   --radius: 1rem;
 
-  /* Elevation. Two stops only: a resting card and a floating one. The tint
-   * behind them does most of the separating, so these stay very quiet. */
-  --elevation-card:
-    0 1px 2px rgba(44, 46, 48, 0.015),
-    0 6px 16px rgba(44, 46, 48, 0.028),
-    0 16px 40px rgba(44, 46, 48, 0.026);
+  /* A resting card has a hairline and no shadow. Only things that float over
+   * the page (menus, the search bar, the chat box) cast one. */
+  --elevation-card: 0 1px 2px rgba(11, 16, 51, 0.04);
   --elevation-float:
-    0 2px 6px rgba(44, 46, 48, 0.025),
-    0 12px 30px rgba(44, 46, 48, 0.05),
-    0 28px 64px rgba(44, 46, 48, 0.05);
+    0 2px 8px rgba(11, 16, 51, 0.06),
+    0 10px 30px rgba(11, 16, 51, 0.08);
 }
 
 .dark {
-  /* Same two-ground idea inverted: the page is the darker plane and cards lift
-   * off it. Pure #000 is dropped — it flattens against a near-black card and
-   * makes every shadow invisible. */
-  --background: #131417;
-  --card: #1C1D21;
-  --popover: #1C1D21;
+  /* The same two-ground idea on Ink: the page is the darker plane. */
+  --background: #080C26;
+  --card: #121842;
+  --popover: #121842;
 
-  --foreground: #F2F3F5;
-  --card-foreground: #F2F3F5;
-  --popover-foreground: #F2F3F5;
-  --muted-foreground: #9B9CA3;
+  --foreground: #F4F5FB;
+  --card-foreground: #F4F5FB;
+  --popover-foreground: #F4F5FB;
+  --muted-foreground: #B3B9D6;
 
-  --primary: #FD9340;
-  --primary-hover: color-mix(in oklab, #FD9340, black 8%);
+  --primary: #3D63FF;
+  --primary-hover: #2B53F5;
   /* Soft grounds in the dark are dark tints of their hue, so the light
    * `--foreground` text on them stays readable (checked in lib/contrast.test.ts). */
-  --primary-soft: #3A2616;
+  --primary-soft: #1B2460;
   --primary-foreground: #FFFFFF;
 
-  --cream: #221C16;
+  --cream: #2B2A1E;
   --peach: #4A2E1B;
 
-  --secondary: #26272C;
-  --secondary-foreground: #F2F3F5;
-  --muted: #26272C;
+  --secondary: #1C2350;
+  --secondary-foreground: #F4F5FB;
+  --muted: #1C2350;
 
-  --border: #2E2F35;
-  --input: #35363D;
-  --ring: #FD9340;
+  --border: #2A3366;
+  --input: #364078;
+  --ring: #99BAFE;
 
-  --success: #3FBF83;
+  --success: #68D7B5;
   --success-soft: #12301F;
-  --success-foreground: #0F1F17;
-  --warning: #FFC94D;
+  --success-foreground: #0B1033;
+  --warning: #FFA31B;
   --warning-soft: #352A0F;
-  --warning-foreground: #1F1F1F;
-  --destructive: #F1584A;
+  --warning-foreground: #0B1033;
+  --destructive: #E5482D;
   --destructive-soft: #3A1715;
   --destructive-foreground: #FFFFFF;
-  --info: #6E92F2;
+  --info: #99BAFE;
   --info-soft: #18213D;
-  --info-foreground: #0F1524;
+  --info-foreground: #0B1033;
 
   /* Redeclared here, not inherited: a custom property resolves its var() on
    * the element that declares it, so a `.dark` wrapper below :root would
    * otherwise inherit the light chart colours. */
   --chart-1: var(--primary);
   --chart-2: var(--success);
-  --chart-3: var(--info);
+  --chart-3: var(--foreground);
   --chart-4: var(--warning);
   --chart-5: var(--destructive);
 
-  --elevation-card:
-    0 1px 2px rgba(0, 0, 0, 0.24),
-    0 6px 16px rgba(0, 0, 0, 0.22),
-    0 16px 40px rgba(0, 0, 0, 0.2);
+  --elevation-card: 0 1px 2px rgba(0, 0, 0, 0.24);
   --elevation-float:
-    0 2px 6px rgba(0, 0, 0, 0.3),
-    0 12px 30px rgba(0, 0, 0, 0.34),
-    0 28px 64px rgba(0, 0, 0, 0.34);
+    0 2px 8px rgba(0, 0, 0, 0.3),
+    0 10px 30px rgba(0, 0, 0, 0.34);
 }
 
 @theme inline {
-  /* Arimo, loaded by next/font in app/layout.tsx, is the face everyone sees.
-   * The Helvetica names only cover the moment before it arrives. */
-  --font-sans: var(--font-arimo), 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  /* DM Sans and Source Serif are loaded by next/font in app/layout.tsx.
+   * Gelica is the brand's headline face, licensed through Adobe Fonts (see
+   * components/site/site-shell.tsx); where its kit is not loaded, Source Serif
+   * stands in, as the brand book says. */
+  --font-sans: var(--font-dm-sans), 'DM Sans', 'Helvetica Neue', Arial, sans-serif;
+  --font-headline: gelica, var(--font-source-serif), 'Source Serif Pro', Georgia, serif;
   --font-mono: 'Geist Mono', 'SF Mono', monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -203,14 +182,16 @@
    * lib/utils.ts registers them with tailwind-merge as font sizes. */
   --text-caption: 12px;
   --text-caption--line-height: 16px;
-  --text-meta: 13px;
-  --text-meta--line-height: 18px;
+  --text-meta: 14px;
+  --text-meta--line-height: 20px;
   --text-body: 15px;
   --text-body--line-height: 22px;
-  --text-title: 17px;
+  --text-title: 18px;
   --text-title--line-height: 24px;
   --text-heading: 22px;
   --text-heading--line-height: 28px;
+  --text-display: 28px;
+  --text-display--line-height: 34px;
 
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
@@ -222,29 +203,12 @@
   --shadow-float: var(--elevation-float);
 }
 
-/* ------------------------------------------------------------------ */
-/* Surfaces                                                            */
-/*                                                                     */
-/* One rule, two utilities. What separates a card from what is behind  */
-/* it depends on what is behind it:                                    */
-/*                                                                     */
-/*   on the tinted ground → a tint step and a soft shadow, NO border.  */
-/*                          A border here is a third signal doing a    */
-/*                          job two are already doing, and it is what  */
-/*                          makes an interface look boxed-in.          */
-/*                                                                     */
-/*   on white             → a hairline, NO shadow. There is no tint    */
-/*                          step to lean on, and a shadow cast onto    */
-/*                          white with nothing behind it reads as a    */
-/*                          smudge rather than as height.              */
-/*                                                                     */
-/* Both set their own background, so they replace `bg-card` rather     */
-/* than sit alongside it.                                              */
-/* ------------------------------------------------------------------ */
-
+/* Surfaces: a card is white with a grey hairline, wherever it sits. The two
+   names are kept because screens use both; they are one look. Both set their
+   own background, so they replace `bg-card` rather than sit alongside it. */
 @utility card-raised {
   background-color: var(--card);
-  box-shadow: var(--elevation-card);
+  border: 1px solid var(--border);
 }
 
 @utility card-inset {
@@ -263,26 +227,19 @@
   opacity: 0.6;
 }
 
-/* A raised card that is also pressable. Kept separate from card-raised so a
-   static panel doesn't advertise a hover it can't honour.
-
-   The transition lives inside the :hover rule rather than on the base class on
-   purpose. Most of these elements already carry a Tailwind `transition-colors`
-   or `transition-transform`, and `transition-property` is a single slot — a
-   shorthand on the base class would simply be overwritten by whichever
-   utility sorts last, and the lift would snap. Declaring it here also beats a
-   lone utility class on specificity, so it wins wherever the two meet. */
+/* A card that is also pressable. Kept separate from card-raised so a static
+   panel does not advertise a hover it cannot honour. */
 @utility card-interactive {
   background-color: var(--card);
-  box-shadow: var(--elevation-card);
+  border: 1px solid var(--border);
 }
 
-/* Pointer devices only: on touch there is no hover state to return from, and
-   a sticky lift after a tap reads as a stuck button. */
+/* Pointer devices only: on touch a sticky hover after a tap reads as a stuck
+   button. */
 @media (hover: hover) {
   .card-interactive:hover {
-    box-shadow: var(--elevation-float);
-    transition: box-shadow 160ms ease;
+    border-color: var(--muted-foreground);
+    transition: border-color 160ms ease;
   }
 }
 
@@ -292,6 +249,20 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  /* Page titles and section headings are set in the headline serif. Row titles
+     and small labels use h3/h4 or a `font-sans` class and stay in DM Sans. */
+  /* One weight of line for every icon. */
+  svg.lucide {
+    stroke-width: 1.7px;
+  }
+  h1,
+  h2,
+  h3.text-title,
+  h4.text-title {
+    font-family: var(--font-headline);
+    font-weight: 600;
+    letter-spacing: -0.015em;
   }
 }
 

@@ -1,14 +1,18 @@
 import type { Metadata, Viewport } from 'next'
-import { Arimo } from 'next/font/google'
+import { DM_Sans, Source_Serif_4 } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
 
-// Self-hosted at build time, so every device gets the same face instead of
-// whatever Helvetica or Arial it has installed. Arimo is metric-compatible
-// with Helvetica and covers the 400/500/700 weights the site uses.
-const arimo = Arimo({
+// Self-hosted at build time, so every device gets the same two faces: DM Sans
+// for everything people read and press, Source Serif for headlines.
+const dmSans = DM_Sans({
   subsets: ['latin'],
-  variable: '--font-arimo',
+  variable: '--font-dm-sans',
+  display: 'swap',
+})
+const sourceSerif = Source_Serif_4({
+  subsets: ['latin'],
+  variable: '--font-source-serif',
   display: 'swap',
 })
 
@@ -17,8 +21,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#FFFFFF' },
-    { media: '(prefers-color-scheme: dark)', color: '#000000' },
+    { media: '(prefers-color-scheme: light)', color: '#FAFAF7' },
+    { media: '(prefers-color-scheme: dark)', color: '#080C26' },
   ],
 }
 
@@ -60,7 +64,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className={arimo.variable}>
+    <html lang="en" className={`${dmSans.variable} ${sourceSerif.variable}`}>
       <body className="font-sans antialiased" suppressHydrationWarning>
         {children}
         <Analytics />

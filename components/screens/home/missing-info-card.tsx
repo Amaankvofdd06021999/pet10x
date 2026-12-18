@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { AlertCircle, ChevronRight } from "lucide-react"
+import { ChevronRight, IdCard } from "lucide-react"
 import { useMyCompleteness } from "@/lib/data"
 import { useAuth } from "@/lib/auth-context"
 
@@ -61,32 +61,33 @@ export function MissingInfoCard({
   if (isLoading || gaps.length === 0 || dismissed) return null
 
   return (
-    <section className="rounded-2xl border border-border bg-warning-soft p-4">
-      <div className="flex items-center gap-3">
-        <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-warning-soft">
-          <AlertCircle className="h-5 w-5 text-foreground" />
-        </span>
+    <section className="rounded-lg border border-border bg-card p-4">
+      <div className="flex items-start gap-3">
+        <IdCard className="mt-0.5 h-5 w-5 flex-shrink-0 text-warning-foreground" />
         <p className="min-w-0 flex-1 text-body font-semibold text-foreground">{heading}</p>
-        <button
-          onClick={dismiss}
-          className="-mr-2 flex min-h-[44px] flex-shrink-0 items-center px-2 text-meta font-medium text-muted-foreground"
-        >
-          Hide for now
-        </button>
       </div>
 
-      <div className="mt-2 flex flex-col gap-1.5">
+      <div className="ml-8 mt-1 flex flex-col">
         {gaps.map((gap) => (
           <button
             key={gap.key}
             onClick={() => onNavigate?.(gap.target.screen, gap.target.id, undefined, gap.target.tab)}
-            className="flex min-h-[44px] items-center gap-2 rounded-xl bg-card px-3 py-2.5 text-left transition-transform active:scale-[0.99]"
+            className="flex min-h-11 items-center gap-2 border-b border-border text-left last:border-b-0"
           >
-            <span className="min-w-0 flex-1 text-meta font-semibold text-foreground">{gap.label}</span>
+            <span className="min-w-0 flex-1 text-meta font-semibold text-foreground underline underline-offset-4">
+              {gap.label}
+            </span>
             <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
           </button>
         ))}
       </div>
+
+      <button
+        onClick={dismiss}
+        className="-mb-2 ml-8 flex min-h-11 items-center text-meta font-medium text-muted-foreground"
+      >
+        Hide for now
+      </button>
     </section>
   )
 }

@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { Search, Plus, KeyRound, ShieldCheck, Phone, Pencil, PawPrint, Archive } from "lucide-react"
+import { Search, KeyRound, ShieldCheck, Phone, Pencil, Archive } from "lucide-react"
 import type { ClinicMembership } from "@/lib/data/clinic/context"
 import { capabilities, useClinicStaff } from "@/lib/data/clinic/context"
 import {
@@ -12,7 +12,6 @@ import {
 } from "@/lib/data/clinic/customers"
 import { PatientPanel } from "./patient-panel"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { SectionCard } from "@/components/ui/section-card"
 import { Spinner } from "@/components/ui/spinner"
 import { LoadError } from "@/components/ui/load-error"
 import { EmptyState } from "@/components/ui/empty"
@@ -22,7 +21,6 @@ import { Modal } from "@/components/ui/dialog"
 import { Field } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/select"
-import { SpeciesIcon } from "@/components/screens/shared/species-icon"
 import { LinkedBadge } from "@/components/screens/clinic/linked-badge"
 import { Toolbar } from "@/components/ui/toolbar"
 
@@ -70,7 +68,7 @@ export function ClinicCustomersScreen({
           </Button>
         )}
         <Button size="sm" onClick={() => setNewOpen(true)}>
-          <Plus className="h-4 w-4" aria-hidden="true" /> New customer
+          New customer
         </Button>
       </Toolbar>
 
@@ -89,7 +87,7 @@ export function ClinicCustomersScreen({
           action={<Button size="sm" onClick={() => setNewOpen(true)}>Add a customer</Button>}
         />
       ) : (
-        <div className="flex flex-col gap-2">
+        <div className="divide-y divide-border rounded-lg border border-border bg-card">
           {customers.data.map((c) => (
             <CustomerRow
               key={c.id}
@@ -198,12 +196,12 @@ function CustomerRow({
 }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="rounded-2xl border border-border bg-card">
+    <div>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left"
+        className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left sm:px-5"
       >
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2 text-body font-semibold text-foreground">
@@ -211,11 +209,11 @@ function CustomerRow({
             {c.isLinked && <Badge variant="brand">Pet10x</Badge>}
             {!c.serviceReminders && <Badge variant="neutral">No reminders</Badge>}
           </p>
-          <p className="text-caption text-muted-foreground">
+          <p className="text-meta text-muted-foreground">
             {[c.phone, c.email].filter(Boolean).join(" · ") || "No contact details"}
           </p>
           {c.alertNote && (
-            <p className="mt-1 text-caption font-medium text-foreground">{c.alertNote}</p>
+            <p className="mt-1 text-meta font-semibold text-foreground">{c.alertNote}</p>
           )}
         </div>
         <div className="flex items-center gap-2">
@@ -256,27 +254,26 @@ function CustomerRow({
         </div>
       </button>
       {open && (
-        <div className="border-t border-border p-3">
-          <div className="mb-2 flex justify-end">
+        <div className="px-4 pb-4 sm:px-5">
+          <div className="mb-2 flex">
             <Button size="sm" variant="secondary" onClick={onAddAnimal}>
-              <PawPrint className="h-4 w-4" aria-hidden="true" /> Add an animal
+              Add an animal
             </Button>
           </div>
           {c.patients.length === 0 ? (
             <p className="px-1 text-caption text-muted-foreground">No animals on this record yet.</p>
           ) : (
-            <ul className="flex flex-col gap-1.5">
+            <ul className="divide-y divide-border border-t border-border">
               {c.patients.map((p) => (
                 <li key={p.id}>
                   <button
                     type="button"
                     onClick={() => onOpenPatient(p.id)}
-                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-border px-3 py-2 text-left hover:bg-muted"
+                    className="flex min-h-12 w-full items-center justify-between gap-3 py-3 text-left"
                   >
-                    <span className="flex items-center gap-2 text-meta font-medium text-foreground">
-                      <SpeciesIcon species={p.species} />
+                    <span className="flex flex-wrap items-center gap-x-2 text-meta font-semibold text-foreground">
                       {p.name}
-                      {p.breed && <span className="text-caption text-muted-foreground">{p.breed}</span>}
+                      {p.breed && <span className="font-normal text-muted-foreground">{p.breed}</span>}
                       {p.isDeceased && <Badge variant="neutral">Deceased</Badge>}
                     </span>
                     <LinkedBadge linked={p.isLinked} />
@@ -357,8 +354,8 @@ function NewCustomerModal({
             {(p) => <Input {...p} type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />}
           </Field>
         </div>
-        <div className="rounded-xl bg-muted p-3">
-          <p className="mb-2 text-caption font-semibold text-foreground">Their animal (optional)</p>
+        <div className="rounded-lg border border-border bg-card p-4">
+          <p className="mb-3 text-meta font-semibold text-foreground">Their animal (optional)</p>
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Name">
               {(p) => <Input {...p} value={f.petName} onChange={(e) => setF({ ...f, petName: e.target.value })} />}
@@ -433,7 +430,7 @@ function DeskCodeModal({
       }
     >
       {ok ? (
-        <p className="flex items-center gap-2 rounded-xl bg-success-soft p-3 text-meta font-medium text-foreground">
+        <p className="flex items-center gap-2 rounded-lg border border-border bg-card p-4 text-meta text-foreground">
           <ShieldCheck className="h-4 w-4 text-success" aria-hidden="true" />
           Records shared. Open the patient to read them.
         </p>
@@ -559,7 +556,7 @@ function EditCustomerModal({
             />
           )}
         </Field>
-        <label className="flex items-start gap-2 rounded-xl bg-muted p-3 text-caption">
+        <label className="flex items-start gap-2 rounded-lg border border-border bg-card p-4 text-meta">
           <input
             type="checkbox"
             checked={f.reminders}
@@ -574,7 +571,7 @@ function EditCustomerModal({
           </span>
         </label>
         {customer?.isLinked && (
-          <p className="rounded-xl bg-primary-soft p-3 text-caption text-muted-foreground">
+          <p className="rounded-lg bg-card p-3 text-caption text-muted-foreground border border-border">
             This customer has a Pet10x account. Reminders reach them as a free notification they can book from.
           </p>
         )}

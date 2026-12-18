@@ -1,6 +1,7 @@
 "use client"
 
 import { Badge } from "@/components/ui/badge"
+import { BusinessImage } from "@/components/business-image"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -40,7 +41,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { SectionCard } from "@/components/ui/section-card"
 import { Spinner } from "@/components/ui/spinner"
 import { TextInput, Field, Stars } from "./business-ui"
-import { Navigation, Plus, Archive, ArchiveRestore, ChevronDown, Store, MapPin, Star, Eye, Pencil, Phone, Mail } from "lucide-react"
+import { Navigation, Archive, ChevronDown, MapPin, Pencil, Phone, Mail } from "lucide-react"
 
 const CATEGORIES = ["Veterinary", "Grooming", "Boarding", "Dog walking", "Training", "Pet store", "Other"]
 
@@ -127,78 +128,11 @@ export function StorefrontTab({ business, onSaved }: { business: MyBusiness; onS
   const openNow = isOpenNow(hours)
 
   return (
-    <div className="space-y-4">
-      {/* Live preview of the customer-facing card */}
-      <SectionCard
-        title={
-          <span className="flex items-center gap-1.5 text-body font-semibold text-foreground">
-            <Eye className="h-4 w-4 text-primary" /> What customers see
-          </span>
-        }
-      >
-        <div className="rounded-xl border border-border bg-background p-3.5">
-          <div className="flex items-start gap-3">
-            <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-primary-soft">
-              <Store className="h-5 w-5 text-primary" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-body font-semibold text-foreground">{f.name || "Your business name"}</p>
-                {business.isVerified && (
-                  <Badge variant="success">Verified</Badge>
-                )}
-                <Badge variant={openNow ? "success" : "neutral"}>
-                  {openNow ? "Open now" : "Closed"}
-                </Badge>
-              </div>
-              <p className="text-caption text-muted-foreground">
-                {f.category}
-                {f.priceRange ? ` · ${f.priceRange}` : ""}
-              </p>
-              {(f.address || f.city) && (
-                <p className="mt-0.5 inline-flex items-center gap-1 text-caption text-muted-foreground">
-                  <MapPin className="h-3 w-3" />
-                  {[f.address, f.city, f.region].filter(Boolean).join(", ")}
-                </p>
-              )}
-              <div className="mt-0.5 flex items-center gap-1.5">
-                <Stars rating={business.ratingAvg} />
-                <span className="text-caption text-muted-foreground">
-                  {business.ratingCount > 0 ? `${business.ratingAvg} (${business.ratingCount})` : "No reviews yet"}
-                </span>
-              </div>
-              {(f.contactPhone.trim() || f.contactEmail.trim()) && (
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-caption text-muted-foreground">
-                  {f.contactPhone.trim() && (
-                    <span className="inline-flex items-center gap-1">
-                      <Phone className="h-3 w-3" /> {f.contactPhone.trim()}
-                    </span>
-                  )}
-                  {f.contactEmail.trim() && (
-                    <span className="inline-flex items-center gap-1">
-                      <Mail className="h-3 w-3" /> {f.contactEmail.trim()}
-                    </span>
-                  )}
-                </p>
-              )}
-              {f.description && <p className="mt-1.5 line-clamp-2 text-caption text-muted-foreground">{f.description}</p>}
-              {previewTags.length > 0 && (
-                <div className="mt-1.5 flex flex-wrap gap-1">
-                  {previewTags.map((t) => (
-                    <span key={t} className="rounded-md bg-muted px-1.5 py-0.5 text-caption text-muted-foreground">
-                      {t}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </SectionCard>
-
+    <div className="grid gap-9 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-10">
+      <div className="min-w-0 space-y-9">
       {/* Profile */}
       <SectionCard title="Business profile">
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-5">
           <Field label="Business name">
             <TextInput value={f.name} onChange={(v) => setF((p) => ({ ...p, name: v }))} />
           </Field>
@@ -234,7 +168,7 @@ export function StorefrontTab({ business, onSaved }: { business: MyBusiness; onS
           <Field label="Street address">
             <TextInput value={f.address} onChange={(v) => setF((p) => ({ ...p, address: v }))} placeholder="1487 W Broadway" />
           </Field>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Field label="City">
               <TextInput value={f.city} onChange={(v) => setF((p) => ({ ...p, city: v }))} placeholder="Vancouver" />
             </Field>
@@ -251,7 +185,7 @@ export function StorefrontTab({ business, onSaved }: { business: MyBusiness; onS
               <TextInput value={f.latitude} onChange={(v) => setF((p) => ({ ...p, latitude: v }))} placeholder="Latitude" />
               <TextInput value={f.longitude} onChange={(v) => setF((p) => ({ ...p, longitude: v }))} placeholder="Longitude" />
             </div>
-            <p className="mt-1.5 text-caption text-muted-foreground">
+            <p className="mt-1.5 text-meta text-muted-foreground">
               Residents outside your {f.radiusKm || "—"}{" "}
               km service radius can filter you out, so keep both accurate.
             </p>
@@ -264,7 +198,7 @@ export function StorefrontTab({ business, onSaved }: { business: MyBusiness; onS
 
       {/* Contact — shown on your page and on every confirmed booking. */}
       <SectionCard title="How customers reach you">
-        <p className="mb-3 text-caption text-muted-foreground">
+        <p className="mb-4 text-meta text-muted-foreground">
           Shown on your page and on customers&apos; confirmed bookings, so they can call or email you about a visit.
           Both are optional.
         </p>
@@ -300,27 +234,27 @@ export function StorefrontTab({ business, onSaved }: { business: MyBusiness; onS
 
       {/* Hours */}
       <SectionCard title="Business hours">
-        <p className="mb-3 text-caption text-muted-foreground">
+        <p className="mb-4 text-meta text-muted-foreground">
           Hours drive the “Open now” badge automatically — no switch to remember.
         </p>
-        <div className="space-y-1.5">
+        <div className="divide-y divide-border">
           {DAY_KEYS.map((d) => {
             const v = hours[d]
             return (
-              <div key={d} className="flex flex-wrap items-center gap-2">
-                <span className="w-24 flex-shrink-0 text-meta text-foreground">{DAY_LABEL[d]}</span>
+              <div key={d} className="flex flex-wrap items-center gap-2 py-3">
+                <span className={`w-24 flex-shrink-0 text-body text-foreground ${v ? "max-sm:w-auto max-sm:basis-[55%]" : ""}`}>{DAY_LABEL[d]}</span>
                 {v ? (
                   <>
                     <Input
                       type="time"
-                      className="w-auto min-w-0 flex-1"
+                      className="w-auto min-w-0 flex-1 max-sm:order-3 max-sm:basis-[40%]"
                       value={v.open}
                       onChange={(e) => setHours((p) => ({ ...p, [d]: { ...v, open: e.target.value } }))}
                     />
-                    <span className="text-muted-foreground">–</span>
+                    <span className="text-muted-foreground max-sm:order-3 max-sm:hidden">–</span>
                     <Input
                       type="time"
-                      className="w-auto min-w-0 flex-1"
+                      className="w-auto min-w-0 flex-1 max-sm:order-3 max-sm:basis-[40%]"
                       value={v.close}
                       onChange={(e) => setHours((p) => ({ ...p, [d]: { ...v, close: e.target.value } }))}
                     />
@@ -352,12 +286,62 @@ export function StorefrontTab({ business, onSaved }: { business: MyBusiness; onS
         </div>
       </SectionCard>
 
-      <Button size="lg" className="w-full" onClick={save} loading={saving}>
+      <Button size="lg" className="w-full sm:w-auto sm:px-12" onClick={save} loading={saving}>
         Save storefront
       </Button>
 
       {/* Catalog */}
       <ServiceCatalog businessId={business.id} services={services} isLoading={svcLoading} refetch={refetchServices} />
+      </div>
+
+      {/* Live preview of the customer-facing card */}
+      <aside className="lg:sticky lg:top-8">
+        <p className="mb-3 text-meta text-muted-foreground">What customers see</p>
+        <div className="overflow-hidden rounded-lg border border-border bg-card">
+          <BusinessImage category={f.category} src={business.logoUrl} sizes="320px" className="aspect-[4/3] rounded-none border-0 border-b" />
+          <div className="p-5">
+            <p className="text-heading text-foreground font-headline font-semibold">{f.name || "Your business name"}</p>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {business.isVerified && <Badge variant="success">Verified</Badge>}
+              <Badge variant={openNow ? "success" : "idle"}>{openNow ? "Open now" : "Closed"}</Badge>
+            </p>
+            <p className="mt-2 text-meta text-muted-foreground">
+              {f.category}
+              {f.priceRange ? ` · ${f.priceRange}` : ""}
+            </p>
+            <div className="flex items-center gap-1.5">
+              <Stars rating={business.ratingAvg} />
+              <span className="text-meta text-muted-foreground">
+                {business.ratingCount > 0 ? `${business.ratingAvg} (${business.ratingCount})` : "No reviews yet"}
+              </span>
+            </div>
+            {(f.address || f.city) && (
+              <p className="mt-2 flex items-center gap-2 text-meta text-foreground">
+                <MapPin className="h-4 w-4 flex-shrink-0" />
+                {[f.address, f.city, f.region].filter(Boolean).join(", ")}
+              </p>
+            )}
+            {f.contactPhone.trim() && (
+              <p className="mt-1 flex items-center gap-2 text-meta text-foreground">
+                <Phone className="h-4 w-4 flex-shrink-0" /> {f.contactPhone.trim()}
+              </p>
+            )}
+            {f.contactEmail.trim() && (
+              <p className="mt-1 flex items-center gap-2 text-meta text-foreground">
+                <Mail className="h-4 w-4 flex-shrink-0" /> {f.contactEmail.trim()}
+              </p>
+            )}
+            {f.description && <p className="mt-3 line-clamp-3 text-meta text-foreground">{f.description}</p>}
+            {previewTags.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {previewTags.map((t) => (
+                  <Badge key={t}>{t}</Badge>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </aside>
     </div>
   )
 }
@@ -385,7 +369,7 @@ function ContactInput({
   const errorId = `${id}-error`
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+      <label htmlFor={id} className="mb-1.5 block text-meta font-semibold text-foreground">
         {label}
       </label>
       <Input
@@ -478,21 +462,21 @@ function ServiceCatalog({
     <SectionCard
       title="Services & prices"
       actions={
-        <Button size="sm" onClick={() => setAdding((v) => !v)}>
-          <Plus className="h-3.5 w-3.5" /> {adding ? "Close" : "Add service"}
+        <Button variant="secondary" onClick={() => setAdding((v) => !v)}>
+          {adding ? "Close" : "Add service"}
         </Button>
       }
     >
-      <p className="mb-3 text-caption text-muted-foreground">
+      <p className="mb-4 text-meta text-muted-foreground">
         This is the list residents browse and book from. A booking always references one of these. Customers pay you
         directly; Pet10x keeps {feePercentLabel()} of each completed booking.
       </p>
 
       {adding && (
-        <div className="mb-3 flex flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <div className="mb-5 flex flex-col gap-3 border-y border-border py-5">
           <ServiceFields value={n} onChange={setN} errors={errors} currency={currency} />
           <TextInput value={description} onChange={setDescription} placeholder="Short description" />
-          <Button size="sm" onClick={add} loading={busy}>
+          <Button onClick={add} loading={busy}>
             Add to catalog
           </Button>
         </div>
@@ -507,22 +491,22 @@ function ServiceCatalog({
             : "No services yet — add one so residents can book you."}
         </p>
       ) : (
-        <div className="space-y-2">
+        <div className="divide-y divide-border">
           {live.map((s) => (
-            <div key={s.id} className="flex items-center gap-3 rounded-xl border border-border bg-background p-3">
+            <div key={s.id} className="flex items-center gap-3 py-4">
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
+                <div className="sm:flex sm:items-center sm:gap-2">
                   <p className="text-body font-semibold text-foreground">{s.name}</p>
-                  {s.durationMin ? <span className="text-caption text-muted-foreground">{s.durationMin} min</span> : null}
+                  {s.durationMin ? <span className="text-meta text-muted-foreground">{s.durationMin} min</span> : null}
                 </div>
-                {s.description && <p className="truncate text-caption text-muted-foreground">{s.description}</p>}
+                {s.description && <p className="line-clamp-2 text-meta text-muted-foreground">{s.description}</p>}
               </div>
-              <p className="text-body font-bold text-foreground">{formatPrice(s.priceCents, s.currency)}</p>
+              <p className="text-body font-semibold tabular-nums text-foreground">{formatPrice(s.priceCents, s.currency)}</p>
               <Button size="icon" variant="secondary" onClick={() => setEditing(s)} aria-label={`Edit ${s.name}`}>
-                <Pencil className="h-3.5 w-3.5" />
+                <Pencil className="h-4 w-4" />
               </Button>
               <Button size="icon" variant="secondary" onClick={() => setArchiving(s)} aria-label={`Archive ${s.name}`}>
-                <Archive className="h-3.5 w-3.5 text-destructive" />
+                <Archive className="h-4 w-4 text-destructive" />
               </Button>
             </div>
           ))}
@@ -535,22 +519,21 @@ function ServiceCatalog({
           <button
             onClick={() => setShowArchived((v) => !v)}
             aria-expanded={showArchived}
-            className="flex items-center gap-1 text-caption font-semibold text-muted-foreground hover:text-foreground"
+            className="flex min-h-11 items-center gap-2 text-meta font-semibold text-foreground"
           >
             <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showArchived ? "rotate-180" : ""}`} />
             Archived ({archived.length})
           </button>
           {showArchived && (
-            <div className="mt-2 space-y-2">
+            <div className="mt-1 divide-y divide-border">
               {archived.map((s) => (
-                <div key={s.id} className="flex items-center gap-3 rounded-xl border border-dashed border-border p-3">
+                <div key={s.id} className="flex items-center gap-3 py-4">
                   <div className="min-w-0 flex-1">
                     <p className="text-body font-semibold text-muted-foreground">{s.name}</p>
-                    <p className="text-caption text-muted-foreground">Hidden from customers</p>
+                    <p className="text-meta text-muted-foreground">Hidden from customers</p>
                   </div>
                   <p className="text-body text-muted-foreground">{formatPrice(s.priceCents, s.currency)}</p>
                   <Button size="sm" variant="secondary" onClick={() => restore(s)} loading={restoring === s.id}>
-                    {restoring !== s.id && <ArchiveRestore className="h-3.5 w-3.5" />}
                     Restore
                   </Button>
                 </div>
@@ -628,7 +611,7 @@ function PriceInput({
   const parsed = parsePriceCents(value)
   return (
     <div>
-      <div className="flex items-center rounded-xl border border-border bg-background focus-within:border-primary focus-within:ring-2 focus-within:ring-primary">
+      <div className="flex items-center rounded-md border border-input bg-card focus-within:border-foreground focus-within:ring-1 focus-within:ring-foreground">
         <span className="pl-3.5 text-body text-muted-foreground">{currencySymbol(currency)}</span>
         <input
           value={value}
@@ -636,13 +619,13 @@ function PriceInput({
           inputMode="decimal"
           aria-label="Price"
           placeholder="85"
-          className="w-full min-w-0 bg-transparent py-2.5 pl-1.5 pr-3.5 text-body text-foreground placeholder:text-muted-foreground focus:outline-none"
+          className="w-full min-w-0 bg-transparent py-3 pl-1.5 pr-3.5 text-body text-foreground placeholder:text-muted-foreground focus:outline-none"
         />
       </div>
       {error ? (
         <FieldError message={error} />
       ) : (
-        <p className="mt-1 text-caption text-muted-foreground">
+        <p className="mt-1 text-meta text-muted-foreground">
           {parsed.ok
             ? `You receive ${formatPrice(youReceiveCents(parsed.cents), currency)}`
             : `You receive the price minus the ${feePercentLabel()} Pet10x fee`}

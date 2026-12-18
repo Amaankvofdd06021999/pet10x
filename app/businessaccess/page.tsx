@@ -1,6 +1,11 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { PortalShell } from "@/components/portal-shell"
+import { AUTH_LABEL, AuthHeader, AuthShell } from "@/components/auth/auth-shell"
+import { Input as TextInput } from "@/components/ui/input"
+import { NativeSelect } from "@/components/ui/select"
+import { SegmentedTabs } from "@/components/ui/segmented-tabs"
 import { PasswordField } from "@/components/ui/password-field"
 import { CodeEntry, CODE_TTL_MS, RESEND_COOLDOWN_MS } from "@/components/auth/code-entry"
 import { ConsentLine } from "@/components/legal/consent-line"
@@ -27,7 +32,6 @@ import { ReviewsTab } from "@/components/screens/business/reviews-tab"
 import {
   Store,
   Loader2,
-  LogOut,
   LayoutDashboard,
   CalendarCheck,
   Megaphone,
@@ -35,7 +39,6 @@ import {
   MessageSquare,
   BadgeCheck,
   ArrowLeft,
-  MailCheck,
 } from "lucide-react"
 import { historyStateWithout } from "@/lib/history-state"
 
@@ -75,8 +78,8 @@ function Gate() {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background px-6 text-center">
         <Store className="h-10 w-10 text-muted-foreground" />
-        <p className="text-[16px] font-semibold text-foreground">Not a business account</p>
-        <p className="max-w-xs text-[13px] text-muted-foreground">Sign in with your business account, or create one.</p>
+        <p className="text-body font-semibold text-foreground">Not a business account</p>
+        <p className="max-w-xs text-meta text-muted-foreground">Sign in with your business account, or create one.</p>
         <Button variant="secondary" onClick={() => signOut()} className="mt-1">
           Sign out
         </Button>
@@ -211,17 +214,9 @@ function BusinessAuth() {
   }
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-background px-6 py-10">
-      <div className="w-full max-w-sm sm:max-w-md">
-        <div className="mb-6 flex flex-col items-center text-center sm:mb-8">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary shadow-sm sm:h-16 sm:w-16">
-            <Store className="h-7 w-7 text-primary-foreground sm:h-8 sm:w-8" />
-          </div>
-          <h1 className="mt-4 text-[22px] font-semibold text-foreground sm:text-[26px]">Pet10x for Business</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground sm:text-[14px]">Reach pet owners in nearby buildings</p>
-        </div>
-
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
+    <AuthShell>
+      <AuthHeader title="Pet10x for Business" sub="Reach pet owners in nearby buildings" />
+      <div>
           {step === "code" ? (
             // A form, so Enter in the code field verifies once (the field's
             // own onEnter is a no-op here — the form owns submit).
@@ -243,15 +238,12 @@ function BusinessAuth() {
                   setInfo(null)
                   setOtp("")
                 }}
-                className="mb-3 flex items-center gap-1.5 self-start text-[13px] font-semibold text-muted-foreground"
+                className="-ml-1 mb-2 flex min-h-11 items-center gap-2 self-start text-meta font-semibold text-foreground"
               >
                 <ArrowLeft className="h-4 w-4" /> Back
               </button>
-              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-soft">
-                <MailCheck className="h-6 w-6 text-primary" />
-              </div>
-              <h2 className="text-center text-[18px] font-semibold text-foreground">Enter your code</h2>
-              <p className="mt-1.5 text-center text-[13px] leading-relaxed text-muted-foreground">
+              <h2 className="text-heading text-foreground">Enter your code</h2>
+              <p className="mt-1.5 text-body text-muted-foreground">
                 We sent a 6-digit code to <span className="font-semibold text-foreground">{f.email.trim()}</span>. Your
                 business account is created once it&rsquo;s verified.
               </p>
@@ -284,24 +276,20 @@ function BusinessAuth() {
             </form>
           ) : (
             <>
-              <div className="mb-4 flex rounded-xl bg-muted p-1">
-                {(["signin", "signup"] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    aria-pressed={mode === m}
-                    onClick={() => {
-                      setMode(m)
-                      setError(null)
-                      setInfo(null)
-                    }}
-                    className={`flex-1 rounded-lg py-2 text-[14px] font-semibold transition-all ${
-                      mode === m ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
-                    }`}
-                  >
-                    {m === "signin" ? "Sign in" : "Sign up"}
-                  </button>
-                ))}
+              <div className="mb-6">
+                <SegmentedTabs
+                  label="Sign in or sign up"
+                  active={mode}
+                  onChange={(m) => {
+                    setMode(m)
+                    setError(null)
+                    setInfo(null)
+                  }}
+                  tabs={[
+                    { id: "signin", label: "Sign in" },
+                    { id: "signup", label: "Sign up" },
+                  ]}
+                />
               </div>
 
               <form
@@ -310,7 +298,7 @@ function BusinessAuth() {
                   e.preventDefault()
                   void submit()
                 }}
-                className="flex flex-col gap-3"
+                className="flex flex-col gap-5"
               >
                 {mode === "signup" && (
                   <>
@@ -321,19 +309,21 @@ function BusinessAuth() {
                       value={f.businessName}
                       onChange={(v) => set("businessName", v)}
                     />
-                    <label htmlFor="biz-category" className="sr-only">
+                    <div>
+<label htmlFor="biz-category" className={AUTH_LABEL}>
                       Category
                     </label>
-                    <select
+<NativeSelect
                       id="biz-category"
                       value={f.category}
                       onChange={(e) => set("category", e.target.value)}
-                      className="w-full rounded-xl border border-input bg-card px-4 py-3 text-[15px] text-foreground focus:border-primary focus:outline-none"
+                      
                     >
                       {CATEGORIES.map((c) => (
                         <option key={c}>{c}</option>
                       ))}
-                    </select>
+                    </NativeSelect>
+</div>
                     <Input
                       id="biz-full-name"
                       label="Your name"
@@ -351,7 +341,8 @@ function BusinessAuth() {
                   value={f.email}
                   onChange={(v) => set("email", v)}
                 />
-                <label htmlFor="biz-password" className="sr-only">
+                <div>
+<label htmlFor="biz-password" className={AUTH_LABEL}>
                   Password
                 </label>
                 {/* Business signup creates an account too, so it gets the same
@@ -363,6 +354,7 @@ function BusinessAuth() {
                   autoComplete={mode === "signin" ? "current-password" : "new-password"}
                   showRules={mode === "signup"}
                 />
+</div>
                 {error && (
                   <ErrorText className="text-meta">{error}</ErrorText>
                 )}
@@ -374,39 +366,37 @@ function BusinessAuth() {
                 </Button>
                 {mode === "signin" && (
                   <>
-                    <Button variant="quiet" size="sm" onClick={() => void forgot()} className="self-center">
+                    <button type="button" onClick={() => void forgot()} className="-my-2 flex min-h-11 items-center self-start text-meta font-semibold text-foreground underline underline-offset-4">
                       Forgot password?
-                    </Button>
-                    <Button
-                      variant="quiet"
-                      size="sm"
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => {
                         setMode("signup")
                         setError(null)
                         setInfo(null)
                       }}
-                      className="self-center"
+                      className="-my-2 flex min-h-11 items-center self-start text-meta font-semibold text-foreground underline underline-offset-4"
                     >
                       Create an account
-                    </Button>
+                    </button>
                   </>
                 )}
               </form>
             </>
           )}
         </div>
-        <p className="mt-5 text-center text-[12px] text-muted-foreground sm:mt-6">
+        <p className="mt-7 text-meta text-muted-foreground">
           New businesses are reviewed before appearing in the directory.
         </p>
         {/* The fee is stated before anyone signs up, not discovered in Earnings. */}
         {mode === "signup" && (
-          <p className="mt-1 text-center text-[12px] text-muted-foreground">
+          <p className="mt-1 text-meta text-muted-foreground">
             Pet10x keeps {feePercentLabel()} of each completed booking.
           </p>
         )}
-        {mode === "signup" && <ConsentLine className="mt-2" />}
-      </div>
-    </div>
+        {mode === "signup" && <ConsentLine className="mt-3" />}
+    </AuthShell>
   )
 }
 
@@ -443,8 +433,8 @@ function Portal() {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-background px-6 text-center">
         <Store className="h-10 w-10 text-muted-foreground" />
-        <p className="text-[16px] font-semibold text-foreground">No business on this account</p>
-        <p className="max-w-xs text-[13px] text-muted-foreground">
+        <p className="text-body font-semibold text-foreground">No business on this account</p>
+        <p className="max-w-xs text-meta text-muted-foreground">
           {user?.email}{" "}
           doesn&apos;t have a business record yet. Sign up again with your business details, or ask Pet10x
           support to link one.
@@ -457,51 +447,40 @@ function Portal() {
   }
 
   return (
-    <div className="min-h-dvh bg-background">
-      <header className="sticky top-0 z-30 border-b border-border bg-card/85 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-5 py-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <Store className="h-5 w-5 flex-shrink-0 text-primary" />
-            <span className="truncate text-[15px] font-semibold text-foreground">{biz.name}</span>
-            {biz.isVerified && <BadgeCheck className="h-4 w-4 flex-shrink-0 text-success" />}
-          </div>
-          <div className="flex flex-shrink-0 items-center gap-1.5">
-            {/* The inbox: booking requests and cancellations land here as
-                well as by email and push (Part D); its gear opens the Email &
-                push sheet. */}
-            <ConsoleInbox
-              console="business"
-              onOpenTab={(t) => {
-                const match = TABS.find((x) => x.id === t)
-                if (match) setTab(match.id)
-              }}
-              onOpenSettings={() => setNotificationsOpen(true)}
-            />
-            <Button variant="secondary" size="sm" onClick={() => signOut()}>
-              <LogOut className="text-destructive" /> Sign out
-            </Button>
-          </div>
-        </div>
-        <nav className="mx-auto flex max-w-3xl gap-1 overflow-x-auto px-3 pb-2">
-          {TABS.map((t) => {
-            const Icon = t.icon
-            const active = tab === t.id
-            return (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                className={`flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-colors ${
-                  active ? "bg-primary-soft text-foreground" : "text-muted-foreground hover:bg-muted"
-                }`}
-              >
-                <Icon className="h-4 w-4" /> {t.label}
-              </button>
-            )
-          })}
-        </nav>
-      </header>
-
-      <main className="mx-auto max-w-3xl px-5 py-5">
+    <PortalShell
+      area="Business"
+      items={[...TABS]}
+      phoneTabs={["dashboard", "bookings", "storefront", "reviews"]}
+      active={tab}
+      onSelect={(id) => setTab(id as TabId)}
+      user={{ name: user?.name ?? biz.name, detail: biz.name, avatar: user?.avatar }}
+      onSignOut={() => void signOut()}
+      title={
+        tab === "dashboard" ? (
+          <>
+            {biz.name}
+            {biz.isVerified && (
+              <BadgeCheck role="img" aria-label="Verified" className="ml-2 inline h-6 w-6 align-baseline text-success" />
+            )}
+          </>
+        ) : (
+          TABS.find((t) => t.id === tab)?.label
+        )
+      }
+      subtitle={tab === "dashboard" ? undefined : biz.name}
+      actions={
+        // The inbox: booking requests and cancellations land here as well as
+        // by email and push (Part D); its gear opens the Email & push sheet.
+        <ConsoleInbox
+          console="business"
+          onOpenTab={(t) => {
+            const match = TABS.find((x) => x.id === t)
+            if (match) setTab(match.id)
+          }}
+          onOpenSettings={() => setNotificationsOpen(true)}
+        />
+      }
+    >
         {tab === "dashboard" && <DashboardTab business={biz} onOpenTab={setTab} />}
         {tab === "bookings" && <BookingsTab businessId={biz.id} />}
         {tab === "storefront" && <StorefrontTab business={biz} onSaved={refetch} />}
@@ -509,13 +488,12 @@ function Portal() {
         {tab === "earnings" && <EarningsTab businessId={biz.id} />}
         {tab === "reviews" && <ReviewsTab business={biz} />}
         <HelpLegalLinks className="mt-10 border-t border-border pt-4" />
-      </main>
       {notificationsOpen && <NotificationSettingsSheet onClose={() => setNotificationsOpen(false)} />}
-    </div>
+    </PortalShell>
   )
 }
 
-/** A text field with an sr-only label; the label doubles as the placeholder. */
+/** A labelled text field. */
 function Input({
   id,
   label,
@@ -532,20 +510,18 @@ function Input({
   autoComplete?: string
 }) {
   return (
-    <>
-      <label htmlFor={id} className="sr-only">
+    <div>
+      <label htmlFor={id} className={AUTH_LABEL}>
         {label}
       </label>
-      <input
-      id={id}
-      type={type}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={label}
-      autoComplete={autoComplete}
-      autoCapitalize={type === "email" ? "none" : undefined}
-      className="w-full min-w-0 rounded-xl border border-input bg-card px-4 py-3 text-[15px] text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-soft"
+      <TextInput
+        id={id}
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        autoComplete={autoComplete}
+        autoCapitalize={type === "email" ? "none" : undefined}
       />
-    </>
+    </div>
   )
 }

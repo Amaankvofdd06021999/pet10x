@@ -63,15 +63,15 @@ export function WeightInput({
           aria-label="Weight"
           aria-invalid={invalid}
           aria-describedby={invalid ? errorId : undefined}
-          className={`min-w-0 flex-1 rounded-xl border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 ${
-            compact ? "px-3.5 py-2.5 text-body" : "px-4 py-3 text-body"
+          className={`min-w-0 flex-1 rounded-md border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 ${
+            compact ? "px-3.5 py-3 text-body" : "px-4 py-3 text-body"
           } ${
             invalid
               ? "border-destructive focus:border-destructive focus:ring-destructive"
-              : "border-input focus:border-primary focus:ring-ring"
+              : "border-input focus:border-foreground focus:ring-ring"
           }`}
         />
-        <div role="group" aria-label="Weight unit" className="flex shrink-0 overflow-hidden rounded-xl border border-input">
+        <div role="group" aria-label="Weight unit" className="flex shrink-0 overflow-hidden rounded-md border border-input">
           {(["kg", "lb"] as const).map((u) => (
             <button
               key={u}
@@ -79,7 +79,7 @@ export function WeightInput({
               aria-pressed={unit === u}
               onClick={() => onUnitChange(u)}
               className={`px-3.5 text-body font-semibold ${
-                unit === u ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground"
+                unit === u ? "bg-foreground text-background" : "bg-card text-muted-foreground"
               }`}
             >
               {u}

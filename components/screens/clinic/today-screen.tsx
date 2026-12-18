@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
-import { Phone, Check, X, AlertTriangle, Clock, CircleCheck, Circle } from "lucide-react"
+import { Check, AlertTriangle, Clock, CircleCheck, Circle } from "lucide-react"
 import type { ClinicMembership } from "@/lib/data/clinic/context"
 import { useClinicLocations, useClinicStaff, capabilities } from "@/lib/data/clinic/context"
 import {
@@ -20,18 +20,16 @@ import { useReminderQueue, useClinicTasks, completeTask, addTask } from "@/lib/d
 import { useEmergencyArrivals } from "@/lib/data/clinic/emergency"
 import { formatTime, todayISO, dueLabel, daysUntil } from "@/lib/data/clinic/time"
 import { SectionCard } from "@/components/ui/section-card"
-import { StatTile } from "@/components/ui/stat-tile"
+import { StatStrip, StatTile } from "@/components/ui/stat-tile"
 import { Spinner } from "@/components/ui/spinner"
 import { LoadError } from "@/components/ui/load-error"
 import { EmptyState } from "@/components/ui/empty"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { SpeciesIcon } from "@/components/screens/shared/species-icon"
 import { LinkedBadge } from "@/components/screens/clinic/linked-badge"
 import { Modal } from "@/components/ui/dialog"
 import { Field } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Toolbar } from "@/components/ui/toolbar"
 
 /**
  * The operations board. Answers, without anyone asking anyone: who is here,
@@ -131,12 +129,12 @@ export function ClinicTodayScreen({
   if (appts.error) return <LoadError message={appts.error} onRetry={appts.refetch} />
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-8">
       {caps.manageSchedule && (
         <SetupChecklist clinic={clinic} onGo={onGo} onOpenServices={onOpenServices} />
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <StatStrip>
         <StatTile label="Waiting" value={groups.waiting.length} tone={groups.waiting.length ? "warn" : "default"} />
         <StatTile label="In room" value={groups.inRoom.length} tone="info" />
         <StatTile label="To check out" value={groups.ready.length} tone={groups.ready.length ? "warn" : "default"} />
@@ -152,7 +150,7 @@ export function ClinicTodayScreen({
           tone={overdueReminders.length ? "bad" : "good"}
           onClick={() => onGo("reminders")}
         />
-      </div>
+      </StatStrip>
 
       {arrivals.data.length > 0 && (
         <SectionCard
@@ -164,16 +162,15 @@ export function ClinicTodayScreen({
             </Button>
           }
         >
-          <ul className="flex flex-col gap-2">
+          <ul className="divide-y divide-border">
             {arrivals.data.slice(0, 3).map((a) => (
-              <li key={a.id} className="rounded-xl border border-destructive bg-destructive-soft p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 text-destructive" aria-hidden="true" />
-                  <span className="text-meta font-semibold text-foreground">{a.petName}</span>
+              <li key={a.id} className="py-4">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="text-body font-semibold text-foreground">{a.petName}</span>
                   <Badge variant="danger">{a.triageLevel}</Badge>
                   {a.etaMinutes !== null && <Badge variant="warning">ETA {a.etaMinutes} min</Badge>}
                 </div>
-                <p className="mt-1 text-caption text-muted-foreground">{a.problem}</p>
+                <p className="mt-1 text-meta text-muted-foreground">{a.problem}</p>
                 {a.allergies && (
                   <p className="mt-0.5 flex items-center gap-1.5 text-caption font-semibold text-foreground">
                     <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0 text-destructive" aria-hidden="true" />
@@ -188,14 +185,14 @@ export function ClinicTodayScreen({
 
       {groups.requested.length > 0 && (
         <SectionCard title="Requests to confirm" subtitle="Booked online, waiting on you">
-          <ul className="flex flex-col gap-2">
+          <ul className="divide-y divide-border">
             {groups.requested.map((a) => (
               <ApptRow key={a.id} a={a} tz={tz} busy={busyId === a.id}
                 actions={
                   <>
                     <Button size="sm" onClick={() => void move(a, "booked")}>Confirm</Button>
                     <Button size="sm" variant="secondary" onClick={() => setDeclining(a)}>
-                      <X className="h-3.5 w-3.5 text-destructive" aria-hidden="true" /> Decline request
+                      Decline request
                     </Button>
                   </>
                 } />
@@ -204,12 +201,12 @@ export function ClinicTodayScreen({
         </SectionCard>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-8 lg:grid-cols-2 lg:gap-x-6">
         <SectionCard title="Waiting room" subtitle="Checked in, not yet seen">
           {groups.waiting.length === 0 ? (
             <EmptyState title="Nobody waiting" detail="Arrivals show up here the moment reception checks them in." />
           ) : (
-            <ul className="flex flex-col gap-2">
+            <ul className="divide-y divide-border">
               {groups.waiting.map((a) => (
                 <ApptRow key={a.id} a={a} tz={tz} busy={busyId === a.id} showWait
                   actions={<Button size="sm" onClick={() => void move(a, "in_progress")}>Take through</Button>} />
@@ -222,7 +219,7 @@ export function ClinicTodayScreen({
           {groups.inRoom.length === 0 ? (
             <EmptyState title="No one in a room" />
           ) : (
-            <ul className="flex flex-col gap-2">
+            <ul className="divide-y divide-border">
               {groups.inRoom.map((a) => (
                 <ApptRow key={a.id} a={a} tz={tz} busy={busyId === a.id}
                   actions={<Button size="sm" onClick={() => void move(a, "ready")}>Ready to check out</Button>} />
@@ -235,7 +232,7 @@ export function ClinicTodayScreen({
           {groups.ready.length === 0 ? (
             <EmptyState title="Nothing waiting to be billed" detail="This is where unbilled visits pile up if nobody closes them." />
           ) : (
-            <ul className="flex flex-col gap-2">
+            <ul className="divide-y divide-border">
               {groups.ready.map((a) => (
                 <ApptRow key={a.id} a={a} tz={tz} busy={busyId === a.id}
                   actions={<Button size="sm" onClick={() => void startCheckout(a)}>Check out</Button>} />
@@ -254,21 +251,21 @@ export function ClinicTodayScreen({
           ) : reminders.data.length === 0 ? (
             <EmptyState title="Nobody to chase" detail="Reminders appear here as vaccinations and follow-ups come due." />
           ) : (
-            <ul className="flex flex-col gap-2">
+            <ul className="divide-y divide-border">
               {reminders.data.slice(0, 5).map((r) => (
-                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3">
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-4">
                   <div className="min-w-0">
-                    <p className="text-meta font-semibold text-foreground">
+                    <p className="text-body font-semibold text-foreground">
                       {r.patientName} · {r.label}
                     </p>
-                    <p className="text-caption text-muted-foreground">
+                    <p className="text-meta text-muted-foreground">
                       {r.customerName} · {dueLabel(r.dueOn)}
                     </p>
                   </div>
                   {r.customerPhone && (
                     <Button asChild variant="secondary" size="sm">
                       <a href={`tel:${r.customerPhone.replace(/[^\d+]/g, "")}`}>
-                        <Phone className="h-3.5 w-3.5" aria-hidden="true" /> Call
+                        Call
                       </a>
                     </Button>
                   )}
@@ -286,13 +283,13 @@ export function ClinicTodayScreen({
         {tasks.data.length === 0 ? (
           <EmptyState title="Nothing outstanding" />
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="divide-y divide-border">
             {tasks.data.map((t) => (
-              <li key={t.id} className="flex items-start justify-between gap-3 rounded-xl border border-border p-3">
+              <li key={t.id} className="flex items-start justify-between gap-3 py-4">
                 <div className="min-w-0">
-                  <p className="text-meta font-medium text-foreground">{t.title}</p>
-                  {t.detail && <p className="text-caption text-muted-foreground">{t.detail}</p>}
-                  {t.dueOn && <p className="mt-0.5 text-caption text-muted-foreground">{dueLabel(t.dueOn)}</p>}
+                  <p className="text-body font-semibold text-foreground">{t.title}</p>
+                  {t.detail && <p className="text-meta text-muted-foreground">{t.detail}</p>}
+                  {t.dueOn && <p className="mt-0.5 text-meta text-muted-foreground">{dueLabel(t.dueOn)}</p>}
                 </div>
                 <Button
                   size="sm"
@@ -446,9 +443,9 @@ function SetupChecklist({
 
   return (
     <SectionCard title="Finish setting up" subtitle={`${list.doneCount} of ${list.items.length} done`}>
-      <ul className="flex flex-col gap-2">
+      <ul className="divide-y divide-border">
         {list.items.map((item) => (
-          <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3">
+          <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-4">
             <div className="flex min-w-0 items-start gap-2.5">
               {item.done ? (
                 <CircleCheck className="mt-0.5 h-4 w-4 flex-shrink-0 text-success" aria-hidden="true" />
@@ -460,7 +457,7 @@ function SetupChecklist({
                   {item.label}
                   <span className="sr-only">{item.done ? " (done)" : " (to do)"}</span>
                 </p>
-                <p className="text-caption text-muted-foreground">{item.detail}</p>
+                <p className="text-meta text-muted-foreground">{item.detail}</p>
               </div>
             </div>
             {!item.done && item.actionLabel && (
@@ -490,14 +487,13 @@ function ApptRow({
 }) {
   const waited = a.arrivedAt ? Math.round((Date.now() - new Date(a.arrivedAt).getTime()) / 60000) : null
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3">
+    <li className="flex flex-wrap items-center justify-between gap-3 py-4">
       <div className="flex min-w-0 items-start gap-2.5">
-        <span className="mt-0.5 w-11 flex-shrink-0 text-caption font-semibold tabular-nums text-muted-foreground">
+        <span className="w-12 flex-shrink-0 text-body tabular-nums text-foreground">
           {formatTime(a.startsAt, tz)}
         </span>
         <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-1.5 text-meta font-semibold text-foreground">
-            <SpeciesIcon species={a.species} />
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-body font-semibold text-foreground">
             {a.patientName}
             <LinkedBadge linked={a.isLinked} />
             {a.behaviouralAlert && (
@@ -506,7 +502,7 @@ function ApptRow({
               </Badge>
             )}
           </p>
-          <p className="text-caption text-muted-foreground">
+          <p className="text-meta text-muted-foreground">
             {a.customerName} · {a.typeName} · {STATUS_LABEL[a.status]}
             {showWait && waited !== null && (
               <span className={waited > 15 ? "font-semibold text-foreground" : ""}>
@@ -516,7 +512,7 @@ function ApptRow({
           </p>
         </div>
       </div>
-      <div className="flex items-center gap-1.5">{busy ? <Clock className="h-4 w-4 animate-pulse" /> : actions}</div>
+      <div className="flex flex-wrap items-center gap-2 max-sm:pl-[3.625rem]">{busy ? <Clock className="h-4 w-4 animate-pulse" /> : actions}</div>
     </li>
   )
 }

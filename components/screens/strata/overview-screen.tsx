@@ -6,17 +6,16 @@ import { useOutstandingFines } from "@/lib/data/portfolio"
 import { useWorkQueue } from "@/lib/data/work-queue"
 import { useStrata } from "./portal-context"
 import {
+  StatStrip,
   StatTile,
-  SectionCard,
   LoadError,
   Spinner,
   buildingState,
   STATE_LABEL,
   STATE_BADGE,
+  STATE_DOT,
 } from "./strata-ui"
-import { BarChart3 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 
 const TARGET = 90
 
@@ -64,7 +63,6 @@ export function PortfolioOverviewScreen({ onOpenTab }: { onOpenTab: (tab: "queue
   const portfolioCompliance = withPets.length
     ? Math.round(withPets.reduce((s, r) => s + r.compliance, 0) / withPets.length)
     : 100
-  const worstId = withPets.length ? withPets[0].id : null
 
   const scopedQueue = queue.filter((q) => inScope(q.buildingId))
   const scopedPets = pets.filter((p) => inScope(p.buildingId))
@@ -76,9 +74,9 @@ export function PortfolioOverviewScreen({ onOpenTab }: { onOpenTab: (tab: "queue
   if (petsError) return <LoadError message={petsError} onRetry={refetch} />
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-9">
       {/* KPI tiles */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <StatStrip>
         <StatTile
           label="Portfolio compliance"
           value={`${portfolioCompliance}%`}
@@ -100,95 +98,86 @@ export function PortfolioOverviewScreen({ onOpenTab }: { onOpenTab: (tab: "queue
           sub={`${scopedFines.length} unpaid`}
           tone={finesTotal ? "destructive" : "default"}
         />
-      </div>
+      </StatStrip>
 
-      {/* Emphasis bar chart */}
-      <SectionCard
-        title="Compliance by building — worst first"
-        action={
-          <Button variant="link" size="sm" onClick={() => onOpenTab("buildings")}>
+      {/* One list, worst first: the bar is the figure, the tick is the target. */}
+      <section>
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
+          <div>
+            <h2 className="text-title text-foreground">Compliance by building — worst first</h2>
+            <p className="text-meta text-muted-foreground">Portfolio detail. The line on each bar is the portfolio target, {TARGET}%.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenTab("buildings")}
+            className="-my-2 flex min-h-11 items-center text-meta font-semibold text-foreground underline underline-offset-4"
+          >
             Open buildings
-          </Button>
-        }
-      >
+          </button>
+        </div>
         {rows.length === 0 ? (
-          <p className="py-6 text-center text-[13px] text-muted-foreground">No buildings in scope.</p>
+          <p className="rounded-lg border border-border bg-card py-8 text-center text-meta text-muted-foreground">
+            No buildings in scope.
+          </p>
         ) : (
-          <div className="space-y-2.5">
-            {rows.map((r) => {
-              const state = buildingState(r.compliance)
-              const isWorst = r.id === worstId && r.compliance < TARGET
-              return (
-                <div key={r.id} className="grid grid-cols-[minmax(110px,150px)_1fr_84px] items-center gap-3 text-[13px]">
-                  <span className="truncate text-muted-foreground" title={r.name}>
-                    {r.name}
-                  </span>
-                  <div className="relative h-6 rounded bg-muted">
-                    <div
-                      className={`h-6 rounded ${isWorst ? "bg-info" : "bg-muted-foreground"}`}
-                      style={{ width: `${Math.max(r.compliance, 2)}%` }}
+          <div className="rounded-lg border border-border bg-card px-5">
+            <table className="w-full text-meta">
+              <thead>
+                <tr className="border-b border-border text-left text-caption text-muted-foreground">
+                  <th className="py-3 pr-4 font-medium">Building</th>
+                  <th className="hidden py-3 pr-6 font-medium md:table-cell">Compliance</th>
+                  <th className="hidden py-3 pr-6 text-right font-medium sm:table-cell">Pets</th>
+                  <th className="hidden py-3 pr-6 text-right font-medium sm:table-cell">Non-compliant</th>
+                  <th className="py-3 font-medium max-md:text-right md:w-28">State</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => {
+                  const state = buildingState(r.compliance)
+                  const bar = (
+                    <span
+                      className="relative block h-1.5 w-full rounded-full bg-muted"
                       title={`${r.name} — ${r.compliance}% compliant · ${r.nonCompliant} non-compliant`}
-                    />
-                    {/* 90% target line */}
-                    <div
-                      className="absolute -top-1 bottom-[-4px] w-0.5 bg-foreground"
-                      style={{ left: `${TARGET}%` }}
-                      title="Portfolio target: 90%"
-                    />
-                  </div>
-                  <span className="text-right font-semibold tabular-nums text-foreground">
-                    {r.compliance}%
-                    <span className="block text-[10.5px] font-medium text-muted-foreground">{STATE_LABEL[state]}</span>
-                  </span>
-                </div>
-              )
-            })}
-            <div className="grid grid-cols-[minmax(110px,150px)_1fr_84px] gap-3 pt-1 text-[10.5px] text-muted-foreground">
-              <span />
-              <span>0% — target 90% — 100%</span>
-              <span />
-            </div>
+                    >
+                      <span
+                        className={`block h-1.5 rounded-full ${STATE_DOT[state]}`}
+                        style={{ width: `${Math.max(r.compliance, 2)}%` }}
+                      />
+                      <span className="absolute -bottom-1 -top-1 w-0.5 bg-foreground" style={{ left: `${TARGET}%` }} />
+                    </span>
+                  )
+                  return (
+                    <tr key={r.id} className="border-b border-border last:border-0">
+                      <td className="py-4 pr-4 align-middle">
+                        <span className="block text-body font-semibold text-foreground">{r.name}</span>
+                        <span className="block text-meta text-muted-foreground">{r.code}</span>
+                        <span className="block text-meta text-muted-foreground sm:hidden">
+                          {r.pets} pets, {r.nonCompliant} non-compliant
+                        </span>
+                        <span className="mt-3 block md:hidden">{bar}</span>
+                      </td>
+                      <td className="hidden w-2/5 py-4 pr-6 align-middle md:table-cell">
+                        <span className="flex items-center gap-4">
+                          {bar}
+                          <span className="w-11 text-right font-semibold tabular-nums text-foreground">{r.compliance}%</span>
+                        </span>
+                      </td>
+                      <td className="hidden py-4 pr-6 text-right tabular-nums text-foreground sm:table-cell">{r.pets}</td>
+                      <td className="hidden py-4 pr-6 text-right tabular-nums text-foreground sm:table-cell">{r.nonCompliant}</td>
+                      <td className="whitespace-nowrap py-4 align-middle max-md:text-right">
+                        <span className="block font-headline text-title font-semibold tabular-nums text-foreground md:hidden">
+                          {r.compliance}%
+                        </span>
+                        <Badge variant={STATE_BADGE[state]}>{STATE_LABEL[state]}</Badge>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
           </div>
         )}
-      </SectionCard>
-
-      {/* Table */}
-      <SectionCard title="Portfolio detail">
-        <div className="overflow-x-auto">
-          <table className="w-full text-[13px]">
-            <thead>
-              <tr className="border-b border-border text-left text-[11.5px] uppercase tracking-wide text-muted-foreground">
-                <th className="py-2 pr-3 font-semibold">Building</th>
-                <th className="py-2 pr-3 text-right font-semibold">Compliance</th>
-                <th className="py-2 pr-3 text-right font-semibold">Pets</th>
-                <th className="py-2 pr-3 text-right font-semibold">Non-compliant</th>
-                <th className="py-2 text-right font-semibold">State</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => {
-                const state = buildingState(r.compliance)
-                return (
-                  <tr key={r.id} className="border-b border-border last:border-0">
-                    <td className="py-2 pr-3">
-                      <span className="font-medium text-foreground">{r.name}</span>
-                      <span className="ml-1.5 text-[11px] text-muted-foreground">{r.code}</span>
-                    </td>
-                    <td className="py-2 pr-3 text-right font-semibold tabular-nums text-foreground">{r.compliance}%</td>
-                    <td className="py-2 pr-3 text-right tabular-nums text-muted-foreground">{r.pets}</td>
-                    <td className="py-2 pr-3 text-right tabular-nums text-muted-foreground">{r.nonCompliant}</td>
-                    <td className="py-2 text-right">
-                      <Badge variant={STATE_BADGE[state]} dot>
-                        {STATE_LABEL[state]}
-                      </Badge>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      </SectionCard>
+      </section>
     </div>
   )
 }

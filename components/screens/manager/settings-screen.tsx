@@ -18,25 +18,7 @@ import {
   revokeEmergencyToken,
   type PetRules,
 } from "@/lib/data/manager"
-import {
-  Building2,
-  Shield,
-  FileText,
-  Bell,
-  Search,
-  LogOut,
-  ChevronRight,
-  QrCode,
-  Users,
-  Clipboard,
-  Loader2,
-  X,
-  Copy,
-  Ban,
-} from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import Image from "next/image"
-import { canOptimize } from "@/lib/image-src"
+import { Building2, Shield, FileText, Bell, Search, QrCode, Users, Clipboard, Loader2, X } from "lucide-react"
 import { FineScheduleEditor } from "./fine-schedule-editor"
 import { BuildingRulesEditor } from "./building-rules-editor"
 import { useManagerBuildingRules } from "@/lib/data/building-rules-live"
@@ -47,6 +29,10 @@ import { NotificationSettingsSheet } from "@/components/notification-settings-sh
 import { AuditLogScreen } from "./audit-log-screen"
 import { ComplianceReportScreen } from "./compliance-report-screen"
 import { StaffAccessScreen } from "./staff-access-screen"
+import { InitialAvatar } from "@/components/initial-avatar"
+import { MenuRow, MenuSection } from "@/components/ui/menu-row"
+import { StatStrip, StatTile } from "@/components/ui/stat-tile"
+import { ToggleRow } from "@/components/ui/toggle-row"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -135,41 +121,28 @@ export function ManagerSettingsScreen({
         {/* Renders itself only for accounts granted more than one persona. */}
         <PersonaSwitcher className="mb-4 w-full" />
 
-        {/* Profile Card */}
-        <section className="mb-5">
-          <div className="rounded-lg card-raised p-4">
-            <div className="flex items-center gap-3">
-              <div className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-full bg-muted">
-                {user?.avatar ? (
-                  <Image src={user.avatar} alt={user.name ?? ""} fill sizes="56px" className="object-cover" unoptimized={!canOptimize(user.avatar)} />
-                ) : (
-                  <span className="flex h-full w-full items-center justify-center text-title font-semibold text-muted-foreground">
-                    {user?.name?.charAt(0) ?? "?"}
-                  </span>
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <h2 className="truncate text-title font-semibold text-foreground">{user?.name}</h2>
-                <p className="truncate text-caption text-muted-foreground">{building?.name ?? "No building assigned"}</p>
-                <Badge variant="brand" className="mt-1">{PERSONA_LABEL[viewAs]}</Badge>
-              </div>
-            </div>
+        <section className="mb-8 flex items-center gap-4">
+          <InitialAvatar name={user?.name} src={user?.avatar} size={64} tone="brand" />
+          <div className="min-w-0">
+            <h2 className="truncate text-heading text-foreground">{user?.name}</h2>
+            <p className="truncate text-meta text-muted-foreground">
+              {building?.name ?? "No building assigned"}, {PERSONA_LABEL[viewAs]}
+            </p>
           </div>
         </section>
 
         {/* Real stats, straight from the building's own rows. */}
-        <section className="mb-5">
-          <div className="grid grid-cols-3 gap-2">
-            <StatTile label="Pets" value={statsLoading ? null : String(stats.pets)} />
-            <StatTile label="Compliance" value={statsLoading ? null : `${stats.compliancePct}%`} />
-            <StatTile
-              label="Open Issues"
-              value={statsLoading ? null : String(stats.openIssues)}
-              tone={stats.openIssues > 0 ? "danger" : undefined}
-            />
-          </div>
-        </section>
+        <StatStrip className="mb-9">
+          <StatTile label="Pets" value={statsLoading ? "…" : stats.pets} />
+          <StatTile label="Compliance" value={statsLoading ? "…" : `${stats.compliancePct}%`} />
+          <StatTile
+            label="Open Issues"
+            value={statsLoading ? "…" : stats.openIssues}
+            tone={!statsLoading && stats.openIssues > 0 ? "bad" : "default"}
+          />
+        </StatStrip>
 
+        <div className="flex flex-col gap-9">
         {isLoading ? (
           <div className="flex justify-center py-8">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -202,7 +175,7 @@ export function ManagerSettingsScreen({
               detail={publishedRules > 0 ? `${publishedRules} published` : "None published"}
               onClick={() => setSheet("rules")}
             />
-            <MenuRow icon={QrCode} label="Emergency QR Code" detail="Issue / revoke" onClick={() => setSheet("qr")} last />
+            <MenuRow icon={QrCode} label="Emergency QR Code" detail="Issue / revoke" onClick={() => setSheet("qr")} />
           </MenuSection>
         )}
 
@@ -222,7 +195,6 @@ export function ManagerSettingsScreen({
               label="Compliance Report"
               detail="CSV, print"
               onClick={() => setPage("compliance")}
-              last
             />
           </MenuSection>
         )}
@@ -230,20 +202,17 @@ export function ManagerSettingsScreen({
         <MenuSection title="Account">
           {/* Part D: email and push for this account, the same sheet the
               resident Profile opens. */}
-          <MenuRow icon={Bell} label="Notifications" detail="Email, push" onClick={() => setSheet("notifications")} last />
+          <MenuRow icon={Bell} label="Notifications" detail="Email, push" onClick={() => setSheet("notifications")} />
         </MenuSection>
 
         <HelpLegalSection title="Support" />
 
-        <section className="mb-5">
-          <Button variant="secondary" className="w-full" onClick={signOut}>
-            <LogOut className="h-5 w-5 text-destructive" />
+        <div>
+          <Button variant="secondary" className="w-full sm:w-auto sm:px-10" onClick={signOut}>
             Sign Out
           </Button>
-        </section>
-
-        <div className="mb-4 text-center">
-          <p className="text-caption text-muted-foreground">Pet10x v1.0.0 &middot; Park10x Services Inc.</p>
+          <p className="mt-5 text-meta text-muted-foreground">Pet10x v1.0.0 &middot; Park10x Services Inc.</p>
+        </div>
         </div>
       </main>
 
@@ -273,7 +242,7 @@ export function ManagerSettingsScreen({
       )}
       {building && sheet === "rules" && (
         <Sheet title="House Rules" onClose={() => setSheet(null)}>
-          <p className="mb-3 text-caption leading-relaxed text-muted-foreground">
+          <p className="mb-3 text-meta text-muted-foreground">
             Written notices residents read in their account &mdash; parking, noise, waste, common areas. These are
             statements, not compliance checks: nothing here changes a resident&apos;s score.
           </p>
@@ -351,7 +320,7 @@ function BuildingProfileSheet({
         value={form.postalCode}
         onChange={(v) => setForm((p) => ({ ...p, postalCode: v }))}
       />
-      <p className="-mt-1 mb-3 text-caption leading-relaxed text-muted-foreground">
+      <p className="-mt-1 mb-3 text-meta text-muted-foreground">
         Residents linked to this building see this as their home address — they don&apos;t retype it. The postal
         code also lets Pet10x recognise residents who sign up without a code.
       </p>
@@ -364,7 +333,7 @@ function BuildingProfileSheet({
         value={form.buildingCode}
         onChange={(v) => setForm((p) => ({ ...p, buildingCode: v.toUpperCase().replace(/[^A-Z0-9]/g, "") }))}
       />
-      <p className="-mt-1 mb-3 text-caption leading-relaxed text-muted-foreground">
+      <p className="-mt-1 mb-3 text-meta text-muted-foreground">
         4–12 letters and numbers. Residents enter this to join.
         {codeChanged && (
           <span className="mt-1 block font-semibold text-foreground">
@@ -419,62 +388,32 @@ function BylawsSheet({
 
   return (
     <Sheet title="Pet Bylaws & Policies" onClose={onClose} busy={busy}>
-      <p className="mb-3 text-caption text-muted-foreground">
+      <p className="mb-3 text-meta text-muted-foreground">
         These drive every compliance check in the app. Turning one on immediately affects each resident&apos;s score.
       </p>
 
-      <div className="mb-4 rounded-xl border border-border p-3">
-        <p className="mb-1 text-caption font-semibold text-foreground">Enforcement</p>
-        <button
-          onClick={() => setRules((p) => ({ ...p, allow_direct_fine: !p.allow_direct_fine }))}
-          role="switch"
-          aria-checked={Boolean(rules.allow_direct_fine)}
-          className="flex w-full items-center justify-between gap-3 rounded-xl bg-muted px-3 py-2.5 text-left"
-        >
-          <span className="min-w-0">
-            <span className="block text-meta text-foreground">Allow a fine without a warning</span>
-            <span className="block text-caption text-muted-foreground">
-              {rules.allow_direct_fine
-                ? "A manager may fine a new case straight away."
-                : "A case must carry a warning before it can carry a fine."}
-            </span>
-          </span>
-          <span
-            className={`relative h-5 w-9 flex-shrink-0 rounded-full transition-colors ${
-              rules.allow_direct_fine ? "bg-success" : "bg-border"
-            }`}
-          >
-            <span
-              className={`absolute top-0.5 h-4 w-4 rounded-full bg-primary-foreground shadow-sm transition-transform ${
-                rules.allow_direct_fine ? "translate-x-4" : "translate-x-0.5"
-              }`}
-            />
-          </span>
-        </button>
+      <div className="mb-6">
+        <p className="mb-1 text-title font-headline font-semibold text-foreground">Enforcement</p>
+        <ToggleRow
+          label="Allow a fine without a warning"
+          detail={
+            rules.allow_direct_fine
+              ? "A manager may fine a new case straight away."
+              : "A case must carry a warning before it can carry a fine."
+          }
+          checked={Boolean(rules.allow_direct_fine)}
+          onChange={() => setRules((p) => ({ ...p, allow_direct_fine: !p.allow_direct_fine }))}
+        />
       </div>
 
-      <div className="mb-4 flex flex-col gap-2">
+      <div className="mb-6 flex flex-col divide-y divide-border border-y border-border">
         {RULE_TOGGLES.map((r) => (
-          <button
+          <ToggleRow
             key={r.key}
-            onClick={() => setRules((p) => ({ ...p, [r.key]: !p[r.key] }))}
-            role="switch"
-            aria-checked={Boolean(rules[r.key])}
-            className="flex items-center justify-between rounded-xl bg-muted px-3 py-2.5 text-left"
-          >
-            <span className="text-meta text-foreground">{r.label}</span>
-            <span
-              className={`relative h-5 w-9 flex-shrink-0 rounded-full transition-colors ${
-                rules[r.key] ? "bg-success" : "bg-border"
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 h-4 w-4 rounded-full bg-primary-foreground shadow-sm transition-transform ${
-                  rules[r.key] ? "translate-x-4" : "translate-x-0.5"
-                }`}
-              />
-            </span>
-          </button>
+            label={r.label}
+            checked={Boolean(rules[r.key])}
+            onChange={() => setRules((p) => ({ ...p, [r.key]: !p[r.key] }))}
+          />
         ))}
       </div>
 
@@ -484,7 +423,7 @@ function BylawsSheet({
         onChange={(v) => setRules((p) => ({ ...p, max_weight_kg: v ? Number(v.replace(/\D/g, "")) : null }))}
       />
       <div className="mb-3">
-        <label htmlFor="bylaw-notes" className="mb-1 block text-caption font-semibold text-muted-foreground">
+        <label htmlFor="bylaw-notes" className="mb-1 block text-meta font-semibold text-foreground">
           Notes / bylaw reference
         </label>
         <Textarea
@@ -548,7 +487,7 @@ function EmergencyQrSheet({ buildingId, onClose }: { buildingId: string; onClose
 
   return (
     <Sheet title="Emergency QR Code" onClose={onClose} busy={busy}>
-      <p className="mb-3 text-caption text-muted-foreground">
+      <p className="mb-3 text-meta text-muted-foreground">
         Issues a time-boxed, read-only link to this building&apos;s pet directory for first responders. Expires after 4
         hours and can be revoked at any time. Supplementary information only — not a life-safety system.
       </p>
@@ -561,9 +500,9 @@ function EmergencyQrSheet({ buildingId, onClose }: { buildingId: string; onClose
         <div className="flex flex-col items-center gap-3">
           {qr && (
             /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={qr} alt="Emergency access QR code" className="h-48 w-48 rounded-xl border border-border" />
+            <img src={qr} alt="Emergency access QR code" className="h-48 w-48 rounded-lg border border-border" />
           )}
-          <p className="text-caption text-muted-foreground">
+          <p className="text-meta text-muted-foreground">
             Expires {new Date(active.expiresAt).toLocaleString()}
           </p>
           <Button
@@ -573,10 +512,10 @@ function EmergencyQrSheet({ buildingId, onClose }: { buildingId: string; onClose
               toast.success("Link copied")
             }}
           >
-            <Copy className="h-3.5 w-3.5" /> Copy link
+            Copy link
           </Button>
           <Button variant="secondary" onClick={() => revoke(active.id)} disabled={busy}>
-            <Ban className="h-3.5 w-3.5 text-destructive" /> Revoke access
+            Revoke access
           </Button>
         </div>
       ) : (
@@ -589,65 +528,6 @@ function EmergencyQrSheet({ buildingId, onClose }: { buildingId: string; onClose
 /* ------------------------------------------------------------------ */
 /* Shared bits                                                         */
 /* ------------------------------------------------------------------ */
-
-function StatTile({ label, value, tone }: { label: string; value: string | null; tone?: "danger" }) {
-  return (
-    <div className="rounded-xl card-raised p-2.5 text-center">
-      {value === null ? (
-        <Loader2 className="mx-auto h-4 w-4 animate-spin text-muted-foreground" />
-      ) : (
-        <p className="text-title font-bold text-foreground">{value}</p>
-      )}
-      <p className="flex items-center justify-center gap-1.5 text-caption font-medium text-muted-foreground">
-        {tone === "danger" && <span aria-hidden="true" className="size-2 rounded-full bg-destructive" />}
-        {label}
-      </p>
-    </div>
-  )
-}
-
-function MenuSection({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="mb-5">
-      <h3 className="mb-2 px-1 text-caption font-semibold uppercase text-muted-foreground">{title}</h3>
-      <div className="overflow-hidden rounded-lg card-raised">{children}</div>
-    </section>
-  )
-}
-
-function MenuRow({
-  icon: Icon,
-  label,
-  detail,
-  onClick,
-  last,
-  disabled,
-}: {
-  icon: typeof Bell
-  label: string
-  detail?: string
-  /** Omitted for a `disabled` row — there is nothing for it to do. */
-  onClick?: () => void
-  last?: boolean
-  disabled?: boolean
-}) {
-  return (
-    <button
-      onClick={disabled ? undefined : onClick}
-      disabled={disabled}
-      className={`flex w-full items-center gap-3 px-3 py-2.5 text-left ${
-        disabled ? "opacity-50" : "transition-colors active:bg-muted"
-      } ${last ? "" : "border-b border-border"}`}
-    >
-      <Icon className="h-5 w-5 text-primary" />
-      <span className="flex-1 text-body text-foreground">{label}</span>
-      {detail && <span className="truncate text-caption text-muted-foreground">{detail}</span>}
-      {/* No chevron on a row that goes nowhere — the arrow is the strongest
-          "this leads somewhere" signal on the row. */}
-      {!disabled && <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" />}
-    </button>
-  )
-}
 
 /**
  * Mounted only while open (the `sheet` state, which `initialTab` may set on
@@ -673,7 +553,7 @@ function Sheet({
         if (!next && !busy) onClose()
       }}
       overlayClassName="flex items-end justify-center bg-black/50 sm:items-center"
-      className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-card p-5 sm:rounded-2xl"
+      className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-lg bg-card p-5 sm:rounded-lg"
     >
         <div className="mb-4 flex items-center justify-between">
           <DialogTitle className="text-title font-semibold leading-normal text-foreground">{title}</DialogTitle>
@@ -690,7 +570,7 @@ function Field({ label, value, onChange }: { label: string; value: string; onCha
   const id = useId()
   return (
     <div className="mb-3">
-      <label htmlFor={id} className="mb-1 block text-caption font-semibold text-muted-foreground">{label}</label>
+      <label htmlFor={id} className="mb-1 block text-meta font-semibold text-foreground">{label}</label>
       <Input id={id} value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   )

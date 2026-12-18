@@ -26,11 +26,12 @@ const NOTIFICATION_ICONS: Record<NotificationIconKey, typeof Syringe> = {
   sparkles: Sparkles,
 }
 
-const SEVERITY_STYLES = {
-  warning: { bg: "bg-warning-soft", iconColor: "text-warning" },
-  error: { bg: "bg-destructive-soft", iconColor: "text-destructive" },
-  info: { bg: "bg-info-soft", iconColor: "text-info" },
-  success: { bg: "bg-success-soft", iconColor: "text-success" },
+/* Only what needs a look gets a colour; news is ink. */
+const SEVERITY_ICON = {
+  warning: "text-warning-foreground",
+  error: "text-destructive",
+  info: "text-foreground",
+  success: "text-foreground",
 }
 
 /** How long Undo stays on the "Notification deleted" toast. */
@@ -95,8 +96,8 @@ export function NotificationRow({
   onOpen,
   onAction,
   actionLabel,
-  className = "rounded-2xl card-raised",
-  contentClassName = "p-3.5",
+  className = "rounded-lg card-raised",
+  contentClassName = "p-4",
 }: {
   notification: AppNotification
   onOpen: () => void
@@ -109,7 +110,6 @@ export function NotificationRow({
   /** Padding inside it. */
   contentClassName?: string
 }) {
-  const style = SEVERITY_STYLES[n.severity]
   const Icon = NOTIFICATION_ICONS[n.iconKey]
   const [snoozeOpen, setSnoozeOpen] = useState(false)
   const [options, setOptions] = useState<SnoozeOption[] | null>(null)
@@ -208,18 +208,16 @@ export function NotificationRow({
           className={`cursor-pointer transition-transform active:scale-[0.99] ${contentClassName}`}
         >
           <div className="flex gap-3">
-            <div className={`mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full ${style.bg}`}>
-              <Icon className={`h-4 w-4 ${style.iconColor}`} />
-            </div>
+            <Icon className={`mt-0.5 h-5 w-5 flex-shrink-0 ${SEVERITY_ICON[n.severity]}`} />
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-2">
-                <h3 className={`text-body font-semibold text-foreground ${n.read ? "opacity-70" : ""}`}>{n.title}</h3>
+                <h3 className={`text-body text-foreground ${n.read ? "" : "font-semibold"}`}>{n.title}</h3>
                 <div className="flex flex-shrink-0 items-center gap-1.5">
                   {!n.read && <span className="h-2 w-2 rounded-full bg-primary" aria-label="Unread" />}
                   <span className="text-caption text-muted-foreground">{n.time}</span>
                 </div>
               </div>
-              <p className={`mt-0.5 text-caption leading-relaxed ${!n.read ? "text-foreground" : "text-muted-foreground"}`}>
+              <p className={`mt-0.5 text-meta text-muted-foreground`}>
                 {n.body}
               </p>
               {onAction && (
@@ -231,7 +229,7 @@ export function NotificationRow({
                     e.stopPropagation()
                     onAction()
                   }}
-                  className="mt-1.5 text-caption"
+                  className="mt-1.5 text-meta"
                 >
                   {/* A target with no label is a real case, not an oversight —
                       Phase 6 writes one on purpose. "Open" is the honest generic. */}

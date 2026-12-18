@@ -4,9 +4,12 @@ import { Button } from "@/components/ui/button"
 import { useRef, useState } from "react"
 import { useAuth } from "@/lib/auth-context"
 import { usePets, useUnreadNotificationCount, useMyBuildingLink, useMemorialPets } from "@/lib/data"
-import { exportMyData, deleteMyAccount, updateMyProfile, setMyUnit } from "@/lib/data/account"
+import { exportMyData, deleteMyAccount, updateMyProfile } from "@/lib/data/account"
 import { userError } from "@/lib/user-error"
 import { toast } from "sonner"
+import { InitialAvatar } from "@/components/initial-avatar"
+import { MenuRow, MenuSection } from "@/components/ui/menu-row"
+import { BellButton } from "@/components/bell-button"
 import { IOSNavBar } from "@/components/ios-nav-bar"
 import { PersonaSwitcher } from "@/components/persona-switcher"
 import { PERSONA_LABEL } from "@/lib/rbac"
@@ -14,11 +17,6 @@ import { AddressCard } from "@/components/screens/profile/address-card"
 import { HelpLegalSection } from "@/components/legal/help-legal-section"
 import {
   Accessibility,
-  ChevronRight,
-  Dog,
-  Cat,
-  FileText,
-  LogOut,
   Bell,
   Building2,
   CalendarCheck,
@@ -28,8 +26,8 @@ import {
   Camera,
   Scale,
   Stethoscope,
+  type LucideIcon,
 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
 import Image from "next/image"
 import { canOptimize } from "@/lib/image-src"
 import { DialogDescription, DialogLayer, DialogTitle } from "@/components/ui/dialog"
@@ -39,7 +37,7 @@ import { pickPet } from "@/lib/data/pet-picker"
 import { NotificationSettingsSheet } from "@/components/notification-settings-sheet"
 
 interface MenuItem {
-  icon: typeof Dog
+  icon: LucideIcon
   label: string
   detail?: string
   /** Renders the row visibly disabled. See the note below. */
@@ -114,12 +112,9 @@ interface MenuItem {
  */
 const MENU_SECTIONS: { title: string; items: MenuItem[] }[] = [
   {
+    /* Pet Profiles and Documents & Records are the two tiles above. */
     title: "My Pets",
-    items: [
-      { icon: Dog, label: "Pet Profiles" },
-      { icon: FileText, label: "Documents & Records" },
-      { icon: Stethoscope, label: "My vets & sharing" },
-    ],
+    items: [{ icon: Stethoscope, label: "My vets & sharing" }],
   },
   {
     title: "Building",
@@ -247,9 +242,7 @@ export function ProfileScreen({ onNavigate }: ProfileScreenProps) {
   }
 
   const handleItem = (label: string) => {
-    if (label.includes("Pet Profiles")) choosePet("profiles")
-    else if (label.includes("Documents")) choosePet("documents")
-    else if (label.includes("Building Rules")) onNavigate?.("building-rules")
+    if (label.includes("Building Rules")) onNavigate?.("building-rules")
     else if (label.includes("Violations")) onNavigate?.("my-cases")
     else if (label.includes("Accommodation")) onNavigate?.("accommodations")
     else if (label.includes("My vets")) onNavigate?.("my-vets")
@@ -263,209 +256,122 @@ export function ProfileScreen({ onNavigate }: ProfileScreenProps) {
         title="Profile"
         largeTitle={false}
         rightAction={
-          <button
-            onClick={() => onNavigate?.("alerts")}
-            className="relative p-2"
-            aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
-          >
-            <Bell className="h-5 w-5 text-foreground" />
-            {unreadCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-caption font-semibold text-destructive-foreground">
-                {unreadCount > 9 ? "9+" : unreadCount}
-              </span>
-            )}
-          </button>
+          <BellButton unread={unreadCount} onClick={() => onNavigate?.("alerts")} />
         }
       />
 
-      <main className="ios-scroll flex-1 px-4 pb-24">
+      <main className="ios-scroll flex-1 px-4 pb-24 pt-1">
         {/* Renders itself only for accounts granted more than one persona. */}
-        <PersonaSwitcher className="mb-4 w-full" />
+        <PersonaSwitcher className="mb-4 w-full md:hidden" />
 
-        {/* Profile Card */}
-        <section className="mb-5">
-          <button
-            onClick={openEdit}
-            className="w-full rounded-2xl card-interactive p-4 text-left transition-colors active:bg-muted"
-          >
-            <div className="flex items-center gap-3">
-              {/* An <Image> with src="" makes the browser re-request the whole
-                  page. Accounts created by the signup flow have no avatar, so
-                  fall back to an initial rather than rendering an empty src. */}
-              <div className="relative flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">
-                {user?.avatar ? (
-                  <Image src={user.avatar} alt={user.name ?? ""} fill sizes="56px" className="object-cover" unoptimized={!canOptimize(user.avatar)} />
-                ) : (
-                  <span className="text-title font-semibold text-muted-foreground">
-                    {(user?.name ?? "?").slice(0, 1).toUpperCase()}
-                  </span>
-                )}
-              </div>
-              <div className="flex-1 min-w-0">
-                <h2 className="truncate text-title font-semibold text-foreground">{user?.name}</h2>
-                {/* Built from whichever parts exist. Was "Unit {unit} · {building}"
-                    unconditionally, which rendered "Unit 2104 ·" with a dangling
-                    separator for anyone whose link is still pending, and a bare
-                    "Unit  ·" for standalone owners. */}
-                <p className="text-caption text-muted-foreground">
-                  {user?.building || "Pet owner"}
-                </p>
-                <div className="mt-1 flex items-center gap-2">
-                  <Badge variant="brand">
-                    {PERSONA_LABEL[viewAs]}
-                  </Badge>
-                  <span className="text-caption text-muted-foreground">Since {user?.memberSince}</span>
-                </div>
-              </div>
-              <ChevronRight className="h-5 w-5 flex-shrink-0 text-muted-foreground" />
+        <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start lg:gap-14">
+          <div className="flex min-w-0 flex-col gap-4">
+            <button
+              onClick={openEdit}
+              className="flex w-full flex-col items-center rounded-lg card-interactive px-5 py-6 text-center"
+            >
+              <InitialAvatar name={user?.name} src={user?.avatar} size={88} tone="brand" />
+              <span className="mt-3 block max-w-full truncate font-headline text-heading font-semibold text-foreground">
+                {user?.name}
+              </span>
+              {/* Built from whichever parts exist, so nobody sees a dangling
+                  separator while a link is pending. */}
+              <span className="block text-meta text-muted-foreground">{user?.building || "Pet owner"}</span>
+              <span className="block text-meta text-muted-foreground">
+                {[PERSONA_LABEL[viewAs], user?.memberSince ? `Since ${user.memberSince}` : null].filter(Boolean).join(" · ")}
+              </span>
+              <span className="mt-3 text-meta font-semibold text-foreground underline underline-offset-4">Edit profile</span>
+            </button>
+
+            <div className="grid grid-cols-2 gap-3">
+              <ProfileTile
+                image="/site/desk-1.webp"
+                label="Pet Profiles"
+                detail={pets.length > 0 ? pets.map((p) => p.name).join(", ") : "+ Add a pet"}
+                onClick={() => choosePet("profiles")}
+              />
+              <ProfileTile
+                image="/site/desk-0.webp"
+                label="Documents & Records"
+                onClick={() => choosePet("documents")}
+              />
             </div>
-          </button>
-        </section>
 
-        {/* Unit — the resident's, not the pet's. Editable here because this is
-            where it belongs: one person, one unit, however many pets. Tapping
-            the "Unit number" gap on Home lands on this screen.
+            {/* Home address: shown to everyone, but it is the only route a
+                standalone owner has to discover their building is on Pet10x.
+                The unit is edited here too: one person, one unit, however many
+                pets. Driven by useMyBuildingLink, NOT user.building, which is
+                empty for the people with a pending request who are being asked
+                for their unit. */}
+            <AddressCard onNavigate={onNavigate} />
+          </div>
 
-            Driven by useMyBuildingLink, NOT user.building: my_app_user() only
-            reports a building once the link is APPROVED, so gating on it hid
-            this row from everyone with a pending request — precisely the
-            people the banner is telling to set their unit. */}
-        {/* Home address — shown to everyone, but it is the only route a
-            standalone owner has to discover their building is on Pet10x. */}
-        <AddressCard onNavigate={onNavigate} />
-
-        {/* Pet Quick View */}
-        <section className="mb-5">
-          <div className="flex gap-2.5">
-            {pets.length === 0 && (
-              <button
-                onClick={() => onNavigate?.("add-pet")}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border bg-card p-3.5 text-meta font-semibold text-muted-foreground transition-transform active:scale-[0.98]"
-              >
-                + Add a pet
-              </button>
-            )}
-            {pets.map((pet) => {
-              const SpeciesIcon = pet.species === "dog" ? Dog : Cat
-              return (
-                <div
-                  key={pet.name}
-                  className="flex flex-1 items-center gap-2.5 rounded-2xl card-raised p-2.5"
-                >
-                  <div className="relative h-10 w-10 overflow-hidden rounded-xl bg-muted flex-shrink-0">
-                    <Image src={pet.image} alt={pet.name} fill sizes="40px" className="object-cover" unoptimized={!canOptimize(pet.image)} />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-1">
-                      <SpeciesIcon className="h-3 w-3 text-muted-foreground" />
-                      <span className="text-meta font-semibold text-foreground">{pet.name}</span>
+          <div className="flex min-w-0 flex-col gap-8">
+            {/* In memory: pets removed as "Passed away", and only those.
+                Read-only on purpose: no row opens anything, because there is
+                nothing left to manage, and a pet removed as rehomed or added by
+                mistake never appears here or anywhere else. */}
+            {memorial.length > 0 && (
+              <section>
+                <h2 className="mb-3 text-title text-foreground">In memory</h2>
+                <div className="flex flex-wrap gap-5">
+                  {memorial.map((pet) => (
+                    <div key={pet.id} className="w-24">
+                      <div className="relative aspect-square overflow-hidden rounded-lg bg-muted">
+                        <Image src={pet.image} alt={pet.name} fill sizes="96px" className="object-cover grayscale" unoptimized={!canOptimize(pet.image)} />
+                      </div>
+                      <p className="mt-1.5 truncate text-body font-semibold text-foreground">{pet.name}</p>
+                      {pet.years && <p className="text-caption text-muted-foreground">{pet.years}</p>}
                     </div>
-                    <span className="mt-0.5 block text-caption text-muted-foreground">{pet.breed || "Pet"}</span>
-                  </div>
+                  ))}
                 </div>
-              )
-            })}
-          </div>
-        </section>
+              </section>
+            )}
 
-        {/* In memory — pets removed as "Passed away", and only those. Read-only
-            on purpose: no row opens anything, because there is nothing left to
-            manage, and a pet removed as rehomed or added by mistake never
-            appears here or anywhere else. */}
-        {memorial.length > 0 && (
-          <section className="mb-5">
-            <h3 className="mb-1.5 px-1 text-caption font-semibold uppercase text-muted-foreground">In memory</h3>
-            <div className="flex flex-wrap gap-2.5">
-              {memorial.map((pet) => (
-                <div key={pet.id} className="flex flex-1 items-center gap-2.5 rounded-2xl card-raised p-2.5">
-                  <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-xl bg-muted">
-                    <Image src={pet.image} alt={pet.name} fill sizes="40px" className="object-cover grayscale" unoptimized={!canOptimize(pet.image)} />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="block truncate text-meta font-semibold text-foreground">{pet.name}</span>
-                    {pet.years && (
-                      <span className="mt-0.5 block text-caption text-muted-foreground">{pet.years}</span>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Menu Sections */}
-        {MENU_SECTIONS.filter(
-          (section) => section.title !== "Building" || linkedToBuilding,
-        ).map((section) => (
-          <section key={section.title} className="mb-5">
-            <h3 className="mb-1.5 px-1 text-caption font-semibold uppercase text-muted-foreground">
-              {section.title}
-            </h3>
-            <div className="overflow-hidden rounded-2xl card-raised">
-              {section.items.map((item, idx) => {
-                const Icon = item.icon
-                return (
-                  <button
+            {MENU_SECTIONS.filter((section) => section.title !== "Building" || linkedToBuilding).map((section) => (
+              <MenuSection key={section.title} title={section.title}>
+                {section.items.map((item) => (
+                  <MenuRow
                     key={item.label}
-                    onClick={item.unbuilt ? undefined : () => handleItem(item.label)}
+                    icon={item.icon}
+                    label={item.label}
+                    detail={item.unbuilt ? "Not available yet" : item.detail}
                     disabled={item.unbuilt}
-                    className={`flex w-full items-center gap-3 px-3 py-2.5 text-left ${
-                      item.unbuilt ? "opacity-50" : "transition-colors active:bg-muted"
-                    } ${idx < section.items.length - 1 ? "border-b border-border" : ""}`}
-                  >
-                    <Icon className="h-5 w-5 text-primary" />
-                    <span className="flex-1 text-body text-foreground">{item.label}</span>
-                    <span className="text-caption text-muted-foreground">
-                      {item.unbuilt ? "Not available yet" : item.detail}
-                    </span>
-                    {/* No chevron on a row that goes nowhere — the arrow is the
-                        strongest "this leads somewhere" signal on the row. */}
-                    {!item.unbuilt && <ChevronRight className="h-4 w-4 text-muted-foreground" />}
-                  </button>
-                )
-              })}
+                    chevron={!item.unbuilt}
+                    onClick={() => handleItem(item.label)}
+                  />
+                ))}
+              </MenuSection>
+            ))}
+
+            <MenuSection title="Privacy & data">
+              <MenuRow
+                icon={Download}
+                label="Export my data"
+                detail={busy === "export" ? "Preparing…" : undefined}
+                disabled={busy !== null}
+                onClick={handleExport}
+              />
+              <MenuRow icon={Trash2} label="Delete account" disabled={busy !== null} onClick={() => setConfirmDelete(true)} />
+            </MenuSection>
+
+            <HelpLegalSection />
+
+            {/* Its own section rather than a row in Support, because everything
+                in Support is about Pet10x and this one leaves the app. */}
+            <section>
+              <h2 className="mb-3 text-title text-foreground">Give back</h2>
+              <DonateSpcaCard />
+            </section>
+
+            <div>
+              <Button variant="secondary" onClick={signOut} className="w-full sm:w-auto sm:px-10">
+                Sign Out
+              </Button>
+              <p className="mt-5 text-caption text-muted-foreground">Pet10x v1.0.0 &middot; Park10x Services Inc.</p>
             </div>
-          </section>
-        ))}
-
-        {/* Give back.
-            Its own section rather than a row in Support, because everything in
-            Support is about Pet10x and this one leaves the app entirely. */}
-        <section className="mb-5">
-          <h3 className="mb-1.5 px-1 text-caption font-semibold uppercase text-muted-foreground">Give back</h3>
-          <DonateSpcaCard />
-        </section>
-
-        {/* Privacy & data */}
-        <section className="mb-5">
-          <h3 className="mb-1.5 px-1 text-caption font-semibold uppercase text-muted-foreground">Privacy &amp; data</h3>
-          <div className="overflow-hidden rounded-2xl card-raised">
-            <button
-              onClick={handleExport}
-              disabled={busy !== null}
-              className="flex w-full items-center gap-3 border-b border-border px-3 py-2.5 text-left transition-colors active:bg-muted disabled:opacity-60"
-            >
-              {busy === "export" ? (
-                <Loader2 className="h-5 w-5 animate-spin text-primary" />
-              ) : (
-                <Download className="h-5 w-5 text-primary" />
-              )}
-              <span className="flex-1 text-body text-foreground">Export my data</span>
-              <ChevronRight className="h-4 w-4 text-muted-foreground" />
-            </button>
-            <button
-              onClick={() => setConfirmDelete(true)}
-              disabled={busy !== null}
-              className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors active:bg-muted disabled:opacity-60"
-            >
-              <Trash2 className="h-5 w-5 text-destructive" />
-              <span className="flex-1 text-body text-foreground">Delete account</span>
-              <ChevronRight className="h-4 w-4 text-muted-foreground" />
-            </button>
           </div>
-        </section>
-
-        <HelpLegalSection />
+        </div>
 
         {notificationsOpen && <NotificationSettingsSheet onClose={() => setNotificationsOpen(false)} />}
 
@@ -488,7 +394,7 @@ export function ProfileScreen({ onNavigate }: ProfileScreenProps) {
               if (!next && !savingProfile) setEditing(false)
             }}
             overlayClassName="flex items-center justify-center bg-black/40 px-6"
-            className="w-full max-w-sm rounded-2xl bg-card p-5"
+            className="w-full max-w-sm rounded-lg bg-card p-5"
           >
               <DialogTitle className="text-title font-semibold leading-normal text-foreground">Edit profile</DialogTitle>
 
@@ -509,7 +415,7 @@ export function ProfileScreen({ onNavigate }: ProfileScreenProps) {
                       unoptimized={!canOptimize(editAvatarPreview ?? user?.avatar)}
                     />
                   ) : (
-                    <span className="flex h-full w-full items-center justify-center text-[24px] font-semibold text-muted-foreground">
+                    <span className="flex h-full w-full items-center justify-center text-heading font-semibold text-muted-foreground">
                       {(user?.name ?? "?").slice(0, 1).toUpperCase()}
                     </span>
                   )}
@@ -527,7 +433,7 @@ export function ProfileScreen({ onNavigate }: ProfileScreenProps) {
               </div>
 
               <div className="mt-4">
-                <label htmlFor="edit-name" className="mb-1.5 block text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+                <label htmlFor="edit-name" className="mb-1.5 block text-meta font-semibold text-foreground">
                   Name
                 </label>
                 <input
@@ -535,7 +441,7 @@ export function ProfileScreen({ onNavigate }: ProfileScreenProps) {
                   type="text"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="w-full rounded-lg border border-input bg-card px-3.5 py-2.5 text-body focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="w-full rounded-md border border-input bg-card px-3.5 py-2.5 text-body focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
                 />
               </div>
 
@@ -564,10 +470,10 @@ export function ProfileScreen({ onNavigate }: ProfileScreenProps) {
             described
             role="alertdialog"
             overlayClassName="flex items-center justify-center bg-black/40 px-6"
-            className="w-full max-w-sm rounded-2xl bg-card p-5"
+            className="w-full max-w-sm rounded-lg bg-card p-5"
           >
               <DialogTitle className="text-title font-semibold leading-normal text-foreground">Delete your account?</DialogTitle>
-              <DialogDescription className="mt-1.5 text-body leading-relaxed text-muted-foreground">
+              <DialogDescription className="mt-1.5 text-body text-muted-foreground">
                 This permanently deletes your profile, pets, documents and care history. This can&apos;t be undone.
               </DialogDescription>
               <div className="mt-5 flex gap-2">
@@ -585,24 +491,27 @@ export function ProfileScreen({ onNavigate }: ProfileScreenProps) {
               </div>
           </DialogLayer>
         )}
-
-        {/* Sign Out */}
-        <section className="mb-5">
-          <Button
-            variant="secondary"
-            onClick={signOut}
-            className="w-full"
-          >
-            <LogOut className="h-5 w-5 text-destructive" />
-            <span className="text-body font-semibold text-foreground">Sign Out</span>
-          </Button>
-        </section>
-
-        <div className="mb-4 text-center">
-          <p className="text-caption text-muted-foreground">Pet10x v1.0.0 &middot; Park10x Services Inc.</p>
-        </div>
       </main>
     </div>
   )
 }
 
+function ProfileTile({
+  image,
+  label,
+  detail,
+  onClick,
+}: {
+  image: string
+  label: string
+  detail?: string
+  onClick: () => void
+}) {
+  return (
+    <button onClick={onClick} className="flex min-w-0 flex-col items-start rounded-lg card-interactive p-4 text-left">
+      <Image src={image} alt="" width={64} height={64} className="-ml-1 mb-2 h-14 w-14 object-contain" />
+      <span className="text-body font-semibold leading-snug text-foreground">{label}</span>
+      {detail && <span className="block w-full truncate text-meta text-muted-foreground">{detail}</span>}
+    </button>
+  )
+}

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Check, Clock, Loader2 } from "lucide-react"
+import { Check, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { PetAvatar } from "@/components/screens/home/pet-avatar"
 import {
@@ -62,17 +62,21 @@ import {
 /** Groups shown before the strip starts counting instead of listing. */
 const MAX_GROUPS = 4
 
-/* The rule that separates the household schedule from one pet's goals lives
-   HERE and not in the card, because only this component knows whether there is
-   a schedule at all. Rendered by the card, it would draw a hairline under
-   nothing on any day a household has no tasks — and on every empty account. */
-const SHELL = "mt-3 border-b border-border pb-4"
+/** Finished tasks that stay visible, ticked, so the day reads as progress
+ *  without the list never shrinking. */
+const MAX_DONE = 2
 
 export function TodayScheduleStrip({
   pets,
+  caption,
+  onOpen,
   onOpenPet,
 }: {
   pets: Pet[]
+  /** The line under the heading; Home knows whose day this is. */
+  caption?: string
+  /** Open the trackers, from the heading's count. */
+  onOpen?: () => void
   /** Open this pet's tracker. Given only the LABEL is a hit target for it —
    *  a tick that also navigated would throw you off Home every time you fed
    *  the dog. */
@@ -88,9 +92,28 @@ export function TodayScheduleStrip({
 
   const byId = new Map(pets.map((p) => [p.id, p]))
 
-  if (isLoading || todays.length === 0) return null
-
   const outstanding = todays.filter((t) => !t.doneToday)
+  const done = todays.filter((t) => t.doneToday)
+  const hasTasks = !isLoading && todays.length > 0
+
+  /* The heading is here and not on Home because only this component knows
+     whether there is a schedule to count. */
+  const header = (
+    <div className="mb-3 flex items-end justify-between gap-3">
+      <div className="min-w-0">
+        <h2 className="text-title text-foreground">Today&apos;s Care</h2>
+        {caption && <p className="truncate text-meta text-muted-foreground">{caption}</p>}
+      </div>
+      <button
+        onClick={onOpen}
+        className="-my-2 flex min-h-11 flex-shrink-0 items-center text-meta font-semibold text-foreground underline underline-offset-4"
+      >
+        {hasTasks ? `${done.length} of ${todays.length} done` : "Open trackers"}
+      </button>
+    </div>
+  )
+
+  if (!hasTasks) return header
 
   async function toggle(t: ScheduledCareTask) {
     setBusyId(t.id)
@@ -108,14 +131,15 @@ export function TodayScheduleStrip({
     // Counts the household, but does not list it: naming three pets here is
     // the one place a wall of names buys nothing.
     return (
-      <div className={SHELL}>
-        <div className="flex items-center gap-2 rounded-xl bg-success-soft px-3 py-2.5">
-          <Check className="h-4 w-4 flex-shrink-0 text-success" strokeWidth={3} />
-          <span className="text-caption font-semibold text-foreground">
+      <>
+        {header}
+        <div className="flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3.5">
+          <DoneMark />
+          <span className="text-body text-foreground">
             {`All ${todays.length} scheduled ${todays.length === 1 ? "task" : "tasks"} done today`}
           </span>
         </div>
-      </div>
+      </>
     )
   }
 
@@ -138,47 +162,82 @@ export function TodayScheduleStrip({
            Isabella's household hears "Mark Breakfast done" three times with no
            way to tell them apart — a defect this fix would have CREATED. */
         aria-label={pet ? `Mark ${task.label} done for ${pet.name}` : `Mark ${task.label} done`}
-        className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border-2 border-border text-transparent transition-colors active:border-success active:bg-success active:text-primary-foreground"
+        className="-m-2.5 flex h-11 w-11 flex-shrink-0 items-center justify-center"
       >
         {busyId === task.id ? (
-          <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
+          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         ) : (
-          <Check className="h-3 w-3" strokeWidth={3} />
+          <span className="h-6 w-6 rounded-full border border-input bg-card transition-colors hover:border-foreground" />
         )}
       </button>
     )
   }
 
   return (
-    <div className={`${SHELL} flex flex-col gap-1.5`}>
-      {shown.map((group) => (
-        <div
-          key={group.key}
-          className={`rounded-xl ${group.overdue ? "bg-destructive-soft" : "bg-muted"}`}
-        >
-          {!multiPet || group.tasks.length === 1 ? (
-            group.tasks.map((t) => (
-              <SingleRow
-                key={t.id}
-                task={t}
-                pet={multiPet ? byId.get(t.petId) : undefined}
-                /* The row shows no name in a one-pet home, but the control
-                   still knows whose tracker it opens. */
-                petName={byId.get(t.petId)?.name}
-                overdue={group.overdue}
-                tick={renderTick(t)}
-                onOpenPet={onOpenPet}
-              />
-            ))
-          ) : (
-            <GroupRows group={group} byId={byId} renderTick={renderTick} onOpenPet={onOpenPet} />
-          )}
-        </div>
-      ))}
-      {remaining > 0 && (
-        <p className="px-1 text-caption text-muted-foreground">{`+${remaining} more in the schedule`}</p>
-      )}
-    </div>
+    <>
+      {header}
+      <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
+        {done.slice(-MAX_DONE).map((t) => {
+          const pet = byId.get(t.petId)
+          const when = t.scheduledAt ? formatTime(t.scheduledAt) : "All day"
+          return (
+            <div key={t.id} className="flex items-center gap-3 py-3">
+              <DoneMark />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-body text-muted-foreground">{t.label}</span>
+                <span className="block truncate text-caption text-muted-foreground">
+                  {multiPet && pet ? `${pet.name}, ${when}` : when}
+                </span>
+              </span>
+              <span className="sr-only">Done</span>
+            </div>
+          )
+        })}
+        {shown.map((group) => (
+          <div key={group.key}>
+            {!multiPet || group.tasks.length === 1 ? (
+              group.tasks.map((t) => (
+                <SingleRow
+                  key={t.id}
+                  task={t}
+                  pet={multiPet ? byId.get(t.petId) : undefined}
+                  /* The row shows no name in a one-pet home, but the control
+                     still knows whose tracker it opens. */
+                  petName={byId.get(t.petId)?.name}
+                  overdue={group.overdue}
+                  tick={renderTick(t)}
+                  onOpenPet={onOpenPet}
+                />
+              ))
+            ) : (
+              <GroupRows group={group} byId={byId} renderTick={renderTick} onOpenPet={onOpenPet} />
+            )}
+          </div>
+        ))}
+        {remaining > 0 && (
+          <p className="py-3 text-caption text-muted-foreground">{`+${remaining} more in the schedule`}</p>
+        )}
+      </div>
+    </>
+  )
+}
+
+function DoneMark() {
+  return (
+    <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-foreground text-background">
+      <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+    </span>
+  )
+}
+
+/** When it is due, and in words when that has passed. */
+function DueLine({ time, overdue, name }: { time: string; overdue: boolean; name?: string }) {
+  const text = [name, time].filter(Boolean).join(", ")
+  return (
+    <span className="block truncate text-caption text-muted-foreground">
+      {text}
+      {overdue && <span className="font-semibold text-destructive">{" · Overdue"}</span>}
+    </span>
   )
 }
 
@@ -207,24 +266,16 @@ function SingleRow({
   onOpenPet?: (petId: string) => void
 }) {
   return (
-    <div className="flex items-center gap-2.5 px-3 py-2">
-      {pet ? (
-        <PetAvatar pet={pet} />
-      ) : (
-        <Clock className={`h-3.5 w-3.5 flex-shrink-0 ${overdue ? "text-destructive" : "text-muted-foreground"}`} />
-      )}
-      <RowLabel
-        text={pet ? `${pet.name} · ${task.label}` : task.label}
-        petId={task.petId}
-        petName={petName}
-        onOpenPet={onOpenPet}
-      />
-      <span
-        className={`flex-shrink-0 text-caption font-semibold ${overdue ? "text-foreground" : "text-muted-foreground"}`}
-      >
-        {task.scheduledAt ? formatTime(task.scheduledAt) : "All day"}
-      </span>
+    <div className="flex items-center gap-3 py-3">
       {tick}
+      <RowLabel text={task.label} petId={task.petId} petName={petName} onOpenPet={onOpenPet}>
+        <DueLine
+          name={pet?.name}
+          time={task.scheduledAt ? formatTime(task.scheduledAt) : "All day"}
+          overdue={overdue}
+        />
+      </RowLabel>
+      {pet && <PetAvatar pet={pet} size={32} />}
     </div>
   )
 }
@@ -257,30 +308,22 @@ function GroupRows({
   const time = group.scheduledAt ? formatTime(group.scheduledAt) : "All day"
   return (
     <>
-      <div className="flex items-center gap-2.5 px-3 pb-0.5 pt-2">
-        <Clock
-          className={`h-3.5 w-3.5 flex-shrink-0 ${group.overdue ? "text-destructive" : "text-muted-foreground"}`}
-        />
-        <span
-          className={`min-w-0 flex-1 truncate text-caption font-semibold ${
-            group.overdue ? "text-foreground" : "text-muted-foreground"
-          }`}
-        >
-          {`${group.label} · ${time}`}
-        </span>
+      <div className="pb-1 pt-3">
+        <span className="block truncate text-body text-foreground">{group.label}</span>
+        <DueLine time={time} overdue={group.overdue} />
       </div>
       {group.tasks.map((task) => {
         const pet = byId.get(task.petId)
         return (
-          <div key={task.id} className="flex items-center gap-2.5 py-1 pl-8 pr-3 last:pb-2">
-            {pet && <PetAvatar pet={pet} />}
+          <div key={task.id} className="flex items-center gap-3 py-2 last:pb-3">
+            {renderTick(task)}
             <RowLabel
               text={pet?.name ?? task.label}
               petId={task.petId}
               petName={pet?.name}
               onOpenPet={onOpenPet}
             />
-            {renderTick(task)}
+            {pet && <PetAvatar pet={pet} size={32} />}
           </div>
         )
       })}
@@ -303,21 +346,32 @@ function RowLabel({
   petId,
   petName,
   onOpenPet,
+  children,
 }: {
   text: string
   petId: string
   petName?: string
   onOpenPet?: (petId: string) => void
+  /** The second line, inside the same hit target. */
+  children?: React.ReactNode
 }) {
-  const className = "min-w-0 flex-1 truncate text-left text-caption font-semibold text-foreground"
-  if (!onOpenPet) return <span className={className}>{text}</span>
+  const className = "min-w-0 flex-1 text-left"
+  const label = <span className="block truncate text-body text-foreground">{text}</span>
+  if (!onOpenPet)
+    return (
+      <span className={className}>
+        {label}
+        {children}
+      </span>
+    )
   return (
     <button
       onClick={() => onOpenPet(petId)}
       aria-label={petName ? `Open ${petName}'s tracker` : `Open ${text} in the tracker`}
       className={className}
     >
-      {text}
+      {label}
+      {children}
     </button>
   )
 }

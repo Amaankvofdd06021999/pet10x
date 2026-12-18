@@ -5,9 +5,11 @@ import { PasswordField } from "@/components/ui/password-field"
 import { checkPassword } from "@/lib/auth/password-rules"
 import { useRouter } from "next/navigation"
 import { getSupabaseBrowserClient } from "@/lib/supabase/client"
+import { AuthShell } from "@/components/auth/auth-shell"
+import { BrandLogo } from "@/components/brand-logo"
 import { Button } from "@/components/ui/button"
 import { ErrorText } from "@/components/ui/error-text"
-import { PawPrint, Loader2 } from "lucide-react"
+import { Loader2 } from "lucide-react"
 
 /**
  * Landing page for invite + password-recovery links. The browser client
@@ -90,26 +92,21 @@ export default function SetPasswordPage() {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background px-5">
-      <div className="w-full max-w-sm rounded-2xl card-raised p-7">
-        <div className="mb-5 flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
-            <PawPrint className="h-5 w-5 text-primary-foreground" strokeWidth={2.5} />
-          </span>
-          <span className="text-title font-semibold tracking-tight">Pet10x</span>
-        </div>
+    <AuthShell>
+      <div className="py-8">
+        <BrandLogo className="mb-8 h-11" />
 
         {status === "verifying" && (
           <div className="flex flex-col items-center gap-3 py-8 text-center">
-            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             <p className="text-meta text-muted-foreground">Verifying your link…</p>
           </div>
         )}
 
         {status === "invalid" && (
-          <div className="py-4 text-center">
-            <h1 className="text-title font-semibold">Link expired or invalid</h1>
-            <p className="mt-2 text-meta text-muted-foreground">
+          <div >
+            <h1 className="text-display text-foreground">Link expired or invalid</h1>
+            <p className="mt-2 text-body text-muted-foreground">
               This link is no longer valid. Request a new invite or password reset.
             </p>
             <Button variant="secondary" onClick={() => router.replace("/app")} className="mt-5 w-full">
@@ -120,8 +117,8 @@ export default function SetPasswordPage() {
 
         {status === "ready" && (
           <div>
-            <h1 className="text-heading font-semibold tracking-tight">Set your password</h1>
-            <p className="mt-1 text-meta text-muted-foreground">Choose a password to finish setting up your account.</p>
+            <h1 className="text-display text-foreground">Set your password</h1>
+            <p className="mt-2 text-body text-muted-foreground">Choose a password to finish setting up your account.</p>
             <form
               noValidate
               onSubmit={(e) => {
@@ -155,6 +152,6 @@ export default function SetPasswordPage() {
           </div>
         )}
       </div>
-    </div>
+    </AuthShell>
   )
 }

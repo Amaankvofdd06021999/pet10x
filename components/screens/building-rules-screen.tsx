@@ -64,6 +64,8 @@ import { Button } from "@/components/ui/button"
  */
 
 import { useMemo, useState } from "react"
+import Image from "next/image"
+import { ChoiceChip } from "@/components/ui/choice-chip"
 import { IOSNavBar } from "@/components/ios-nav-bar"
 import { NavBackButton } from "@/components/nav-back-button"
 import { useAuth } from "@/lib/auth-context"
@@ -72,13 +74,12 @@ import { useMyCompleteness } from "@/lib/data/completeness"
 import { requirementStatus } from "@/lib/data/building-rules-status"
 import { useMyBuildingRules, useBuildingPetRules } from "@/lib/data/building-rules-live"
 import {
-  CATEGORY_LABEL,
   groupByCategory,
   readRequirements,
   relativeUpdated,
   type BuildingRuleCategory,
 } from "@/lib/data/building-rules"
-import { Building2, CheckCircle2, FileText, Loader2, PlusCircle, ShieldCheck } from "lucide-react"
+import { Loader2 } from "lucide-react"
 
 export function BuildingRulesScreen({
   onBack,
@@ -151,7 +152,8 @@ export function BuildingRulesScreen({
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <IOSNavBar
-        title={building?.name ?? "Building Rules"}
+        title="Building Rules"
+        subtitle={building?.name}
         largeTitle={false}
         leftAction={<NavBackButton onClick={onBack} />}
       />
@@ -167,133 +169,122 @@ export function BuildingRulesScreen({
           <NoBuilding onNavigate={onNavigate} pending={link?.status === "pending"} />
         ) : (
           <>
+            <Image
+              src="/site/maple-house.webp"
+              alt=""
+              width={1200}
+              height={600}
+              sizes="(min-width: 768px) 700px, 100vw"
+              className="mb-7 aspect-[2/1] w-full rounded-lg object-cover"
+            />
+
             {/* SECTION 1 — machine-checked. */}
-            <section className="mb-5">
-              <div className="mb-1.5 flex items-center gap-2 px-0.5">
-                <ShieldCheck className="h-4 w-4 flex-shrink-0 text-success" />
-                <h2 className="text-caption font-semibold uppercase tracking-wide text-muted-foreground">
-                  Requirements Pet10x checks
-                </h2>
-              </div>
-              <div className="rounded-2xl card-raised p-4">
-                <p className="mb-2.5 text-caption leading-relaxed text-muted-foreground">
-                  These affect your pet&apos;s compliance status. Pet10x checks them against your pet&apos;s records
-                  automatically.
+            <section className="mb-9">
+              <h2 className="text-title text-foreground">Requirements Pet10x checks</h2>
+              <p className="mt-1 text-meta text-muted-foreground">
+                These affect your pet&apos;s compliance status. Pet10x checks them against your pet&apos;s records
+                automatically.
+              </p>
+              {requirements.length === 0 ? (
+                <p className="mt-3 text-body text-muted-foreground">
+                  Your building has not set any pet requirements, so nothing here affects your compliance status.
                 </p>
-                {requirements.length === 0 ? (
-                  <p className="text-meta text-muted-foreground">
-                    Your building has not set any pet requirements, so nothing here affects your compliance status.
-                  </p>
-                ) : (
-                  <ul className="space-y-1.5">
-                    {requirements.map((r) => {
-                      /* Rules with no per-pet check (registry, limits) stay
-                         neutral even for a viewer with pets. */
-                      const perPet = showPetStatus
-                        ? pets.map((p) => ({ pet: p, status: requirementStatus(r.key, p.id, gaps) }))
-                        : []
-                      const hasStatus = perPet.some((x) => x.status.state !== "none")
-                      return (
-                        <li key={r.key} className="flex items-start gap-2">
-                          {hasStatus ? (
-                            <ShieldCheck className="mt-0.5 h-4 w-4 flex-shrink-0 text-muted-foreground" />
-                          ) : (
-                            <span aria-hidden className="mx-1.5 mt-2 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-muted-foreground" />
-                          )}
-                          <div className="min-w-0 flex-1">
-                            <span className="text-meta leading-relaxed text-foreground">{r.label}</span>
-                            {hasStatus && (
-                              <ul className="mt-1 space-y-1">
-                                {perPet.map(({ pet, status }) => (
-                                  <li key={pet.id} className="flex items-center justify-between gap-2 text-caption">
-                                    <span className="min-w-0 truncate text-muted-foreground">{pet.name}</span>
-                                    {status.state === "met" ? (
-                                      <span className="flex flex-shrink-0 items-center gap-1 font-medium text-foreground">
-                                        <CheckCircle2 className="h-4 w-4" aria-hidden />
-                                        Met
-                                      </span>
-                                    ) : status.state === "unmet" ? (
-                                      <button
-                                        onClick={() =>
-                                          onNavigate?.(
-                                            status.gap.target.screen,
-                                            status.gap.target.id,
-                                            undefined,
-                                            status.gap.target.tab,
-                                          )
-                                        }
-                                        aria-label={`Add — ${r.label} for ${pet.name}`}
-                                        className="-my-2 flex min-h-[44px] flex-shrink-0 items-center gap-1 px-1 font-semibold text-foreground"
-                                      >
-                                        <PlusCircle className="h-4 w-4" aria-hidden />
-                                        Add
-                                      </button>
-                                    ) : null}
-                                  </li>
-                                ))}
-                              </ul>
+              ) : (
+                <ul className="mt-2 divide-y divide-border">
+                  {requirements.map((r) => {
+                    /* Rules with no per-pet check (registry, limits) stay
+                       neutral even for a viewer with pets. */
+                    const perPet = showPetStatus
+                      ? pets.map((p) => ({ pet: p, status: requirementStatus(r.key, p.id, gaps) }))
+                      : []
+                    const met = perPet.filter((x) => x.status.state === "met")
+                    return (
+                      <li key={r.key} className="py-4">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-body text-foreground">{r.label}</p>
+                            {met.length > 0 && (
+                              <p className="text-meta text-muted-foreground">{met.map((x) => x.pet.name).join(", ")}</p>
                             )}
                           </div>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                )}
-              </div>
+                          {met.length > 0 && <Badge variant="success">Met</Badge>}
+                        </div>
+                        {perPet.map(({ pet, status }) =>
+                          status.state === "unmet" ? (
+                            <div key={pet.id} className="mt-2 flex items-center justify-between gap-3">
+                              <Badge variant="danger">Missing for {pet.name}</Badge>
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() =>
+                                  onNavigate?.(
+                                    status.gap.target.screen,
+                                    status.gap.target.id,
+                                    undefined,
+                                    status.gap.target.tab,
+                                  )
+                                }
+                                aria-label={`Add — ${r.label} for ${pet.name}`}
+                              >
+                                Add
+                              </Button>
+                            </div>
+                          ) : null,
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
             </section>
 
             {/* SECTION 2 — authored. */}
             <section>
-              <div className="mb-1.5 flex items-center gap-2 px-0.5">
-                <FileText className="h-4 w-4 flex-shrink-0 text-info" />
-                <h2 className="text-caption font-semibold uppercase tracking-wide text-muted-foreground">
-                  House rules from your building manager
-                </h2>
-              </div>
+              <h2 className="text-title text-foreground">House rules from your building manager</h2>
 
               {groups.length === 0 ? (
-                <div className="rounded-2xl card-raised p-4">
+                <div className="mt-2">
                   {/* One sentence. No fake content, no illustration, and no
                       promise of a feature later — the gap is stated as a fact
                       about this building, which is what it is. */}
-                  <p className="text-meta leading-relaxed text-muted-foreground">
+                  <p className="text-body text-muted-foreground">
                     Your building manager hasn&apos;t published house rules here yet.
                   </p>
                 </div>
               ) : (
                 <>
                   {groups.length > 1 && (
-                    <div className="mb-2.5 flex flex-wrap gap-1.5">
-                      <Chip label="All" active={filter === "all"} onClick={() => setFilter("all")} />
+                    <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
+                      <ChoiceChip selected={filter === "all"} onClick={() => setFilter("all")}>
+                        All
+                      </ChoiceChip>
                       {/* Only categories that HAVE rules get a chip — a filter
                           that returns nothing is a filter that lies about what
                           is here. */}
                       {groups.map((g) => (
-                        <Chip
+                        <ChoiceChip
                           key={g.category}
-                          label={g.label}
-                          active={filter === g.category}
+                          selected={filter === g.category}
                           onClick={() => setFilter(g.category)}
-                        />
+                        >
+                          {g.label}
+                        </ChoiceChip>
                       ))}
                     </div>
                   )}
 
-                  <div className="space-y-3">
+                  <div className="mt-5 space-y-6">
                     {shown.map((group) => (
                       <div key={group.category}>
-                        <h3 className="mb-1.5 px-0.5 text-caption font-semibold text-foreground">{group.label}</h3>
-                        <div className="space-y-2">
-                          {group.rules.map((r) => (
-                            <article key={r.id} className="rounded-2xl card-raised p-4">
-                              <div className="mb-1 flex items-start justify-between gap-2">
-                                <h4 className="min-w-0 flex-1 break-words text-body font-semibold text-foreground">
-                                  {r.title}
-                                </h4>
-                                <Badge variant="info" className="flex-shrink-0">
-                                  {CATEGORY_LABEL[r.category]}
-                                </Badge>
-                              </div>
+                        <h3 className="text-body font-semibold text-foreground">{group.label}</h3>
+                        <div className="divide-y divide-border">
+                          {group.rules.map((r, i) => (
+                            <article key={r.id} className="flex gap-4 py-4">
+                              <span aria-hidden="true" className="w-5 flex-shrink-0 font-headline text-title text-muted-foreground">
+                                {i + 1}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                              <h4 className="break-words text-body font-semibold text-foreground">{r.title}</h4>
                               {/* THE LINE THIS PHASE EXISTS FOR. The entire
                                   body, whitespace-pre-wrap, escaped by React,
                                   shortened by nothing.
@@ -307,12 +298,13 @@ export function BuildingRulesScreen({
                                   runs straight off the card and pushes the
                                   whole page sideways at 375px. The body still
                                   renders in full; only the layout changes. */}
-                              <p className="whitespace-pre-wrap break-words text-body leading-relaxed text-foreground">
+                              <p className="mt-0.5 whitespace-pre-wrap break-words text-body text-foreground">
                                 {r.body}
                               </p>
                               <p className="mt-2 text-caption text-muted-foreground">
                                 Published by your building manager &middot; {relativeUpdated(r.updatedAt)}
                               </p>
+                              </div>
                             </article>
                           ))}
                         </div>
@@ -329,20 +321,6 @@ export function BuildingRulesScreen({
   )
 }
 
-function Chip({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      aria-pressed={active}
-      className={`rounded-full border px-3 py-1 text-caption font-semibold transition-colors ${
-        active ? "border-info bg-info-soft text-foreground" : "border-border text-foreground"
-      }`}
-    >
-      {label}
-    </button>
-  )
-}
-
 /**
  * Someone with no approved building link. They are not a resident of anywhere,
  * so there are no rules to show and no honest way to guess which building's
@@ -356,14 +334,12 @@ function NoBuilding({
   pending?: boolean
 }) {
   return (
-    <div className="rounded-2xl card-raised p-6 text-center">
-      <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-info-soft">
-        <Building2 className="h-6 w-6 text-info" />
-      </span>
-      <h2 className="mb-1 text-body font-semibold text-foreground">
+    <div className="rounded-lg card-raised p-6 text-center">
+      <Image src="/site/role1.webp" alt="" width={96} height={96} className="mx-auto mb-2 h-24 w-24 object-contain" />
+      <h2 className="mb-1 text-title text-foreground">
         {pending ? "Your building request is still pending" : "You aren't linked to a building yet"}
       </h2>
-      <p className="mb-4 text-meta leading-relaxed text-muted-foreground">
+      <p className="mb-4 text-body text-muted-foreground">
         {pending
           ? "Once your building manager approves your request, their house rules and requirements will appear here."
           : "House rules are written by your building manager. Link your building with its code to read them."}

@@ -2,20 +2,25 @@
 
 import { useCallback, useEffect, useState } from "react"
 import {
-  CalendarDays, Users, Bell, Stethoscope, ShoppingBag, Receipt,
-  Siren, UsersRound, LayoutDashboard, LogOut, Building2, ChevronDown, BellRing, UserRound, LifeBuoy,
+  CalendarDays,
+  Users,
+  Bell,
+  ShoppingBag,
+  Receipt,
+  Siren,
+  UsersRound,
+  LayoutDashboard,
+  Building2,
+  ChevronDown,
+  BellRing,
 } from "lucide-react"
-import Link from "next/link"
 import { AuthProvider, useAuth } from "@/lib/auth-context"
 import { useActiveClinic, capabilities } from "@/lib/data/clinic/context"
 import { useBusinessType, FALLBACK_TYPE, type ModuleKey } from "@/lib/data/business-types"
 import { Button } from "@/components/ui/button"
+import { PortalShell } from "@/components/portal-shell"
 import { Badge } from "@/components/ui/badge"
 import { Spinner } from "@/components/ui/spinner"
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
-  DropdownMenuSeparator, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Toaster } from "@/components/ui/sonner"
 import { ClinicTodayScreen } from "@/components/screens/clinic/today-screen"
 import { ClinicCalendarScreen } from "@/components/screens/clinic/calendar-screen"
@@ -148,97 +153,62 @@ function Console() {
   const activeTab = visible.some((t) => t.id === tab) ? tab : "today"
 
   return (
-    <div className="flex min-h-dvh bg-background">
-      <aside className="sticky top-0 hidden h-dvh w-60 flex-shrink-0 flex-col border-r border-border bg-card md:flex">
-        <div className="flex items-center gap-2 border-b border-border px-4 py-4">
-          <Stethoscope className="h-5 w-5 flex-shrink-0 text-primary" aria-hidden="true" />
-          <div className="min-w-0">
-            <p className="truncate text-body font-semibold text-foreground">{clinic.name}</p>
-            <p className="truncate text-caption text-muted-foreground">{type.label}</p>
-          </div>
-        </div>
-        <nav aria-label="Console sections" className="flex-1 overflow-y-auto p-2">
-          {visible.map((t) => {
-            const Icon = t.icon
-            const on = activeTab === t.id
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => pickTab(t.id)}
-                aria-current={on ? "page" : undefined}
-                className={`mb-0.5 flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-meta font-medium transition-colors ${
-                  on
-                    ? "bg-primary-soft text-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
-              >
-                <Icon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-                {t.label}
-              </button>
-            )
-          })}
-        </nav>
-        <div className="border-t border-border p-3">
-          <div data-verification-banner className="mb-2 empty:hidden">
-            <VerificationBanner clinic={clinic} canRequest={caps.manageTeam} />
-          </div>
-          <HelpLegalLinks className="mb-1.5 px-1" />
-          <p className="truncate px-1 text-caption text-muted-foreground">{user?.email}</p>
-          <button
-            type="button"
-            onClick={() => setNotificationsOpen(true)}
-            className="mt-1 flex w-full items-center gap-2 rounded-lg px-1 py-1.5 text-caption text-muted-foreground hover:text-foreground"
-          >
-            <BellRing className="h-3.5 w-3.5" aria-hidden="true" /> Email &amp; push
-          </button>
-          <button
-            type="button"
-            onClick={() => void signOut()}
-            className="mt-1 flex w-full items-center gap-2 rounded-lg px-1 py-1.5 text-caption text-muted-foreground hover:text-foreground"
-          >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" /> Sign out
-          </button>
-        </div>
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-border bg-card/85 px-4 py-3 backdrop-blur-xl">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <h1 className="text-title font-semibold text-foreground">
-                {visible.find((t) => t.id === activeTab)?.label ?? "Console"}
-              </h1>
-              <Badge variant={clinic.tier === "verified" ? "success" : "warning"}>{clinic.tier}</Badge>
+    <>
+      <PortalShell
+        area={type.label}
+        items={visible.map(({ id, label, icon }) => ({ id, label, icon }))}
+        phoneTabs={["today", "calendar", "customers", "emergency"]}
+        active={activeTab}
+        onSelect={(id) => pickTab(id as ClinicTab)}
+        user={{ name: clinic.name, detail: user?.email }}
+        onSignOut={() => void signOut()}
+        navFooter={
+          <div className="pb-3">
+            <div data-verification-banner className="mb-3 empty:hidden">
+              <VerificationBanner clinic={clinic} canRequest={caps.manageTeam} />
             </div>
+            <button
+              type="button"
+              onClick={() => setNotificationsOpen(true)}
+              className="flex min-h-10 w-full items-center gap-3 rounded-md px-3 text-body text-foreground hover:bg-muted"
+            >
+              <BellRing className="size-5" strokeWidth={1.6} aria-hidden="true" /> Email &amp; push
+            </button>
+            <HelpLegalLinks className="mt-1 px-3" />
+          </div>
+        }
+        more={(close) => (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                close()
+                setNotificationsOpen(true)
+              }}
+              className="flex min-h-11 w-full items-center gap-4 text-body text-foreground"
+            >
+              <BellRing className="size-5" aria-hidden="true" /> Email &amp; push
+            </button>
+            <HelpLegalLinks className="mt-2" />
+          </>
+        )}
+        title={visible.find((t) => t.id === activeTab)?.label ?? "Console"}
+        subtitle={
+          <span className="flex flex-wrap items-center gap-x-3">
+            {clinic.name}
+            <Badge variant={clinic.tier === "verified" ? "success" : "warning"} className="first-letter:uppercase">
+              {clinic.tier}
+            </Badge>
+          </span>
+        }
+        actions={
+          <>
             {/* The inbox, on every screen size; its gear opens Email & push. */}
             <ConsoleInbox
               console="clinic"
-              className="order-last ml-auto sm:order-none"
               onOpenTab={openTab}
               onOpenSettings={() => setNotificationsOpen(true)}
             />
-            {/* The sidebar's account block is desktop-only; a phone gets this. */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="secondary" size="sm" aria-label="Account" className="md:hidden">
-                  <UserRound className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-60">
-                <DropdownMenuLabel className="truncate font-normal text-muted-foreground">{user?.email}</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => setNotificationsOpen(true)}>
-                  <BellRing aria-hidden="true" /> Email &amp; push
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href="/help"><LifeBuoy aria-hidden="true" /> Help</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void signOut()}>
-                  <LogOut aria-hidden="true" /> Sign out
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
             {clinics.length > 1 && (
               <div className="relative">
                 <Button variant="secondary" size="sm" onClick={() => setSwitcherOpen((v) => !v)}>
@@ -247,7 +217,7 @@ function Console() {
                   <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                 </Button>
                 {switcherOpen && (
-                  <div className="absolute right-0 z-40 mt-1 w-60 rounded-xl border border-border bg-card p-1 shadow-float">
+                  <div className="absolute right-0 z-40 mt-1 w-60 rounded-lg border border-border bg-card p-1 shadow-float">
                     {clinics.map((c) => (
                       <button
                         key={c.businessId}
@@ -265,27 +235,9 @@ function Console() {
                 )}
               </div>
             )}
-          </div>
-          <nav aria-label="Console sections" className="mt-2 flex gap-1.5 overflow-x-auto md:hidden">
-            {visible.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => pickTab(t.id)}
-                aria-current={activeTab === t.id ? "page" : undefined}
-                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-caption font-semibold ${
-                  activeTab === t.id
-                    ? "bg-primary text-primary-foreground"
-                    : "border border-border text-muted-foreground"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </nav>
-        </header>
-
-        <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 overflow-x-clip p-4">
+          </>
+        }
+      >
           {/* The sidebar, where the banner lives, is desktop-only. */}
           {activeTab === "today" && (
             <div data-verification-banner className="mb-3 empty:hidden md:hidden">
@@ -312,11 +264,10 @@ function Console() {
           )}
           {activeTab === "emergency" && <ClinicEmergencyScreen clinic={clinic} />}
           {activeTab === "team" && <ClinicTeamScreen clinic={clinic} />}
-        </main>
         {notificationsOpen && <NotificationSettingsSheet onClose={() => setNotificationsOpen(false)} />}
-      </div>
+      </PortalShell>
       <Toaster position="top-center" />
-    </div>
+    </>
   )
 }
 

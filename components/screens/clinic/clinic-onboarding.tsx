@@ -2,14 +2,13 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { Stethoscope, ArrowRight } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import { getSupabaseBrowserClient } from "@/lib/supabase/client"
+import { AuthHeader, AuthShell } from "@/components/auth/auth-shell"
 import { Button } from "@/components/ui/button"
 import { Field } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/select"
-import { SectionCard } from "@/components/ui/section-card"
 import { Spinner } from "@/components/ui/spinner"
 import { useBusinessTypes } from "@/lib/data/business-types"
 import { clinicSignupHref, readTargetParam } from "@/lib/navigation"
@@ -81,18 +80,10 @@ export function ClinicSignIn() {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background px-4">
-      <form onSubmit={submit} className="w-full max-w-sm">
-        <div className="mb-6 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-soft">
-            <Stethoscope className="h-6 w-6 text-primary" aria-hidden="true" />
-          </div>
-          <h1 className="mt-3 text-heading font-semibold text-foreground">Pet10x for practices</h1>
-          <p className="mt-1 text-meta text-muted-foreground">
-            Sign in to your practice console.
-          </p>
-        </div>
-        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
+    <AuthShell>
+      <AuthHeader title="Pet10x for practices" sub="Sign in to your practice console." />
+      <form onSubmit={submit}>
+        <div className="flex flex-col gap-5">
           <Field label="Email" required>
             {(p) => (
               <Input
@@ -116,23 +107,23 @@ export function ClinicSignIn() {
               />
             )}
           </Field>
-          <Button type="submit" loading={busy} className="mt-1 w-full">
-            Sign in <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          <Button type="submit" size="lg" loading={busy} className="mt-1 w-full">
+            Sign in
           </Button>
-          {info && <p role="status" className="text-center text-caption text-foreground">{info}</p>}
-          <button type="button" onClick={() => void forgot()} className="text-center text-meta font-medium text-foreground hover:underline">
+          {info && <p role="status" className="text-meta text-foreground">{info}</p>}
+          <button type="button" onClick={() => void forgot()} className="-my-2 flex min-h-11 items-center self-start text-meta font-semibold text-foreground underline underline-offset-4">
             Forgot password?
           </button>
-          <p className="text-center text-caption text-muted-foreground">
+          <p className="text-meta text-muted-foreground">
             New here?{" "}
-            <Link href={clinicSignupHref(null)} onClick={openSignup} className="font-semibold text-foreground hover:underline">
+            <Link href={clinicSignupHref(null)} onClick={openSignup} className="font-semibold text-foreground underline underline-offset-4">
               Create an account
             </Link>
             , then register your practice on the next screen.
           </p>
         </div>
       </form>
-    </div>
+    </AuthShell>
   )
 }
 
@@ -197,19 +188,9 @@ export function RegisterPractice({
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background px-4 py-10">
-      <div className="w-full max-w-md">
-        <div className="mb-5 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-soft">
-            <Stethoscope className="h-6 w-6 text-primary" aria-hidden="true" />
-          </div>
-          <h1 className="mt-3 text-heading font-semibold text-foreground">Register your practice</h1>
-          <p className="mt-1 text-meta text-muted-foreground">
-            Two minutes, and you can book tomorrow&apos;s appointments.
-          </p>
-        </div>
-        <SectionCard>
-          <div className="flex flex-col gap-3">
+    <AuthShell>
+      <AuthHeader title="Register your practice" sub="Two minutes, and you can book tomorrow's appointments." />
+          <div className="flex flex-col gap-5 pb-10">
             <Field label="Practice name" required error={failed}>
               {(p) => (
                 <Input
@@ -253,16 +234,16 @@ export function RegisterPractice({
                 <Input {...p} value={city} onChange={(e) => setCity(e.target.value)} placeholder="Vancouver" />
               )}
             </Field>
-            <div className="rounded-xl bg-muted p-3">
-              <p className="text-caption font-semibold text-foreground">What you get right away</p>
-              <ul className="mt-1 list-disc pl-4 text-caption text-muted-foreground">
+            <div className="rounded-lg border border-border bg-card p-5">
+              <p className="text-body font-semibold text-foreground">What you get right away</p>
+              <ul className="mt-1 list-disc pl-4 text-meta text-muted-foreground">
                 {(types.data.find((t) => t.code === kind)?.modules ?? []).map((m) => (
                   <li key={m}>{MODULE_BLURB[m] ?? m.replace(/_/g, " ")}</li>
                 ))}
                 <li>Everything works whether or not your customers use Pet10x</li>
               </ul>
-              <p className="mt-2 text-caption font-semibold text-foreground">After verification</p>
-              <ul className="mt-1 list-disc pl-4 text-caption text-muted-foreground">
+              <p className="mt-4 text-body font-semibold text-foreground">After verification</p>
+              <ul className="mt-1 list-disc pl-4 text-meta text-muted-foreground">
                 <li>Appear in Pet10x search and take online bookings</li>
                 <li>Receive records owners choose to share, and hand records back</li>
               </ul>
@@ -270,16 +251,14 @@ export function RegisterPractice({
             <Button onClick={() => void create()} loading={busy} className="w-full">
               Create practice
             </Button>
-            {error && <ErrorText className="text-caption">{error}</ErrorText>}
-            <p className="text-center text-caption text-muted-foreground">
+            {error && <ErrorText>{error}</ErrorText>}
+            <p className="text-meta text-muted-foreground">
               Signed in as {user?.email}.{" "}
               <button type="button" onClick={() => void signOut()} className="underline">
                 Sign out
               </button>
             </p>
           </div>
-        </SectionCard>
-      </div>
-    </div>
+    </AuthShell>
   )
 }

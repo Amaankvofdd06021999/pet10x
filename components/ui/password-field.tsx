@@ -1,7 +1,7 @@
 "use client"
 
 import { useId, useState } from "react"
-import { Check, Eye, EyeOff, Info, Lock, X } from "lucide-react"
+import { Check, Eye, EyeOff, Info, X } from "lucide-react"
 import { PASSWORD_RULES, STRENGTH_LABEL, checkPassword } from "@/lib/auth/password-rules"
 
 /**
@@ -63,7 +63,6 @@ export function PasswordField({
       onMouseLeave={() => setHovered(false)}
     >
       <div className="relative">
-        <Lock className="absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-muted-foreground" />
         <input
           id={id}
           aria-label={ariaLabel}
@@ -85,7 +84,7 @@ export function PasswordField({
             setPinned(false)
           }}
           onKeyDown={(e) => e.key === "Enter" && onEnter?.()}
-          className={`w-full rounded-xl border border-input bg-card py-3 pl-11 text-[15px] ${showRules && dismissed ? "pr-20" : "pr-12"} focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-soft`}
+          className={`w-full rounded-md border border-input bg-card py-3 pl-3.5 text-body text-foreground placeholder:text-muted-foreground ${showRules && dismissed ? "pr-20" : "pr-12"} focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground`}
         />
         {/* Only when there are rules to review, and only once dismissed —
             otherwise it is a button that does nothing visible. */}
@@ -98,7 +97,7 @@ export function PasswordField({
               setPinned(true)
             }}
             aria-label="Show password requirements"
-            className="absolute right-10 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors active:bg-muted"
+            className="absolute right-10 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors active:bg-muted"
           >
             <Info className="h-4 w-4" />
           </button>
@@ -111,7 +110,7 @@ export function PasswordField({
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? "Hide password" : "Show password"}
           aria-pressed={visible}
-          className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors active:bg-muted"
+          className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors active:bg-muted"
         >
           {visible ? <EyeOff className="h-4.5 w-4.5" /> : <Eye className="h-4.5 w-4.5" />}
         </button>
@@ -124,14 +123,14 @@ export function PasswordField({
         <div
           id={panelId}
           role="status"
-          className="mt-1.5 rounded-xl border border-border bg-card p-3"
+          className="mt-2 rounded-md border border-border bg-card p-3"
         >
           <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="text-caption font-semibold text-muted-foreground">
               Password strength
             </span>
             <div className="flex items-center gap-1.5">
-              <span className="text-[11.5px] font-semibold text-foreground">
+              <span className="text-caption font-semibold text-foreground">
                 {value ? STRENGTH_LABEL[verdict.score] : ""}
               </span>
               <button
@@ -167,7 +166,7 @@ export function PasswordField({
                   >
                     {met ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
                   </span>
-                  <span className={`text-[12px] leading-snug ${met ? "text-foreground" : "text-muted-foreground"}`}>
+                  <span className={`text-caption leading-snug ${met ? "text-foreground" : "text-muted-foreground"}`}>
                     {r.label}
                   </span>
                 </li>
@@ -175,7 +174,7 @@ export function PasswordField({
             })}
           </ul>
 
-          <p className="mt-2.5 border-t border-border pt-2 text-[11px] leading-relaxed text-muted-foreground">
+          <p className="mt-2.5 border-t border-border pt-2 text-caption leading-relaxed text-muted-foreground">
             A long passphrase — four unrelated words — beats a short scramble and is easier to remember.
           </p>
         </div>

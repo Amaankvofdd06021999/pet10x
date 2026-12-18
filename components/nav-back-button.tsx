@@ -15,7 +15,7 @@ export function NavBackButton({ onClick, label = "Back" }: { onClick?: () => voi
     <button
       onClick={onClick}
       aria-label={label}
-      className="-ml-2 flex items-center p-2 text-primary transition-transform active:scale-95"
+      className="-ml-2 flex items-center p-2 text-foreground transition-transform active:scale-95"
     >
       <ArrowLeft className="h-5 w-5" />
     </button>

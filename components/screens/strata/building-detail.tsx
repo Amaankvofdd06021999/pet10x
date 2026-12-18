@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
 import {
   useBuildingPets,
@@ -25,6 +25,8 @@ import { STAGE_LABEL, closedCaseLabel, controlsForCase, isFineStage, nextStage }
 import { shortDate } from "@/lib/dates"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Button } from "@/components/ui/button"
+import { InitialAvatar } from "@/components/initial-avatar"
+import { SegmentedTabs } from "@/components/ui/segmented-tabs"
 import { Badge } from "@/components/ui/badge"
 import { ErrorText } from "@/components/ui/error-text"
 import type { ResidentLinkRow } from "@/lib/data"
@@ -38,33 +40,17 @@ import { useComplianceInputs } from "@/lib/data/portfolio"
 import { useStrata } from "./portal-context"
 import { WorkQueueScreen } from "./queue-screen"
 import { BuildingBylawsEditor } from "./bylaws-editor"
-import { StatTile, SectionCard, Spinner, EmptyState } from "./strata-ui"
-import {
-  ArrowLeft,
-  Inbox,
-  Users,
-  Gavel,
-  Scale,
-  QrCode,
-  Check,
-  X,
-  UserMinus,
-  ArrowRight,
-  ShieldCheck,
-  Copy,
-  Ban,
-  Plus,
-  Landmark,
-} from "lucide-react"
+import { StatStrip, StatTile, SectionCard, Spinner, EmptyState } from "./strata-ui"
+import { ArrowLeft, Copy, Ban } from "lucide-react"
 import { MunicipalReportsList } from "@/components/screens/manager/municipal-reports-list"
 
 const DETAIL_TABS = [
-  { id: "work", label: "Work", icon: Inbox },
-  { id: "residents", label: "Residents", icon: Users },
-  { id: "violations", label: "Violations", icon: Gavel },
-  { id: "bylaws", label: "Bylaws", icon: Scale },
-  { id: "emergency", label: "Emergency", icon: QrCode },
-  { id: "municipal", label: "Municipal", icon: Landmark },
+  { id: "work", label: "Work" },
+  { id: "residents", label: "Residents" },
+  { id: "violations", label: "Violations" },
+  { id: "bylaws", label: "Bylaws" },
+  { id: "emergency", label: "Emergency" },
+  { id: "municipal", label: "Municipal" },
 ] as const
 
 export function BuildingDetail({ buildingId, onBack }: { buildingId: string; onBack: () => void }) {
@@ -80,7 +66,7 @@ export function BuildingDetail({ buildingId, onBack }: { buildingId: string; onB
 
   if (!building) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-7">
         <BackBtn onBack={onBack} />
         <EmptyState icon={<Ban className="h-8 w-8" />} title="Building not found" />
       </div>
@@ -88,12 +74,12 @@ export function BuildingDetail({ buildingId, onBack }: { buildingId: string; onB
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <BackBtn onBack={onBack} />
 
       <div>
-        <h2 className="text-[20px] font-bold tracking-tight text-foreground">{building.name}</h2>
-        <p className="text-[12.5px] text-muted-foreground">
+        <h2 className="text-heading text-foreground">{building.name}</h2>
+        <p className="text-meta text-muted-foreground">
           {building.code}
           {building.city ? ` · ${building.city}` : ""}
           {building.region ? `, ${building.region}` : ""}
@@ -101,7 +87,7 @@ export function BuildingDetail({ buildingId, onBack }: { buildingId: string; onB
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <StatStrip>
         <StatTile
           label="Compliance"
           value={`${compliance}%`}
@@ -109,26 +95,10 @@ export function BuildingDetail({ buildingId, onBack }: { buildingId: string; onB
         />
         <StatTile label="Pets" value={scopedPets.length} />
         <StatTile label="Non-compliant" value={scopedPets.filter((p) => p.compliancePct < 100).length} />
-      </div>
+      </StatStrip>
 
       {/* Sub-tabs */}
-      <div className="flex gap-1 overflow-x-auto rounded-xl bg-muted p-1">
-        {DETAIL_TABS.map((t) => {
-          const Icon = t.icon
-          const active = tab === t.id
-          return (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-colors ${
-                active ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
-              }`}
-            >
-              <Icon className="h-4 w-4" /> {t.label}
-            </button>
-          )
-        })}
-      </div>
+      <SegmentedTabs label="Building" active={tab} onChange={setTab} tabs={[...DETAIL_TABS]} />
 
       {tab === "work" && <WorkQueueScreen scopeOverride={buildingId} />}
       {tab === "residents" && <ResidentsPanel buildingId={buildingId} />}
@@ -144,7 +114,7 @@ function BackBtn({ onBack }: { onBack: () => void }) {
   return (
     <button
       onClick={onBack}
-      className="flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+      className="-my-2 flex min-h-11 items-center gap-2 text-meta font-semibold text-foreground"
     >
       <ArrowLeft className="h-4 w-4" /> All buildings
     </button>
@@ -193,21 +163,20 @@ function ResidentsPanel({ buildingId }: { buildingId: string }) {
   if (isLoading) return <Spinner />
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-7">
       {pending.length > 0 && (
         <SectionCard title={`Pending requests (${pending.length})`}>
-          <div className="space-y-2">
+          <div className="divide-y divide-border">
             {pending.map((r) => (
-              <div key={r.linkId} className="flex items-center gap-3 rounded-lg card-raised p-3">
+              <div key={r.linkId} className="flex items-center gap-3 py-4">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13.5px] font-semibold text-foreground">{r.residentName}</p>
-                  <p className="truncate text-[12px] text-muted-foreground">{r.residentEmail ?? "—"}</p>
-                  <p className="truncate text-[12px] text-muted-foreground">
+                  <p className="truncate text-body font-semibold text-foreground">{r.residentName}</p>
+                  <p className="truncate text-meta text-muted-foreground">{r.residentEmail ?? "—"}</p>
+                  <p className="truncate text-meta text-muted-foreground">
                     Unit {r.unit ?? "not given"} · requested {shortDate(r.requestedAt)}
                   </p>
                 </div>
                 <Button size="sm" onClick={() => approve(r.linkId)} loading={busy === r.linkId}>
-                  {busy !== r.linkId && <Check />}
                   Approve
                 </Button>
                 <Button
@@ -216,7 +185,7 @@ function ResidentsPanel({ buildingId }: { buildingId: string }) {
                   onClick={() => setConfirming({ kind: "deny", resident: r })}
                   disabled={busy === r.linkId}
                 >
-                  <X className="text-destructive" /> Deny
+                  Deny
                 </Button>
               </div>
             ))}
@@ -226,17 +195,15 @@ function ResidentsPanel({ buildingId }: { buildingId: string }) {
 
       <SectionCard title={`Members (${members.length})`}>
         {members.length === 0 ? (
-          <p className="py-4 text-center text-[13px] text-muted-foreground">No approved residents yet.</p>
+          <p className="py-4 text-center text-meta text-muted-foreground">No approved residents yet.</p>
         ) : (
-          <div className="space-y-2">
+          <div className="divide-y divide-border">
             {members.map((r) => (
-              <div key={r.linkId} className="flex items-center gap-3 rounded-lg card-raised p-3">
-                <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-info-soft text-[13px] font-semibold text-foreground">
-                  {r.residentName.slice(0, 1)}
-                </div>
+              <div key={r.linkId} className="flex items-center gap-3 py-4">
+                <InitialAvatar name={r.residentName} size={44} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13.5px] font-semibold text-foreground">{r.residentName}</p>
-                  <p className="truncate text-[12px] text-muted-foreground">
+                  <p className="truncate text-body font-semibold text-foreground">{r.residentName}</p>
+                  <p className="truncate text-meta text-muted-foreground">
                     {r.unit ? `Unit ${r.unit} · ` : ""}
                     {r.residentEmail ?? "—"}
                   </p>
@@ -246,9 +213,8 @@ function ResidentsPanel({ buildingId }: { buildingId: string }) {
                   variant="secondary"
                   onClick={() => setConfirming({ kind: "remove", resident: r })}
                   loading={busy === r.linkId}
-                  className="px-2.5 text-meta"
+                  size="sm"
                 >
-                  {busy !== r.linkId && <UserMinus className="text-destructive" />}
                   Remove from building
                 </Button>
               </div>
@@ -482,12 +448,12 @@ function ViolationsPanel({ buildingId }: { buildingId: string }) {
   if (isLoading) return <Spinner />
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-7">
       <SectionCard title={`Open violations (${scopedOpen.length})`}>
         {scopedOpen.length === 0 ? (
-          <p className="py-4 text-center text-[13px] text-muted-foreground">No open violations.</p>
+          <p className="py-4 text-center text-meta text-muted-foreground">No open violations.</p>
         ) : (
-          <div className="space-y-2">
+          <div className="divide-y divide-border">
             {scopedOpen.map((v) => {
               // ONE question, asked of the module both surfaces share: what may
               // this case be offered? A case under appeal answers
@@ -495,18 +461,18 @@ function ViolationsPanel({ buildingId }: { buildingId: string }) {
               const controls = controlsForCase(v.stage, v.openDispute !== null)
               const next = controls.kind === "ladder" ? controls.next : null
               return (
-                <div key={v.id} className="rounded-lg card-raised p-3">
+                <div key={v.id} className="py-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-[13.5px] font-semibold capitalize text-foreground">{v.type}</p>
-                      <p className="text-[12px] text-muted-foreground">
+                      <p className="text-body font-semibold text-foreground first-letter:uppercase">{v.type}</p>
+                      <p className="text-meta text-muted-foreground">
                         Unit {v.unit} · {v.resident} · {v.date}
                       </p>
                     </div>
                     <Badge variant="warning">{v.stageLabel}</Badge>
                   </div>
                   {v.amount > 0 && (
-                    <p className="mt-1 text-[12px] font-medium text-foreground">
+                    <p className="mt-1 text-meta text-foreground">
                       {/*
                         `!paid` is not "unpaid": `fine_status` has seven labels
                         and a waived fine satisfies neither. `outstanding` is
@@ -533,19 +499,19 @@ function ViolationsPanel({ buildingId }: { buildingId: string }) {
                     said.
                   */}
                   {v.openDispute && (
-                    <div className="mt-2 rounded-lg border border-border bg-warning-soft p-2.5">
-                      <p className="text-[11px] font-semibold text-foreground">
+                    <div className="mt-3 rounded-md border border-border p-4">
+                      <p className="text-meta font-semibold text-foreground">
                         {`Appeal against the ${STAGE_LABEL[v.openDispute.stage].toLowerCase()} stage, filed ${shortDate(
                           v.openDispute.filedAt,
                           "an unknown date",
                         )}`}
                       </p>
-                      <p className="mt-1 whitespace-pre-wrap text-[12px] leading-relaxed text-foreground">
+                      <p className="mt-1 whitespace-pre-wrap text-meta text-foreground">
                         {v.openDispute.reason}
                       </p>
                     </div>
                   )}
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  <div className="mt-3 flex flex-wrap gap-2">
                     {controls.kind === "decide-appeal" ? (
                       <>
                         <Button
@@ -554,7 +520,7 @@ function ViolationsPanel({ buildingId }: { buildingId: string }) {
                           onClick={() => setClosing({ id: v.id, act: "upheld" })}
                           disabled={busy === v.id}
                         >
-                          <Gavel className="text-warning" /> Uphold
+                          Uphold
                         </Button>
                         <Button
                           variant="secondary"
@@ -562,14 +528,13 @@ function ViolationsPanel({ buildingId }: { buildingId: string }) {
                           onClick={() => setClosing({ id: v.id, act: "overturned" })}
                           disabled={busy === v.id}
                         >
-                          <ShieldCheck className="text-success" /> Overturn
+                          Overturn
                         </Button>
                       </>
                     ) : (
                       <>
                         {next && (
                           <Button size="sm" onClick={() => startAdvance(v.id, v.stage)} loading={busy === v.id}>
-                            {busy !== v.id && <ArrowRight />}
                             Advance to {STAGE_LABEL[next]}
                           </Button>
                         )}
@@ -580,21 +545,21 @@ function ViolationsPanel({ buildingId }: { buildingId: string }) {
                             onClick={() => setClosing({ id: v.id, act: "resolve" })}
                             disabled={busy === v.id}
                           >
-                            <ShieldCheck className="text-success" /> Resolve
+                            Resolve
                           </Button>
                         )}
                       </>
                     )}
                   </div>
                   {asking === v.id && next && isFineStage(next) && (
-                    <div className="mt-2 rounded-lg border border-border bg-warning-soft p-2.5">
-                      <p className="text-[11.5px] leading-relaxed text-foreground">
+                    <div className="mt-3 rounded-md border border-border p-4">
+                      <p className="text-meta text-foreground">
                         {bylawCentsFor(v.stage) === null
                           ? `This building has no fine schedule in its bylaws, so there is no amount to apply. Enter what this ${STAGE_LABEL[next].toLowerCase()} should be, and what it is based on.`
                           : `This issues a ${STAGE_LABEL[next].toLowerCase()} at the amount the bylaws set, and tells the resident. Change the amount only with a note saying why.`}
                       </p>
-                      <div className="mt-2 flex flex-wrap items-end gap-1.5">
-                        <label className="flex flex-col gap-0.5 text-[11px] font-semibold text-muted-foreground">
+                      <div className="mt-4 flex flex-wrap items-end gap-3">
+                        <label className="flex flex-col gap-1.5 text-meta font-semibold text-foreground">
                           Amount
                           <input
                             type="text"
@@ -602,33 +567,33 @@ function ViolationsPanel({ buildingId }: { buildingId: string }) {
                             value={amount}
                             placeholder="0.00"
                             onChange={(e) => setAmount(e.target.value)}
-                            className="w-28 rounded-lg border border-border bg-background px-2 py-1.5 text-[12.5px] font-normal text-foreground focus:border-primary focus:outline-none"
+                            className="w-28 rounded-md border border-input bg-card px-3.5 py-2.5 text-body font-normal text-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
                           />
                         </label>
-                        <label className="flex flex-col gap-0.5 text-[11px] font-semibold text-muted-foreground">
+                        <label className="flex flex-col gap-1.5 text-meta font-semibold text-foreground">
                           Due by
                           <input
                             type="date"
                             value={dueOn}
                             onChange={(e) => setDueOn(e.target.value)}
-                            className="rounded-lg border border-border bg-background px-2 py-1.5 text-[12.5px] font-normal text-foreground focus:border-primary focus:outline-none"
+                            className="rounded-md border border-input bg-card px-3.5 py-2.5 text-body font-normal text-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
                           />
                         </label>
                       </div>
-                      <label className="mt-2 flex flex-col gap-0.5 text-[11px] font-semibold text-muted-foreground">
+                      <label className="mt-4 flex flex-col gap-1.5 text-meta font-semibold text-foreground">
                         Note (the resident reads this)
                         <textarea
                           value={fineNote}
                           onChange={(e) => setFineNote(e.target.value)}
                           rows={2}
                           maxLength={2000}
-                          className="w-full rounded-lg border border-border bg-background px-2 py-1.5 text-[12.5px] font-normal text-foreground focus:border-primary focus:outline-none"
+                          className="w-full rounded-md border border-input bg-card px-3.5 py-2.5 text-body font-normal text-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
                         />
                       </label>
                       {fineError && (
-                        <ErrorText className="mt-1.5 text-[12px] font-medium">{fineError}</ErrorText>
+                        <ErrorText className="mt-1.5 text-caption font-medium">{fineError}</ErrorText>
                       )}
-                      <div className="mt-2 flex items-center gap-1.5">
+                      <div className="mt-4 flex items-center gap-2">
                         <Button variant="danger" size="sm" onClick={() => void issue(v.id, v.stage)} loading={busy === v.id}>
                           Issue {STAGE_LABEL[next].toLowerCase()}
                         </Button>
@@ -680,25 +645,25 @@ function ViolationsPanel({ buildingId }: { buildingId: string }) {
       {scopedResolved.length > 0 && (
         // "Closed", not "Resolved": dismissed cases are listed here too.
         <SectionCard title={`Closed (${scopedResolved.length})`}>
-          <div className="space-y-1.5">
+          <div className="divide-y divide-border">
             {scopedResolved.map((v) => {
               // Named by the stage. The manager's reason is free text since
               // 3.2, so it wraps under the row (two lines, full text on hover)
               // instead of sitting in a no-wrap span that ran off a phone.
               const { label, tone } = closedCaseLabel(v.stage)
               return (
-                <div key={v.id} className="rounded-lg bg-muted px-3 py-2">
+                <div key={v.id} className="py-4">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="min-w-0 truncate text-[12.5px] capitalize text-foreground">
+                    <span className="min-w-0 truncate text-body text-foreground first-letter:uppercase">
                       {v.type} · Unit {v.unit}
                     </span>
-                    <span className="flex-shrink-0 text-[11.5px] text-muted-foreground">
-                      <Badge variant={tone === "good" ? "success" : "neutral"}>{label}</Badge>
+                    <span className="flex-shrink-0 text-meta text-muted-foreground">
+                      <Badge variant={tone === "good" ? "success" : "idle"}>{label}</Badge>
                       {v.resolved ? ` · ${v.resolved}` : ""}
                     </span>
                   </div>
                   {v.outcome && (
-                    <p title={v.outcome} className="mt-0.5 line-clamp-2 text-[11.5px] text-muted-foreground">
+                    <p title={v.outcome} className="mt-0.5 line-clamp-2 text-meta text-muted-foreground">
                       {v.outcome}
                     </p>
                   )}
@@ -765,27 +730,27 @@ function EmergencyPanel({ buildingId }: { buildingId: string }) {
       title="Emergency access links"
       action={
         <Button size="sm" onClick={issue} loading={busy}>
-          {!busy && <Plus />} Issue 4h link
+          Issue 4h link
         </Button>
       }
     >
-      <p className="mb-3 text-[12.5px] text-muted-foreground">
+      <p className="mb-3 text-meta text-muted-foreground">
         Time-boxed links let fire/emergency crews see the building&apos;s pet roster without an account.
       </p>
       {isLoading ? (
         <Spinner />
       ) : tokens.length === 0 ? (
-        <p className="py-4 text-center text-[13px] text-muted-foreground">No links issued yet.</p>
+        <p className="py-4 text-center text-meta text-muted-foreground">No links issued yet.</p>
       ) : (
-        <div className="space-y-2">
+        <div className="divide-y divide-border">
           {tokens.map((t) => (
-            <div key={t.id} className="flex items-center gap-3 rounded-lg card-raised p-3">
+            <div key={t.id} className="flex items-center gap-3 py-4">
               <span
                 className={`h-2 w-2 flex-shrink-0 rounded-full ${t.isActive ? "bg-success" : "bg-muted-foreground"}`}
               />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-mono text-[12px] text-foreground">/emergency/{t.token.slice(0, 12)}…</p>
-                <p className="text-[11.5px] text-muted-foreground">
+                <p className="truncate font-mono text-meta text-foreground">/emergency/{t.token.slice(0, 12)}…</p>
+                <p className="text-meta text-muted-foreground">
                   {t.isActive ? "Active · " : t.revoked ? "Revoked · " : "Expired · "}
                   expires {new Date(t.expiresAt).toLocaleString()}
                 </p>
@@ -796,7 +761,7 @@ function EmergencyPanel({ buildingId }: { buildingId: string }) {
                     <Copy />
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() => revoke(t.id)}>
-                    <Ban className="text-destructive" /> Revoke
+                    Revoke
                   </Button>
                 </>
               )}

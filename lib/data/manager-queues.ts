@@ -21,6 +21,7 @@ import { useCallback, useEffect, useState } from "react"
  */
 import { daysUntil, localDayKey, parseDbDate, shortDay } from "@/lib/dates"
 import { getSupabaseBrowserClient } from "@/lib/supabase/client"
+import { isStoragePath, petFileSignedUrls } from "@/lib/supabase/storage"
 import type {
   Registration,
   DocumentReviewItem,
@@ -99,7 +100,7 @@ export function useRegistrationsLive(): Result<Registration[]> {
     const { data: rows, error: err } = await supabase
       .from("pets")
       .select(
-        `id, building_id, name, species, breed, dob, weight_grams, created_at, registration_status,
+        `id, building_id, name, species, breed, dob, weight_grams, created_at, registration_status, image_url,
          owner:profiles!pets_owner_id_fkey ( full_name ),
          unit:units ( unit_number ),
          pet_documents ( kind ),
@@ -144,6 +145,7 @@ export function useRegistrationsLive(): Result<Registration[]> {
       dob: string | null
       weight_grams: number | null
       created_at: string
+      image_url: string | null
       owner: { full_name: string | null } | { full_name: string | null }[] | null
       unit: { unit_number: string } | { unit_number: string }[] | null
       pet_documents: { kind: string }[] | null
@@ -151,8 +153,13 @@ export function useRegistrationsLive(): Result<Registration[]> {
     }
     const first = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? (v[0] ?? null) : v)
 
+    // Photos are storage paths, not URLs. Sign them so the avatars resolve.
+    const petRows = (rows ?? []) as unknown as Row[]
+    const paths = petRows.map((r) => r.image_url).filter((p): p is string => !!p && isStoragePath(p))
+    const signed = paths.length > 0 ? await petFileSignedUrls(paths) : {}
+
     setData(
-      ((rows ?? []) as unknown as Row[]).map((r) => {
+      petRows.map((r) => {
         const docs = r.pet_documents ?? []
         const vax = r.pet_vaccinations ?? []
         const hasVax = vax.some((v) => v.status === "current")
@@ -172,6 +179,7 @@ export function useRegistrationsLive(): Result<Registration[]> {
           resident: first(r.owner)?.full_name ?? "Unknown",
           species: r.species as Species,
           name: r.name,
+          photo: r.image_url ? (signed[r.image_url] ?? (isStoragePath(r.image_url) ? null : r.image_url)) : null,
           breed: r.breed ?? "—",
           weight: r.weight_grams ? `${(r.weight_grams / 1000).toFixed(1)} kg` : "—",
           age: ageFrom(r.dob),

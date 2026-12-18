@@ -1,6 +1,14 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { PortalShell } from "@/components/portal-shell"
+import { AUTH_LABEL, AuthHeader, AuthShell } from "@/components/auth/auth-shell"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { NativeSelect } from "@/components/ui/select"
+import { ChoiceChip } from "@/components/ui/choice-chip"
+import { ToggleRow } from "@/components/ui/toggle-row"
+import { StatTile } from "@/components/ui/stat-tile"
 import { PasswordField } from "@/components/ui/password-field"
 import { AuthProvider, useAuth } from "@/lib/auth-context"
 import { PersonaSwitcher } from "@/components/persona-switcher"
@@ -58,30 +66,21 @@ import { MunicipalitiesTab } from "@/components/admin/municipalities-tab"
 import { ActivityTab } from "@/components/admin/activity-tab"
 import { parseAdminTab, type AdminTabId } from "@/lib/admin-tab"
 import {
-  ShieldCheck,
   Building2,
-  Plus,
-  Mail,
   Loader2,
-  LogOut,
   Store,
   BadgeCheck,
   ChevronDown,
   Lock,
   Users,
-  Ban,
-  RotateCcw,
   MapPin,
   Trash2,
   AlertTriangle,
   Landmark,
   ScrollText,
-  Archive,
-  ArchiveRestore,
   LayoutDashboard,
   UserRound,
   Search,
-  ShieldOff,
 } from "lucide-react"
 import { municipalTypeLabel } from "@/lib/data/municipal"
 import { adminConfirmationMatches, personaLabels, type AdminUser } from "@/lib/data/admin-users"
@@ -111,8 +110,8 @@ function Gate() {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background px-6 text-center">
         <Lock className="h-10 w-10 text-muted-foreground" />
-        <p className="text-[16px] font-semibold text-foreground">Not authorized</p>
-        <p className="max-w-xs text-[13px] text-muted-foreground">This account doesn&apos;t have super-admin access.</p>
+        <p className="text-body font-semibold text-foreground">Not authorized</p>
+        <p className="max-w-xs text-meta text-muted-foreground">This account doesn&apos;t have super-admin access.</p>
         <Button variant="secondary" onClick={() => signOut()} className="mt-2">
           Sign out
         </Button>
@@ -142,43 +141,35 @@ function AdminLogin() {
   }
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-background px-6 py-10">
-      <div className="w-full max-w-sm sm:max-w-md">
-        <div className="mb-6 flex flex-col items-center text-center sm:mb-8">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary shadow-card sm:h-16 sm:w-16">
-            <ShieldCheck className="h-7 w-7 text-primary-foreground sm:h-8 sm:w-8" />
-          </div>
-          <h1 className="mt-4 text-[22px] font-semibold text-foreground sm:text-[26px]">Pet10x Admin</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground sm:text-[14px]">Super-admin access only</p>
-        </div>
-        <div className="rounded-2xl card-raised p-5 shadow-float sm:p-7">
-        {/* A real form: Enter submits from either field and password managers
-            recognise the pair. Labels are sr-only; the placeholders show. */}
+    <AuthShell>
+      <AuthHeader title="Pet10x Admin" sub="Super-admin access only" />
         <form
           noValidate
           onSubmit={(e) => {
             e.preventDefault()
             void submit()
           }}
-          className="flex flex-col gap-3"
+          className="flex flex-col gap-5"
         >
-          <label htmlFor="admin-email" className="sr-only">
+          <div>
+<label htmlFor="admin-email" className={AUTH_LABEL}>
             Email
           </label>
-          <input
+<Input
             id="admin-email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email"
             autoComplete="email"
             autoCapitalize="none"
-            className="w-full rounded-xl border border-border bg-background px-4 py-3 text-[15px] text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
           />
-          <label htmlFor="admin-password" className="sr-only">
+</div>
+          <div>
+<label htmlFor="admin-password" className={AUTH_LABEL}>
             Password
           </label>
-          <PasswordField id="admin-password" value={password} onChange={setPassword} autoComplete="current-password" />
+<PasswordField id="admin-password" value={password} onChange={setPassword} autoComplete="current-password" />
+</div>
           {error && (
             <ErrorText className="text-meta">{error}</ErrorText>
           )}
@@ -186,9 +177,7 @@ function AdminLogin() {
             Sign in
           </Button>
         </form>
-        </div>
-      </div>
-    </div>
+    </AuthShell>
   )
 }
 
@@ -222,40 +211,21 @@ function Portal() {
   }
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
-      <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5 text-primary" />
-          <span className="text-[15px] font-semibold">Pet10x Admin</span>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="hidden text-[12px] text-muted-foreground sm:block">{user?.email}</span>
-          {/* The console is its own shell, so without this an admin who is
-              also a resident has no route back to their own pets. */}
-          <PersonaSwitcher compact />
-          <Button variant="secondary" size="sm" onClick={() => signOut()}>
-            <LogOut className="text-destructive" /> Sign out
-          </Button>
-        </div>
-      </header>
-
-      <div className="mx-auto max-w-3xl px-5 py-6">
-        <div className="mb-6 flex gap-1 overflow-x-auto rounded-xl bg-muted p-1">
-          {ADMIN_TABS.map((t) => {
-            const Icon = t.icon
-            return (
-              <button
-                key={t.id}
-                onClick={() => pickTab(t.id)}
-                className={`flex flex-1 flex-shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-[14px] font-semibold transition-colors ${
-                  tab === t.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
-                }`}
-              >
-                <Icon className="h-4 w-4" /> {t.label}
-              </button>
-            )
-          })}
-        </div>
+    <PortalShell
+      area="Admin"
+      items={[...ADMIN_TABS]}
+      phoneTabs={["overview", "users", "buildings", "businesses"]}
+      active={tab}
+      onSelect={(id) => pickTab(id as AdminTab)}
+      user={{ name: user?.name ?? "Pet10x Admin", detail: user?.email, avatar: user?.avatar }}
+      onSignOut={() => void signOut()}
+      // The console is its own shell, so without this an admin who is also a
+      // resident has no route back to their own pets.
+      navFooter={<PersonaSwitcher className="mb-3 w-full" />}
+      more={() => <PersonaSwitcher className="w-full" />}
+      title={ADMIN_TABS.find((t) => t.id === tab)?.label}
+      subtitle={tab === "overview" ? "Pet10x Admin" : undefined}
+    >
         {tab === "overview" ? (
           <Overview />
         ) : tab === "users" ? (
@@ -273,8 +243,7 @@ function Portal() {
         ) : (
           <ActivityTab />
         )}
-      </div>
-    </div>
+    </PortalShell>
   )
 }
 
@@ -315,12 +284,12 @@ function Buildings() {
 
   return (
     <div>
-      <Button variant="secondary" onClick={() => setCreating((v) => !v)} className="mb-4 w-full border-dashed">
-        <Plus /> {creating ? "Close" : "Create building"}
+      <Button variant={creating ? "secondary" : "primary"} onClick={() => setCreating((v) => !v)} className="mb-6">
+        {creating ? "Close" : "Create building"}
       </Button>
 
       {creating && (
-        <div className="mb-5 flex flex-col gap-2.5 rounded-xl card-raised p-4">
+        <div className="mb-8 flex max-w-2xl flex-col gap-4 rounded-lg border border-border bg-card p-4 sm:p-6">
           <AdminInput placeholder="Building name" value={form.name} onChange={(v) => setForm((p) => ({ ...p, name: v }))} />
           <AdminInput
             placeholder="Building code (e.g. MCR2026)"
@@ -328,15 +297,19 @@ function Buildings() {
             onChange={(v) => setForm((p) => ({ ...p, code: v.toUpperCase() }))}
           />
           <AdminInput placeholder="Address" value={form.address} onChange={(v) => setForm((p) => ({ ...p, address: v }))} />
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-4">
             <AdminInput placeholder="City" value={form.city} onChange={(v) => setForm((p) => ({ ...p, city: v }))} />
             <AdminInput placeholder="Region (e.g. BC)" value={form.region} onChange={(v) => setForm((p) => ({ ...p, region: v }))} />
           </div>
-          <p className="mt-1 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">Pet rules</p>
-          {RULE_TOGGLES.map((r) => (
-            <Toggle key={r.key} label={r.label} on={!!rules[r.key]} onToggle={() => setRules((p) => ({ ...p, [r.key]: !p[r.key] }))} />
-          ))}
-          <Button onClick={create} loading={saving} className="mt-2">
+          <div>
+            <p className="mt-2 font-headline text-title font-semibold text-foreground">Pet rules</p>
+            <div className="divide-y divide-border">
+              {RULE_TOGGLES.map((r) => (
+                <ToggleRow key={r.key} label={r.label} checked={!!rules[r.key]} onChange={() => setRules((p) => ({ ...p, [r.key]: !p[r.key] }))} />
+              ))}
+            </div>
+          </div>
+          <Button onClick={create} loading={saving} className="sm:self-start">
             Create building
           </Button>
         </div>
@@ -349,9 +322,9 @@ function Buildings() {
       ) : error ? (
         <LoadError message={error} onRetry={refetch} />
       ) : buildings.length === 0 ? (
-        <p className="py-8 text-center text-[14px] text-muted-foreground">No buildings yet.</p>
+        <p className="py-8 text-center text-meta text-muted-foreground">No buildings yet.</p>
       ) : (
-        <div className="flex flex-col gap-2.5">
+        <div className="divide-y divide-border rounded-lg border border-border bg-card">
           {buildings.map((b) => (
             <BuildingCard key={b.id} building={b} municipalities={municipalities} onChange={refetch} />
           ))}
@@ -471,36 +444,33 @@ function BuildingCard({
   }
 
   return (
-    <div className="rounded-xl card-raised">
-      <button onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-3 p-3.5 text-left">
-        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-primary-soft">
-          <Building2 className="h-5 w-5 text-primary" />
-        </div>
+    <div>
+      <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-4 text-left sm:px-5">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 truncate text-[15px] font-semibold">
+          <p className="flex items-center gap-2 truncate text-body font-semibold">
             <span className="truncate">{building.name}</span>
             {building.archivedAt && (
               <Badge className="flex-shrink-0">Archived</Badge>
             )}
           </p>
-          <p className="text-[12px] text-muted-foreground">
+          <p className="text-meta text-muted-foreground">
             {building.code}
             {building.city ? ` · ${building.city}` : ""}
             {building.region ? `, ${building.region}` : ""}
           </p>
         </div>
-        <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`h-5 w-5 flex-shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <div className="border-t border-border p-3.5">
-          <div className="mb-2 flex items-center justify-between">
-            <p className="text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">Building details</p>
+        <div className="max-w-2xl px-4 pb-6 sm:px-5">
+          <div className="mb-1 flex items-center justify-between border-t border-border pt-4">
+            <p className="text-body font-semibold text-foreground">Building details</p>
             <Button variant="quiet" size="sm" onClick={() => setEditing((v) => !v)}>
               {editing ? "Cancel" : "Edit"}
             </Button>
           </div>
           {editing ? (
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-4">
               <AdminInput placeholder="Building name" value={details.name} onChange={(v) => setDetails((p) => ({ ...p, name: v }))} />
               <AdminInput
                 placeholder="Building code"
@@ -508,18 +478,17 @@ function BuildingCard({
                 onChange={(v) => setDetails((p) => ({ ...p, code: v.toUpperCase() }))}
               />
               <AdminInput placeholder="Address" value={details.address} onChange={(v) => setDetails((p) => ({ ...p, address: v }))} />
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-4">
                 <AdminInput placeholder="City" value={details.city} onChange={(v) => setDetails((p) => ({ ...p, city: v }))} />
                 <AdminInput placeholder="Region" value={details.region} onChange={(v) => setDetails((p) => ({ ...p, region: v }))} />
               </div>
               {/* Decides which city's report summary its managers see. Only an
                   admin can set it — a manager who could would read any city's. */}
-              <label className="flex flex-col gap-1 text-[12px] font-semibold text-muted-foreground">
+              <label className="flex flex-col gap-1.5 text-meta font-semibold text-foreground">
                 Municipality (for city reports)
-                <select
+                <NativeSelect
                   value={details.municipalityId}
                   onChange={(e) => setDetails((p) => ({ ...p, municipalityId: e.target.value }))}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-[14px] font-normal text-foreground focus:border-primary focus:outline-none"
                 >
                   <option value="">Not set — managers see no city reports</option>
                   {municipalities.map((m) => (
@@ -528,14 +497,14 @@ function BuildingCard({
                       {m.region ? `, ${m.region}` : ""}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </label>
               <Button size="sm" onClick={saveDetails} disabled={busy} className="mt-1">
                 Save details
               </Button>
             </div>
           ) : (
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-meta text-muted-foreground">
               {building.address || "No address"}
               {building.city ? ` · ${building.city}` : ""}
               {building.region ? `, ${building.region}` : ""}
@@ -543,22 +512,24 @@ function BuildingCard({
             </p>
           )}
 
-          <p className="mb-2 mt-4 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">Invite a manager</p>
-          <div className="flex flex-col gap-2">
+          <p className="mb-3 mt-6 border-t border-border pt-6 text-body font-semibold text-foreground">Invite a manager</p>
+          <div className="flex flex-col gap-4">
             <AdminInput placeholder="Manager name (optional)" value={name} onChange={setName} />
-            <div className="flex gap-2">
-              <AdminInput placeholder="manager@email.com" value={email} onChange={setEmail} />
+            <div className="flex items-end gap-2">
+              <AdminInput label="Manager email" placeholder="manager@email.com" value={email} onChange={setEmail} />
               <Button onClick={invite} loading={busy}>
-                {!busy && <Mail />} Invite
+                Invite
               </Button>
             </div>
           </div>
-          <p className="mb-2 mt-4 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">Pet rules</p>
-          <div className="flex flex-col gap-2">
-            {RULE_TOGGLES.map((r) => (
-              <Toggle key={r.key} label={r.label} on={!!rules[r.key]} onToggle={() => setRules((p) => ({ ...p, [r.key]: !p[r.key] }))} />
-            ))}
-            <Button variant="secondary" size="sm" onClick={saveRules} disabled={busy} className="mt-1">
+          <p className="mt-6 border-t border-border pt-6 text-body font-semibold text-foreground">Pet rules</p>
+          <div>
+            <div className="divide-y divide-border">
+              {RULE_TOGGLES.map((r) => (
+                <ToggleRow key={r.key} label={r.label} checked={!!rules[r.key]} onChange={() => setRules((p) => ({ ...p, [r.key]: !p[r.key] }))} />
+              ))}
+            </div>
+            <Button variant="secondary" size="sm" onClick={saveRules} disabled={busy} className="mt-3">
               Save rules
             </Button>
           </div>
@@ -566,22 +537,19 @@ function BuildingCard({
           {/* Archive is the answer for any building with history; Delete exists
               only for one nobody has used — a used one would be refused by
               its foreign keys, and those rows are other people's records. */}
-          {summary && <p className="mt-4 text-[12.5px] text-muted-foreground">{summary}</p>}
+          <div className="mt-6 border-t border-border pt-4" />
+          {summary && <p className="text-meta text-muted-foreground">{summary}</p>}
           <Button
             variant="secondary"
             size="sm"
             onClick={() => setAsking(building.archivedAt ? "restore" : "archive")}
             disabled={busy}
-            className="mt-2 w-full"
+            className="mr-2 mt-3"
           >
             {building.archivedAt ? (
-              <>
-                <ArchiveRestore /> Restore building
-              </>
+              "Restore building"
             ) : (
-              <>
-                <Archive className="text-destructive" /> Archive building
-              </>
+              "Archive building"
             )}
           </Button>
           {(building.historyFailed || building.activityFailed) && (
@@ -591,8 +559,8 @@ function BuildingCard({
             </ErrorText>
           )}
           {!building.hasHistory && (
-            <Button variant="secondary" size="sm" onClick={() => setAsking("delete")} disabled={busy} className="mt-2 w-full">
-              <Trash2 className="text-destructive" /> Delete building
+            <Button variant="secondary" size="sm" onClick={() => setAsking("delete")} disabled={busy} className="mt-3 text-destructive">
+              Delete building
             </Button>
           )}
         </div>
@@ -675,34 +643,34 @@ function Managers() {
 
   return (
     <div>
-      <div className="mb-4 flex flex-col gap-2 rounded-xl card-raised p-3.5 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
-          <MapPin className="h-3.5 w-3.5" /> Filter by location
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="text-meta font-semibold text-foreground">
+          Filter by location
         </div>
-        <select
+        <NativeSelect
           value={city}
           onChange={(e) => setCity(e.target.value)}
-          className="rounded-lg border border-border bg-muted px-3 py-1.5 text-[13px] text-foreground focus:border-primary focus:outline-none"
+          className="sm:w-48"
         >
           <option value="">All cities</option>
           {cityOptions.map((c) => (
-            <option key={c} value={c} className="bg-popover">
+            <option key={c} value={c}>
               {c}
             </option>
           ))}
-        </select>
-        <select
+        </NativeSelect>
+        <NativeSelect
           value={region}
           onChange={(e) => setRegion(e.target.value)}
-          className="rounded-lg border border-border bg-muted px-3 py-1.5 text-[13px] text-foreground focus:border-primary focus:outline-none"
+          className="sm:w-48"
         >
           <option value="">All regions</option>
           {regionOptions.map((r) => (
-            <option key={r} value={r} className="bg-popover">
+            <option key={r} value={r}>
               {r}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         {(city || region) && (
           <Button
             variant="quiet"
@@ -724,23 +692,16 @@ function Managers() {
       ) : error ? (
         <LoadError message={error} onRetry={refetch} />
       ) : managers.length === 0 ? (
-        <p className="py-8 text-center text-[14px] text-muted-foreground">
+        <p className="py-8 text-center text-meta text-muted-foreground">
           {allManagers.length === 0 ? "No managers yet — invite one from a building." : "No managers match this filter."}
         </p>
       ) : (
-        <div className="flex flex-col gap-2.5">
+        <div className="divide-y divide-border rounded-lg border border-border bg-card">
           {managers.map((m) => (
-            <div key={m.linkId} className="flex items-center gap-3 rounded-xl card-raised p-3.5">
-              <div
-                className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${
-                  m.isSuspended ? "bg-destructive-soft" : "bg-primary-soft"
-                }`}
-              >
-                <Users className={`h-5 w-5 ${m.isSuspended ? "text-destructive" : "text-primary"}`} />
-              </div>
+            <div key={m.linkId} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-5">
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <p className="truncate text-[15px] font-semibold">{m.name}</p>
+                <div className="flex flex-wrap items-center gap-x-2">
+                  <p className="truncate text-body font-semibold">{m.name}</p>
                   {m.isPrimary && (
                     <Badge>Primary</Badge>
                   )}
@@ -748,8 +709,8 @@ function Managers() {
                     <Badge variant="danger">Suspended</Badge>
                   )}
                 </div>
-                <p className="truncate text-[12px] text-muted-foreground">{m.email}</p>
-                <p className="truncate text-[12px] text-muted-foreground">
+                <p className="truncate text-meta text-muted-foreground">{m.email}</p>
+                <p className="truncate text-meta text-muted-foreground">
                   {m.building.name} · {m.building.code}
                   {m.building.city ? ` · ${m.building.city}` : ""}
                   {m.building.region ? `, ${m.building.region}` : ""}
@@ -766,7 +727,6 @@ function Managers() {
                   }}
                   loading={busy === m.linkId}
                 >
-                  {busy !== m.linkId && (m.isSuspended ? <RotateCcw /> : <Ban className="text-destructive" />)}
                   {m.isSuspended ? "Unsuspend" : "Suspend"}
                 </Button>
                 <Button
@@ -919,34 +879,30 @@ function Businesses() {
       </div>
     )
   if (error) return <LoadError message={error} onRetry={refetch} />
-  if (businesses.length === 0) return <p className="py-8 text-center text-[14px] text-muted-foreground">No businesses yet.</p>
+  if (businesses.length === 0) return <p className="py-8 text-center text-meta text-muted-foreground">No businesses yet.</p>
 
   const waiting = businesses.filter((b) => awaitingReview({ tier: b.tier, openRequest: b.openRequest !== null }))
   const shown = filter === "review" ? waiting : businesses
 
   return (
-    <div className="flex flex-col gap-2.5">
-      <div className="mb-1 flex gap-1.5">
+    <div>
+      <div className="mb-6 flex flex-wrap gap-2">
         {(
           [
             ["review", `Awaiting review (${waiting.length})`],
             ["all", `All (${businesses.length})`],
           ] as const
         ).map(([id, label]) => (
-          <button
-            key={id}
-            onClick={() => setFilter(id)}
-            className={`rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors ${
-              filter === id ? "bg-foreground text-background" : "bg-muted text-muted-foreground"
-            }`}
-          >
+          <ChoiceChip key={id} selected={filter === id} onClick={() => setFilter(id)}>
             {label}
-          </button>
+          </ChoiceChip>
         ))}
       </div>
       {shown.length === 0 && (
-        <p className="py-8 text-center text-[14px] text-muted-foreground">Nothing is waiting for review.</p>
+        <p className="py-8 text-center text-meta text-muted-foreground">Nothing is waiting for review.</p>
       )}
+      {shown.length > 0 && (
+      <div className="divide-y divide-border rounded-lg border border-border bg-card">
       {shown.map((b) => (
         <BusinessCard
           key={b.id}
@@ -958,6 +914,8 @@ function Businesses() {
           onRemove={() => startDelete(b)}
         />
       ))}
+      </div>
+      )}
       {deleting && (
         <ConfirmDialog
           open
@@ -1070,36 +1028,33 @@ function BusinessCard({
   const hasLicence = Boolean(req?.licenceNumber?.trim())
 
   return (
-    <div className="rounded-xl card-raised p-3.5">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-primary-soft">
-          <Store className="h-5 w-5 text-primary" />
-        </div>
+    <div className="px-4 py-5 sm:px-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 truncate text-[15px] font-semibold">
+          <p className="flex items-center gap-1.5 truncate text-body font-semibold">
             {b.name}
             {b.isVerified && <BadgeCheck className="h-4 w-4 flex-shrink-0 text-success" aria-label="Verified" />}
           </p>
-          <p className="text-[12px] text-muted-foreground">{b.category}</p>
+          <p className="text-meta text-muted-foreground">{b.category}</p>
         </div>
         <div className="flex flex-shrink-0 items-center gap-1.5">
           {busy && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
           <label className="sr-only" htmlFor={`tier-${b.id}`}>
             Tier for {b.name}
           </label>
-          <select
+          <NativeSelect
             id={`tier-${b.id}`}
             value={staged}
             disabled={busy}
             onChange={(e) => setStaged(e.target.value as BusinessTier)}
-            className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-[12px] font-semibold text-foreground disabled:opacity-60"
+            className="w-36"
           >
             {BUSINESS_TIERS.map((t) => (
               <option key={t} value={t}>
                 {tierLabel(t)}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           {staged !== b.tier && (
             <Button
               size="sm"
@@ -1114,24 +1069,25 @@ function BusinessCard({
             </Button>
           )}
           <Button variant="secondary" size="sm" onClick={onRemove} disabled={busy} aria-label={`Delete ${b.name}…`}>
-            <Trash2 className="text-destructive" /> Delete…
+            Delete…
           </Button>
         </div>
       </div>
-      <p className="mt-2 text-[12px] text-muted-foreground">{tierDescription(b.tier)}</p>
+      <p className="mt-2 text-meta text-muted-foreground">{tierDescription(b.tier)}</p>
 
       {b.openRequest && (
-        <div className="mt-2.5 rounded-lg bg-warning-soft p-2.5">
-          <p className="text-[12.5px] font-semibold text-foreground">
+        <div className="mt-4 border-t border-border pt-4">
+          <p className="flex items-center gap-2 text-body font-semibold text-foreground">
+            <span aria-hidden="true" className="size-2 flex-shrink-0 rounded-full bg-warning" />
             Verification requested{" "}
             {new Date(b.openRequest.createdAt).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" })}
           </p>
           {b.openRequest.status === "needs_info" && (
-            <p className="mt-0.5 text-[12px] text-muted-foreground">
+            <p className="mt-0.5 text-meta text-muted-foreground">
               Waiting on the business. You asked: {b.openRequest.note}
             </p>
           )}
-          <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[12px]">
+          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-meta">
             <RequestFact label="Licence number" value={b.openRequest.licenceNumber} />
             <RequestFact label="Issuing body" value={b.openRequest.issuingBody} />
             <RequestFact label="Contact" value={b.openRequest.contactName} />
@@ -1141,14 +1097,13 @@ function BusinessCard({
             <RequestFact label="Owner email" value={b.owner?.email || null} empty="Not available" />
           </dl>
           {rejecting ? (
-            <div className="mt-2 flex flex-col gap-1.5">
-              <textarea
+            <div className="mt-4 flex flex-col gap-3">
+              <Textarea
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 rows={2}
                 maxLength={2000}
                 placeholder="Why not? The business sees this."
-                className="w-full rounded-lg border border-border bg-background px-2.5 py-2 text-[13px] text-foreground focus:border-primary focus:outline-none"
               />
               <div className="flex gap-1.5">
                 <Button
@@ -1170,14 +1125,14 @@ function BusinessCard({
               </div>
             </div>
           ) : (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <div className="mt-4 flex flex-wrap items-center gap-2">
               <Button
                 size="sm"
                 onClick={() => setApproving(true)}
                 disabled={busy || !hasLicence}
                 aria-describedby={hasLicence ? undefined : `need-licence-${b.id}`}
               >
-                <BadgeCheck /> Approve — verify
+                Approve — verify
               </Button>
               {b.openRequest.status !== "needs_info" && (
                 <Button variant="secondary" size="sm" onClick={() => setAsking(true)} disabled={busy}>
@@ -1190,7 +1145,7 @@ function BusinessCard({
             </div>
           )}
           {!rejecting && !hasLicence && (
-            <p id={`need-licence-${b.id}`} className="mt-1 text-[11.5px] text-muted-foreground">
+            <p id={`need-licence-${b.id}`} className="mt-1 text-meta text-muted-foreground">
               Needs a licence number
             </p>
           )}
@@ -1278,25 +1233,25 @@ function MunicipalReports() {
       </div>
     )
   if (error) return <LoadError message={error} onRetry={refetch} />
-  if (reports.length === 0) return <p className="py-8 text-center text-[14px] text-muted-foreground">No city reports yet.</p>
+  if (reports.length === 0) return <p className="py-8 text-center text-meta text-muted-foreground">No city reports yet.</p>
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="divide-y divide-border rounded-lg border border-border bg-card">
       {reports.map((r) => (
-        <div key={r.id} className="rounded-xl card-raised p-3.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[14px] font-semibold">{municipalTypeLabel(r.type)}</span>
-            <span className="text-[12px] text-muted-foreground">
+        <div key={r.id} className="px-4 py-4 sm:px-5">
+          <div className="flex flex-wrap items-center gap-x-3">
+            <span className="text-body font-semibold text-foreground">{municipalTypeLabel(r.type)}</span>
+            <span className="text-meta text-muted-foreground">
               {new Date(r.createdAt).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" })}
               {r.municipality ? ` · ${r.municipality}` : " · No city matched"}
               {r.reference ? ` · ${r.reference}` : ""}
             </span>
             <Badge className="ml-auto capitalize">{r.status}</Badge>
           </div>
-          <p className="mt-1.5 line-clamp-3 text-[13px] text-foreground">{r.description}</p>
-          {r.location && <p className="mt-1 text-[12px] text-muted-foreground">{r.location}</p>}
+          <p className="mt-1.5 line-clamp-3 text-meta text-foreground">{r.description}</p>
+          {r.location && <p className="mt-1 text-meta text-muted-foreground">{r.location}</p>}
           {r.status !== "closed" && (
-            <div className="mt-2.5 flex gap-1.5">
+            <div className="mt-3 flex gap-2">
               {r.status === "submitted" && (
                 <Button variant="secondary" size="sm" onClick={() => move(r.id, "acknowledged")} disabled={busy === r.id}>
                   Acknowledge
@@ -1342,13 +1297,9 @@ function Overview() {
     { label: "AI conversations", value: stats.aiConversations30d, sub: "started, last 30 days" },
   ]
   return (
-    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border lg:grid-cols-4">
       {tiles.map((t) => (
-        <div key={t.label} className="rounded-xl card-raised p-3.5">
-          <p className="text-[12px] font-semibold text-muted-foreground">{t.label}</p>
-          <p className="mt-1 text-[24px] font-bold tabular-nums text-foreground">{t.value.toLocaleString("en-CA")}</p>
-          {t.sub && <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{t.sub}</p>}
-        </div>
+        <StatTile key={t.label} label={t.label} value={t.value.toLocaleString("en-CA")} hint={t.sub} />
       ))}
     </div>
   )
@@ -1376,8 +1327,8 @@ function UsersTab() {
 
   return (
     <div>
-      <div className="mb-4 flex items-center gap-2 rounded-xl border border-border bg-background px-3.5 py-2.5 focus-within:border-primary">
-        <Search className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+      <div className="mb-6 flex h-12 items-center gap-3 rounded-full border border-input bg-card px-4 focus-within:border-foreground">
+        <Search className="h-5 w-5 flex-shrink-0 text-foreground" />
         <input
           type="search"
           value={typed}
@@ -1385,7 +1336,7 @@ function UsersTab() {
           placeholder="Search by name or email"
           autoCapitalize="none"
           aria-label="Search users by name or email"
-          className="w-full min-w-0 bg-transparent text-[14px] text-foreground placeholder:text-muted-foreground focus:outline-none"
+          className="w-full min-w-0 bg-transparent text-body text-foreground placeholder:text-muted-foreground focus:outline-none"
         />
       </div>
 
@@ -1396,16 +1347,16 @@ function UsersTab() {
       ) : error ? (
         <LoadError message={error} onRetry={refetch} />
       ) : users.length === 0 ? (
-        <p className="py-8 text-center text-[14px] text-muted-foreground">
+        <p className="py-8 text-center text-meta text-muted-foreground">
           {query.trim() ? `No account matches “${query.trim()}”.` : "No accounts yet."}
         </p>
       ) : (
         <>
-          <p className="mb-2 text-[12px] text-muted-foreground">
+          <p className="mb-2 text-meta text-muted-foreground">
             {total.toLocaleString("en-CA")} account{total === 1 ? "" : "s"}
             {query.trim() ? ` matching “${query.trim()}”` : ""}
           </p>
-          <div className="flex flex-col gap-2.5">
+          <div className="divide-y divide-border rounded-lg border border-border bg-card">
             {users.map((u) => (
               <UserCard key={u.id} user={u} isMe={u.id === me?.id} onChange={refetch} />
             ))}
@@ -1415,7 +1366,7 @@ function UsersTab() {
               <Button variant="secondary" size="sm" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0}>
                 Previous
               </Button>
-              <span className="text-[12px] text-muted-foreground">
+              <span className="text-meta text-muted-foreground">
                 Page {page + 1} of {pages}
               </span>
               <Button
@@ -1464,15 +1415,15 @@ function UserCard({ user, isMe, onChange }: { user: AdminUser; isMe: boolean; on
   }
 
   return (
-    <div className="rounded-xl card-raised p-3.5">
+    <div className="px-4 py-4 sm:px-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-[14px] font-semibold text-foreground">
-            {user.name} {isMe && <span className="text-[12px] font-normal text-muted-foreground">(you)</span>}
+          <p className="truncate text-body font-semibold text-foreground">
+            {user.name} {isMe && <span className="text-caption font-normal text-muted-foreground">(you)</span>}
           </p>
-          <p className="truncate text-[12px] text-muted-foreground">{user.email || "No email"}</p>
+          <p className="truncate text-meta text-muted-foreground">{user.email || "No email"}</p>
         </div>
-        <span className="text-[11.5px] text-muted-foreground">
+        <span className="text-meta text-muted-foreground">
           Joined {new Date(user.joinedAt).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" })}
         </span>
       </div>
@@ -1491,7 +1442,7 @@ function UserCard({ user, isMe, onChange }: { user: AdminUser; isMe: boolean; on
       {/* Your own row has no buttons: the database refuses an admin suspending
           or demoting themselves, so a button for it could only fail. */}
       {!isMe && (
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
+        <div className="mt-3 flex flex-wrap gap-2 sm:-mt-9 sm:justify-end">
           <Button
             variant="secondary"
             size="sm"
@@ -1501,11 +1452,9 @@ function UserCard({ user, isMe, onChange }: { user: AdminUser; isMe: boolean; on
             }}
             disabled={busy}
           >
-            {user.isSuspended ? <RotateCcw /> : <Ban className="text-destructive" />}
             {user.isSuspended ? "Unsuspend" : "Suspend"}
           </Button>
           <Button variant="secondary" size="sm" onClick={() => setConfirming((v) => !v)} disabled={busy}>
-            {user.isSuperAdmin ? <ShieldOff className="text-destructive" /> : <ShieldCheck />}
             {user.isSuperAdmin ? "Remove admin" : "Make admin"}
           </Button>
         </div>
@@ -1522,15 +1471,15 @@ function UserCard({ user, isMe, onChange }: { user: AdminUser; isMe: boolean; on
         />
       )}
       {!isMe && confirming && (
-        <div className="mt-2.5 rounded-lg border border-border p-3">
-          <p className="text-[12px] leading-relaxed text-muted-foreground">
+        <div className="mt-4 border-t border-border pt-4">
+          <p className="text-meta text-muted-foreground">
             {user.isSuperAdmin
               ? "They lose this console and every admin power at once."
               : "An admin can read and change every building, business and account on Pet10x."}{" "}
             Type <strong className="text-foreground">{user.email || "their email"}</strong> to confirm.
           </p>
-          <div className="mt-2 flex gap-1.5">
-            <AdminInput placeholder={user.email} value={typed} onChange={setTyped} />
+          <div className="mt-3 flex gap-2">
+            <AdminInput bare placeholder={user.email} value={typed} onChange={setTyped} />
             <Button
               onClick={toggleAdmin}
               loading={busy}
@@ -1546,25 +1495,28 @@ function UserCard({ user, isMe, onChange }: { user: AdminUser; isMe: boolean; on
   )
 }
 
-function AdminInput({ placeholder, value, onChange }: { placeholder: string; value: string; onChange: (v: string) => void }) {
+function AdminInput({
+  label,
+  placeholder,
+  value,
+  onChange,
+  bare = false,
+}: {
+  /** Shown above the field; the placeholder's words when there is no other. */
+  label?: string
+  placeholder: string
+  value: string
+  onChange: (v: string) => void
+  /** No visible label: the sentence above already says what to type. */
+  bare?: boolean
+}) {
+  if (bare) {
+    return <Input aria-label={placeholder} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+  }
   return (
-    <input
-      type="text"
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
-      className="w-full min-w-0 rounded-xl border border-border bg-background px-3.5 py-2.5 text-[14px] text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
-    />
-  )
-}
-
-function Toggle({ label, on, onToggle }: { label: string; on: boolean; onToggle: () => void }) {
-  return (
-    <button onClick={onToggle} className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-left">
-      <span className="text-[13px] text-foreground">{label}</span>
-      <span className={`relative h-5 w-9 flex-shrink-0 rounded-full transition-colors ${on ? "bg-success" : "bg-border"}`}>
-        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${on ? "translate-x-4" : "translate-x-0.5"}`} />
-      </span>
-    </button>
+    <label className="block w-full min-w-0">
+      <span className={AUTH_LABEL}>{label ?? placeholder}</span>
+      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={label ? placeholder : undefined} />
+    </label>
   )
 }

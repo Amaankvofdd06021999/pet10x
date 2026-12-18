@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { UsersRound, MapPin, UserPlus, Copy, Plus, X } from "lucide-react"
+import { UsersRound, MapPin, Copy, X } from "lucide-react"
 import type { ClinicMembership, ClinicRole, ClinicStaffMember } from "@/lib/data/clinic/context"
 import {
   useClinicStaff, useClinicLocations, updateStaff, inviteStaff, capabilities,
@@ -37,14 +37,14 @@ export function ClinicTeamScreen({ clinic }: { clinic: ClinicMembership }) {
   const caps = capabilities(clinic.role, clinic.tier, clinic.isOwner)
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-8">
       <SectionCard
         title="Team"
         subtitle="Roles decide who may read shared records and who may publish them"
         actions={
           caps.manageTeam ? (
             <Button size="sm" onClick={() => setInviteOpen(true)}>
-              <UserPlus className="h-4 w-4" aria-hidden="true" /> Invite staff
+              Invite staff
             </Button>
           ) : undefined
         }
@@ -61,32 +61,32 @@ export function ClinicTeamScreen({ clinic }: { clinic: ClinicMembership }) {
         ) : staff.data.length === 0 ? (
           <EmptyState title="No team members" icon={<UsersRound className="h-5 w-5" aria-hidden="true" />} />
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="divide-y divide-border">
             {staff.data.map((s) => {
               const editable = canEditMember(s, { ownerId: clinic.ownerId, viewerId: clinic.profileId })
               const lapsed =
                 s.licenceExpiresOn !== null && new Date(s.licenceExpiresOn) < new Date()
               return (
-                <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3">
+                <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
                   <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-2 text-meta font-semibold text-foreground">
+                    <p className="flex flex-wrap items-center gap-2 text-body font-semibold text-foreground">
                       {s.name}
                       {!s.isActive && <Badge variant="neutral">Inactive</Badge>}
                       {s.isBookable && <Badge variant="brand">Bookable</Badge>}
                       {lapsed && <Badge variant="danger">Licence lapsed</Badge>}
                     </p>
-                    <p className="text-caption text-muted-foreground">
+                    <p className="text-meta text-muted-foreground">
                       {[s.email, s.title].filter(Boolean).join(" · ") || "No contact on file"}
                       {s.licenceNumber ? ` · ${s.licenceNumber}` : ""}
                       {s.licenceExpiresOn ? ` · expires ${formatDateShort(s.licenceExpiresOn)}` : ""}
                     </p>
                     {s.isBookable && s.isActive && !hours.isLoading && !hours.error && (
-                      <p className="mt-0.5 text-caption text-muted-foreground">
+                      <p className="mt-0.5 text-meta text-muted-foreground">
                         {hoursSummary(hours.data[s.id] ?? [])}
                       </p>
                     )}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {/* Your own row and the owner's are not yours to change —
                         business_staff_guard (20261010000002) refuses it — so
                         they show the role, not a picker. Owner is never offered. */}
@@ -225,15 +225,15 @@ export function ClinicTeamScreen({ clinic }: { clinic: ClinicMembership }) {
         {locations.data.length === 0 ? (
           <EmptyState title="No locations" icon={<MapPin className="h-5 w-5" aria-hidden="true" />} />
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="divide-y divide-border">
             {locations.data.map((l) => (
-              <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3">
+              <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-4">
                 <div>
-                  <p className="flex items-center gap-2 text-meta font-semibold text-foreground">
+                  <p className="flex items-center gap-2 text-body font-semibold text-foreground">
                     {l.name}
                     {l.isPrimary && <Badge variant="brand">Primary</Badge>}
                   </p>
-                  <p className="text-caption text-muted-foreground">
+                  <p className="text-meta text-muted-foreground">
                     {[l.address, l.city, l.phone].filter(Boolean).join(" · ") || "No address on file"}
                   </p>
                 </div>
@@ -433,9 +433,9 @@ function HoursModal({
           const sessions = rows.map((r, i) => ({ r, i })).filter(({ r }) => r.weekday === day)
           const next = nextSession(day, sessions.map(({ r }) => r))
           return (
-            <fieldset key={day} className="rounded-xl border border-border p-2.5">
-              <legend className="px-1 text-caption font-semibold text-foreground">{WEEKDAY_LABEL[day]}</legend>
-              {sessions.length === 0 && <p className="text-caption text-muted-foreground">Not working</p>}
+            <fieldset key={day} className="border-b border-border pb-4 last:border-b-0 last:pb-0">
+              <legend className="mb-2 text-meta font-semibold text-foreground">{WEEKDAY_LABEL[day]}</legend>
+              {sessions.length === 0 && <p className="text-meta text-muted-foreground">Not working</p>}
               <ul className="flex flex-col gap-1.5">
                 {sessions.map(({ r, i }) => (
                   <li key={i} className="flex flex-wrap items-center gap-2">
@@ -448,7 +448,7 @@ function HoursModal({
                       onChange={(e) => update(i, { start: e.target.value })}
                       className="w-32"
                     />
-                    <span className="text-caption text-muted-foreground">to</span>
+                    <span className="text-meta text-muted-foreground">to</span>
                     <label className="sr-only" htmlFor={`end-${day}-${i}`}>{WEEKDAY_LABEL[day]} end</label>
                     <Input
                       id={`end-${day}-${i}`}
@@ -479,12 +479,12 @@ function HoursModal({
                   if (next) setRows((rs) => [...rs, next])
                 }}
               >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add hours
+                Add hours
               </Button>
             </fieldset>
           )
         })}
-        {error && <ErrorText className="text-caption font-medium">{error}</ErrorText>}
+        {error && <ErrorText>{error}</ErrorText>}
       </div>
     </Modal>
   )

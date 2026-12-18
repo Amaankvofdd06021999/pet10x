@@ -102,7 +102,7 @@ export function AccommodationDocumentViewer({ document, onVerdict, onClose }: Ac
       }}
       described
       overlayClassName="flex items-end justify-center bg-black/50 sm:items-center"
-      className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-card sm:rounded-2xl"
+      className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-lg bg-card sm:rounded-lg"
     >
           <div className="flex items-start justify-between gap-3 border-b border-border p-4">
             <div className="min-w-0">
@@ -122,9 +122,9 @@ export function AccommodationDocumentViewer({ document, onVerdict, onClose }: Ac
             </Button>
           </div>
 
-          <div className="flex items-start gap-2 border-b border-border bg-primary-soft px-4 py-2.5">
-            <Lock className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-primary" />
-            <p className="text-caption leading-relaxed text-foreground break-words">
+          <div className="flex items-start gap-2 border-b border-border bg-card px-4 py-2.5">
+            <Lock className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-foreground" />
+            <p className="text-meta text-foreground break-words">
               This document is confidential. Only this building&rsquo;s managers, the resident who filed the
               request, and a Pet10x administrator can open it.
             </p>
@@ -184,7 +184,7 @@ export function AccommodationDocumentViewer({ document, onVerdict, onClose }: Ac
                   {document.reviewNote ? ` — ${document.reviewNote}` : ""}
                 </p>
               )}
-              <label htmlFor="accom-doc-note" className="mb-1 block text-caption font-semibold text-muted-foreground">
+              <label htmlFor="accom-doc-note" className="mb-1 block text-meta font-semibold text-foreground">
                 Note (the resident can read this)
               </label>
               <Textarea

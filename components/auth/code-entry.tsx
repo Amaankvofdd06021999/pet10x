@@ -57,11 +57,11 @@ export function CodeEntry({
         onKeyDown={(e) => e.key === "Enter" && onEnter()}
         placeholder="••••••"
         aria-invalid={invalid}
-        className="w-full rounded-xl border border-input bg-card py-4 text-center font-mono text-[28px] font-bold tracking-[0.4em] text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-soft"
+        className="w-full rounded-md border border-input bg-card py-4 text-center font-headline text-display font-semibold tracking-[0.4em] text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
       />
 
       <div className="mt-3 flex items-center justify-between gap-3">
-        <span className={`text-[13px] ${codeExpired ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+        <span className={`text-meta ${codeExpired ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
           {codeExpired ? "Code expired" : `Expires in ${mmss(msLeft)}`}
         </span>
         <Button

@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { AlertTriangle, ArrowLeft, Building2, KeyRound, Loader2, PawPrint, Search } from "lucide-react"
+import { ArrowLeft, Building2, Loader2, Search } from "lucide-react"
 import { AuthProvider, useAuth } from "@/lib/auth-context"
 import { searchBuildingsPublic, type PublicBuilding } from "@/lib/data/incidents"
+import { BrandLogo } from "@/components/brand-logo"
 import { Toaster } from "@/components/ui/sonner"
 import { Button } from "@/components/ui/button"
 import { ErrorText } from "@/components/ui/error-text"
@@ -35,13 +36,12 @@ function ReportContent() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
-      <header className="border-b border-border bg-card px-5 py-3.5 sm:px-8">
-        <Link href="/" className="flex items-center gap-2" aria-label="Pet10x home">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary shadow-sm">
-            <PawPrint className="h-5 w-5 text-primary-foreground" strokeWidth={2.5} />
-          </span>
-          <span className="text-[17px] font-semibold tracking-tight text-foreground">Pet10x</span>
-        </Link>
+      <header>
+        <div className="mx-auto flex h-16 w-full max-w-xl items-center px-4">
+          <Link href="/" aria-label="Pet10x home">
+            <BrandLogo className="h-9" />
+          </Link>
+        </div>
       </header>
 
       <main className="flex-1">
@@ -65,11 +65,26 @@ function ReportContent() {
             onMunicipal={() => setView("municipal")}
           />
         )}
-        {view === "municipal" && <MunicipalReport onBack={() => setView("choose")} />}
+        {view === "municipal" && (
+          <>
+            <div className="mx-auto w-full max-w-xl px-4">
+              <BackLink onClick={() => setView("choose")} />
+            </div>
+            <MunicipalReport onBack={() => setView("choose")} />
+          </>
+        )}
       </main>
 
       <Toaster />
     </div>
+  )
+}
+
+function BackLink({ onClick }: { onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="mb-2 flex min-h-11 items-center gap-2 text-body text-foreground">
+      <ArrowLeft className="h-5 w-5" /> Back
+    </button>
   )
 }
 
@@ -132,30 +147,24 @@ function BuildingSearchStep({
   }, [q])
 
   return (
-    <div className="mx-auto w-full max-w-xl px-5 py-8">
-      <button onClick={onBack} className="mb-5 flex items-center gap-1.5 text-body font-medium text-foreground">
-        <ArrowLeft className="h-4 w-4" /> Back
-      </button>
-
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-soft">
-        <Building2 className="h-7 w-7 text-primary" />
-      </div>
-      <h1 className="mt-5 text-center text-[24px] font-semibold leading-tight text-foreground">
+    <div className="mx-auto w-full max-w-xl px-4 pb-8">
+      <BackLink onClick={onBack} />
+      <h1 className="text-display text-foreground">
         Which building?
       </h1>
-      <p className="mx-auto mt-2 max-w-md text-center text-[14.5px] leading-relaxed text-muted-foreground">
+      <p className="mt-2 text-body text-muted-foreground">
         Search by building name, street address or postal code. No account needed.
       </p>
 
       <div className="mt-7">
         <label
           htmlFor="building-search"
-          className="mb-1.5 block text-[12px] font-semibold uppercase tracking-wide text-muted-foreground"
+          className="mb-1.5 block text-meta font-semibold text-foreground"
         >
           Building name or address
         </label>
         <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-muted-foreground" />
+          <Search className="absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
           <input
             id="building-search"
             type="text"
@@ -164,29 +173,27 @@ function BuildingSearchStep({
             placeholder="e.g. Maple Court, or 1450 Cambie"
             autoComplete="off"
             autoFocus
-            className="w-full rounded-xl border border-input bg-card py-3.5 pl-11 pr-11 text-[16px] text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-soft"
+            className="w-full rounded-md border border-input bg-card py-3.5 pl-11 pr-11 text-body text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
           />
           {searching && (
-            <Loader2 className="absolute right-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 animate-spin text-muted-foreground" />
+            <Loader2 className="absolute right-3.5 top-1/2 h-5 w-5 -translate-y-1/2 animate-spin text-muted-foreground" />
           )}
         </div>
       </div>
 
       {results.length > 0 && (
-        <ul className="mt-4 flex flex-col gap-2">
+        <ul className="mt-4 divide-y divide-border rounded-lg border border-border bg-card px-4">
           {results.map((b, i) => (
             <li key={`${b.name}-${i}`}>
               <button
                 onClick={() => onPick(b)}
-                className="flex w-full items-center gap-3 rounded-xl card-interactive p-3.5 text-left transition-colors hover:shadow-float"
+                className="flex w-full items-center gap-4 py-3.5 text-left"
               >
-                <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-primary-soft">
-                  <Building2 className="h-5 w-5 text-primary" />
-                </span>
+                <Building2 className="h-5 w-5 flex-shrink-0 text-foreground" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-semibold text-foreground">{b.name}</span>
+                  <span className="block truncate text-body font-semibold text-foreground">{b.name}</span>
                   {addressLine(b) && (
-                    <span className="block truncate text-[13px] text-muted-foreground">{addressLine(b)}</span>
+                    <span className="block truncate text-meta text-muted-foreground">{addressLine(b)}</span>
                   )}
                 </span>
               </button>
@@ -196,9 +203,9 @@ function BuildingSearchStep({
       )}
 
       {searched && !searching && results.length === 0 && (
-        <div className="mt-4 rounded-xl border border-dashed border-border bg-card p-4 text-center">
-          <p className="text-[14px] font-medium text-foreground">No building found</p>
-          <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+        <div className="mt-4 rounded-lg border border-border bg-card p-4 text-center">
+          <p className="text-meta font-medium text-foreground">No building found</p>
+          <p className="mt-1 text-meta text-muted-foreground">
             It may not be on Pet10x yet, or be listed under a different name. You can{" "}
             <button onClick={onMunicipal} className="font-semibold text-foreground underline underline-offset-2">
               report to your local municipality
@@ -209,7 +216,7 @@ function BuildingSearchStep({
       )}
 
       {q.trim().length < 3 && (
-        <p className="mt-5 text-center text-[12px] leading-relaxed text-muted-foreground">
+        <p className="mt-5 text-meta text-muted-foreground">
           Already have the building code?{" "}
           <button
             onClick={() => onPick({ name: "", address: null, city: null, region: null, postalCode: null })}
@@ -257,18 +264,12 @@ function BuildingCodeStep({
   }
 
   return (
-    <div className="mx-auto w-full max-w-xl px-5 py-8">
-      <button onClick={onBack} className="mb-5 flex items-center gap-1.5 text-body font-medium text-foreground">
-        <ArrowLeft className="h-4 w-4" /> Back
-      </button>
-
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-destructive-soft">
-        <AlertTriangle className="h-7 w-7 text-destructive" />
-      </div>
-      <h1 className="mt-5 text-center text-[24px] font-semibold leading-tight text-foreground">
+    <div className="mx-auto w-full max-w-xl px-4 pb-8">
+      <BackLink onClick={onBack} />
+      <h1 className="text-display text-foreground">
         Enter the building code
       </h1>
-      <p className="mx-auto mt-2 max-w-md text-center text-[14.5px] leading-relaxed text-muted-foreground">
+      <p className="mt-2 text-body text-muted-foreground">
         No account needed. Your property management shares this code — it&apos;s usually on a notice in the
         lobby or in your building&apos;s welcome pack.
       </p>
@@ -277,14 +278,12 @@ function BuildingCodeStep({
           be looking at the right building and still be stuck here — saying
           which one is the difference between "wrong code" and "wrong place". */}
       {building?.name && (
-        <div className="mt-5 flex items-center gap-3 rounded-xl card-raised p-3.5">
-          <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-primary-soft">
-            <Building2 className="h-5 w-5 text-primary" />
-          </span>
+        <div className="mt-5 flex items-center gap-3 rounded-lg card-raised p-3.5">
+          <Building2 className="h-5 w-5 flex-shrink-0 text-foreground" />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-semibold text-foreground">{building.name}</p>
+            <p className="truncate text-body font-semibold text-foreground">{building.name}</p>
             {addressLine(building) && (
-              <p className="truncate text-[13px] text-muted-foreground">{addressLine(building)}</p>
+              <p className="truncate text-meta text-muted-foreground">{addressLine(building)}</p>
             )}
           </div>
           <Button variant="quiet" size="sm" onClick={onBack} className="flex-shrink-0">
@@ -294,11 +293,10 @@ function BuildingCodeStep({
       )}
 
       <div className="mt-7">
-        <label htmlFor="report-code" className="mb-1.5 block text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <label htmlFor="report-code" className="mb-1.5 block text-meta font-semibold text-foreground">
           Building code
         </label>
         <div className="relative">
-          <KeyRound className="absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-muted-foreground" />
           <input
             id="report-code"
             type="text"
@@ -313,7 +311,7 @@ function BuildingCodeStep({
             autoComplete="off"
             maxLength={12}
             autoFocus
-            className="w-full rounded-xl border border-input bg-card py-3.5 pl-11 pr-4 font-mono text-[16px] font-semibold tracking-widest text-foreground placeholder:font-normal placeholder:tracking-normal placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-soft"
+            className="w-full rounded-md border border-input bg-card px-3.5 py-3 text-body font-semibold tracking-widest text-foreground placeholder:font-normal placeholder:tracking-normal placeholder:text-muted-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
           />
         </div>
         {error && <ErrorText className="mt-2 text-meta">{error}</ErrorText>}
@@ -323,7 +321,7 @@ function BuildingCodeStep({
         Continue
       </Button>
 
-      <p className="mt-5 text-center text-[12px] leading-relaxed text-muted-foreground">
+      <p className="mt-5 text-meta text-muted-foreground">
         Don&apos;t have the code? You can still{" "}
         {/* Goes to the municipal form, not back to the chooser — the sentence
             offers a destination, so the link should be one. */}

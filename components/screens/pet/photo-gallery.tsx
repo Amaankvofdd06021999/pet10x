@@ -48,15 +48,15 @@ export function PetPhotoGallery({ petId }: { petId: string }) {
   }
 
   return (
-    <section className="mb-5">
-      <div className="mb-2.5 flex items-center justify-between">
-        <h3 className="text-body font-semibold text-foreground">Photos</h3>
+    <section>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-title text-foreground">Photos</h2>
         <button
           onClick={() => input.current?.click()}
           disabled={busy}
-          className="flex items-center gap-1.5 text-meta font-semibold text-foreground disabled:opacity-60"
+          className="-my-2 flex min-h-11 items-center gap-1.5 text-meta font-semibold text-foreground underline underline-offset-4 disabled:opacity-60"
         >
-          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />} Add
+          {busy && <Loader2 className="h-4 w-4 animate-spin" />} Add photos
         </button>
       </div>
 
@@ -69,7 +69,7 @@ export function PetPhotoGallery({ petId }: { petId: string }) {
       ) : photos.length === 0 ? (
         <button
           onClick={() => input.current?.click()}
-          className="flex w-full flex-col items-center gap-1 rounded-2xl border border-dashed border-border bg-card px-4 py-8"
+          className="flex w-full flex-col items-center gap-1 rounded-lg border border-dashed border-border bg-card px-4 py-8"
         >
           <Camera className="h-6 w-6 text-muted-foreground" />
           <span className="text-meta font-semibold text-foreground">Add photos</span>
@@ -78,7 +78,7 @@ export function PetPhotoGallery({ petId }: { petId: string }) {
       ) : (
         <div className="grid grid-cols-3 gap-2">
           {photos.map((p, i) => (
-            <div key={p.id} className="relative aspect-square overflow-hidden rounded-xl bg-muted">
+            <div key={p.id} className="relative aspect-square overflow-hidden rounded-lg bg-muted">
               {p.url ? (
                 <Image src={p.url} alt={p.caption ?? ""} fill sizes="(max-width: 640px) 33vw, 200px" className="object-cover" unoptimized={!canOptimize(p.url)} />
               ) : (
@@ -87,16 +87,16 @@ export function PetPhotoGallery({ petId }: { petId: string }) {
                 </span>
               )}
               {i === 0 && (
-                <span className="absolute left-1 top-1 rounded-full bg-black/50 px-1.5 py-0.5 text-caption font-semibold text-white">
+                <span className="absolute left-2 top-2 rounded-full bg-card px-2 py-0.5 text-caption font-semibold text-foreground">
                   Profile
                 </span>
               )}
               <button
                 onClick={() => remove(p.id)}
                 aria-label="Remove photo"
-                className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white"
+                className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-card text-foreground"
               >
-                <Trash2 className="h-3 w-3" />
+                <Trash2 className="h-4 w-4" />
               </button>
             </div>
           ))}

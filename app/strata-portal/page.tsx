@@ -5,6 +5,9 @@ import { ErrorText } from "@/components/ui/error-text"
 import { InfoText } from "@/components/ui/info-text"
 import { useState } from "react"
 import { PasswordField } from "@/components/ui/password-field"
+import { PortalShell } from "@/components/portal-shell"
+import { AUTH_LABEL, AuthHeader, AuthShell } from "@/components/auth/auth-shell"
+import { Input } from "@/components/ui/input"
 import Link from "next/link"
 import { AuthProvider, useAuth } from "@/lib/auth-context"
 import { PersonaSwitcher } from "@/components/persona-switcher"
@@ -17,20 +20,7 @@ import { BuildingsScreen } from "@/components/screens/strata/buildings-screen"
 import { BylawsScreen } from "@/components/screens/strata/bylaws-screen"
 import { ReportsScreen } from "@/components/screens/strata/reports-screen"
 import { TeamScreen } from "@/components/screens/strata/team-screen"
-import {
-  Building2,
-  LayoutDashboard,
-  Inbox,
-  Scale,
-  BarChart3,
-  Users,
-  Loader2,
-  Lock,
-  LogOut,
-  Mail,
-  ArrowLeft,
-  Layers,
-} from "lucide-react"
+import { Building2, LayoutDashboard, Inbox, Scale, BarChart3, Users, Loader2, Lock, ArrowLeft } from "lucide-react"
 
 const TABS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -65,17 +55,17 @@ function Gate() {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background px-6 text-center">
         <Lock className="h-10 w-10 text-muted-foreground" />
-        <p className="text-[16px] font-semibold text-foreground">Not authorized</p>
-        <p className="max-w-xs text-[13px] text-muted-foreground">
+        <p className="text-body font-semibold text-foreground">Not authorized</p>
+        <p className="max-w-xs text-meta text-muted-foreground">
           The strata portal is for building managers. Ask your Pet10x admin if you should have access.
         </p>
         <div className="mt-2 flex gap-2">
-          <Link href="/app" className="rounded-lg bg-muted px-4 py-2 text-[14px] font-semibold text-foreground">
-            Go to app
-          </Link>
-          <button onClick={() => signOut()} className="rounded-lg bg-muted px-4 py-2 text-[14px] font-semibold text-foreground">
+          <Button asChild variant="secondary">
+            <Link href="/app">Go to app</Link>
+          </Button>
+          <Button variant="secondary" onClick={() => signOut()}>
             Sign out
-          </button>
+          </Button>
         </div>
       </div>
     )
@@ -114,46 +104,35 @@ function StrataLogin() {
   }
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-background px-6 py-10">
-      <div className="w-full max-w-sm sm:max-w-md">
-        <div className="mb-6 flex flex-col items-center text-center sm:mb-8">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-info shadow-card sm:h-16 sm:w-16">
-            <Layers className="h-7 w-7 text-info-foreground sm:h-8 sm:w-8" />
-          </div>
-          <h1 className="mt-4 text-[22px] font-semibold text-foreground sm:text-[26px]">Strata Portal</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground sm:text-[14px]">One login for your whole portfolio</p>
-        </div>
-        <div className="rounded-2xl card-raised p-5 shadow-float sm:p-7">
-          {/* A real form: Enter submits from either field and password
-              managers recognise the pair. Labels are sr-only; placeholders show. */}
+    <AuthShell>
+      <AuthHeader title="Strata Portal" sub="One login for your whole portfolio" />
           <form
             noValidate
             onSubmit={(e) => {
               e.preventDefault()
               void submit()
             }}
-            className="flex flex-col gap-3"
+            className="flex flex-col gap-5"
           >
-            <div className="relative">
-              <label htmlFor="strata-email" className="sr-only">
+            <div>
+<label htmlFor="strata-email" className={AUTH_LABEL}>
                 Email
               </label>
-              <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <input
+<Input
                 id="strata-email"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Email"
-                autoComplete="email"
+                  autoComplete="email"
                 autoCapitalize="none"
-                className="w-full rounded-xl border border-border bg-background py-3 pl-10 pr-4 text-[15px] text-foreground focus:border-info focus:outline-none focus:ring-2 focus:ring-info-soft"
               />
-            </div>
-            <label htmlFor="strata-password" className="sr-only">
+</div>
+            <div>
+<label htmlFor="strata-password" className={AUTH_LABEL}>
               Password
             </label>
-            <PasswordField id="strata-password" value={password} onChange={setPassword} autoComplete="current-password" />
+<PasswordField id="strata-password" value={password} onChange={setPassword} autoComplete="current-password" />
+</div>
             {error && (
               <ErrorText className="text-meta">{error}</ErrorText>
             )}
@@ -163,16 +142,14 @@ function StrataLogin() {
             <Button type="submit" size="lg" loading={loading} className="mt-1 w-full">
               Sign in
             </Button>
-            <Button variant="quiet" size="sm" onClick={forgot} className="self-center">
+            <button type="button" onClick={forgot} className="-my-2 flex min-h-11 items-center self-start text-meta font-semibold text-foreground underline underline-offset-4">
               Forgot password?
-            </Button>
+            </button>
           </form>
-        </div>
-        <Link href="/app" className="mx-auto mt-6 flex w-fit items-center gap-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground">
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to the single-building app
-        </Link>
-      </div>
-    </div>
+      <Link href="/app" className="mt-8 flex min-h-11 w-fit items-center gap-2 text-meta font-semibold text-foreground underline underline-offset-4">
+        <ArrowLeft className="h-4 w-4" /> Back to the single-building app
+      </Link>
+    </AuthShell>
   )
 }
 
@@ -181,105 +158,26 @@ function Portal() {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("overview")
 
   return (
-    <div className="bg-background md:flex md:min-h-dvh">
-      {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-dvh w-60 flex-shrink-0 flex-col border-r border-border bg-card md:flex">
-        <div className="flex h-16 items-center gap-2 px-5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-info shadow-sm">
-            <Layers className="h-5 w-5 text-info-foreground" strokeWidth={2.5} />
-          </span>
-          <span className="text-[16px] font-semibold tracking-tight text-foreground">Strata Portal</span>
-        </div>
-        <nav className="flex-1 space-y-1 px-3 py-3" aria-label="Primary">
-          {TABS.map((t) => {
-            const Icon = t.icon
-            const active = tab === t.id
-            return (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                aria-current={active ? "page" : undefined}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] font-medium transition-colors ${
-                  active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
-              >
-                <Icon className={`h-5 w-5 ${active ? "text-info" : ""}`} strokeWidth={active ? 2.4 : 1.8} />
-                {t.label}
-              </button>
-            )
-          })}
-        </nav>
-        <div className="border-t border-border p-3">
-          {/* Same reason as /admin: a separate shell needs its own way back. */}
-          <PersonaSwitcher className="mb-2 w-full" />
-          <div className="flex items-center gap-2.5 px-2 py-1.5">
-            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-info-soft text-[13px] font-semibold text-foreground">
-              {(user?.name ?? "?").slice(0, 1)}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-semibold text-foreground">{user?.name}</p>
-              <p className="truncate text-[11px] text-muted-foreground">Strata manager</p>
-            </div>
-          </div>
-          <button
-            onClick={signOut}
-            className="mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] font-medium text-foreground transition-colors hover:bg-destructive-soft"
-          >
-            <LogOut className="h-5 w-5 text-destructive" />
-            Sign out
-          </button>
-        </div>
-      </aside>
-
-      {/* Main column */}
-      <div className="flex-1 md:min-w-0">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-background/80 px-4 py-3 backdrop-blur md:px-6">
-          <span className="flex items-center gap-2 md:hidden">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-info">
-              <Layers className="h-4 w-4 text-info-foreground" strokeWidth={2.5} />
-            </span>
-          </span>
-          <h1 className="text-[15px] font-semibold capitalize text-foreground">
-            {TABS.find((t) => t.id === tab)?.label}
-          </h1>
-          <div className="ml-auto">
-            <BuildingSwitcher />
-          </div>
-        </header>
-
-        <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-5 md:px-6 md:pb-10">
-          {tab === "overview" && <PortfolioOverviewScreen onOpenTab={setTab} />}
-          {tab === "queue" && <WorkQueueScreen />}
-          {tab === "buildings" && <BuildingsScreen />}
-          {tab === "bylaws" && <BylawsScreen />}
-          {tab === "reports" && <ReportsScreen />}
-          {tab === "team" && <TeamScreen />}
-        </main>
-      </div>
-
-      {/* Mobile bottom tab bar */}
-      <nav className="fixed bottom-0 left-0 right-0 z-50 grid grid-cols-6 border-t border-border bg-card/85 backdrop-blur-xl pb-safe md:hidden">
-        {TABS.map((t) => {
-          const Icon = t.icon
-          const active = tab === t.id
-          return (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className="flex flex-col items-center gap-0.5 py-2 transition-colors"
-              aria-label={t.label}
-            >
-              <Icon
-                className={`h-5 w-5 ${active ? "text-info" : "text-muted-foreground"}`}
-                strokeWidth={active ? 2.5 : 1.6}
-              />
-              <span className={`text-[10px] font-medium ${active ? "text-foreground" : "text-muted-foreground"}`}>
-                {t.label}
-              </span>
-            </button>
-          )
-        })}
-      </nav>
-    </div>
+    <PortalShell
+      area="Strata"
+      items={[...TABS]}
+      phoneTabs={["overview", "queue", "buildings", "reports"]}
+      active={tab}
+      onSelect={(id) => setTab(id as typeof tab)}
+      user={{ name: user?.name, detail: "Strata manager", avatar: user?.avatar }}
+      onSignOut={signOut}
+      // Same reason as /admin: a separate shell needs its own way back.
+      navFooter={<PersonaSwitcher className="mb-3 w-full" />}
+      more={() => <PersonaSwitcher className="w-full" />}
+      title={TABS.find((t) => t.id === tab)?.label}
+      actions={<BuildingSwitcher />}
+    >
+      {tab === "overview" && <PortfolioOverviewScreen onOpenTab={setTab} />}
+      {tab === "queue" && <WorkQueueScreen />}
+      {tab === "buildings" && <BuildingsScreen />}
+      {tab === "bylaws" && <BylawsScreen />}
+      {tab === "reports" && <ReportsScreen />}
+      {tab === "team" && <TeamScreen />}
+    </PortalShell>
   )
 }

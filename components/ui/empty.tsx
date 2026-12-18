@@ -97,8 +97,8 @@ function EmptyContent({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 /**
- * The one empty state: an orange icon on a soft tile, a dark title, a grey
- * line of detail and an optional action. Built from the Empty parts above.
+ * The one empty state: a plain line icon, a title, a grey line of detail and
+ * an optional action. Built from the Empty parts above.
  */
 function EmptyState({
   title,
@@ -112,12 +112,12 @@ function EmptyState({
   icon?: ReactNode
 }) {
   return (
-    <Empty className="flex-none gap-3 border border-border bg-card px-6 py-10 md:p-10">
+    <Empty data-slot="empty-state" className="flex-none gap-4 border border-solid border-border bg-card px-6 py-10 md:p-10">
       <EmptyHeader className="gap-1">
-        <EmptyMedia className="mb-2 size-12 rounded-full bg-primary-soft text-primary">
-          {icon ?? <Inbox className="size-5" aria-hidden="true" />}
+        <EmptyMedia className="mb-1 text-foreground [&_svg]:size-7">
+          {icon ?? <Inbox aria-hidden="true" />}
         </EmptyMedia>
-        <EmptyTitle className="text-body font-semibold text-foreground">{title}</EmptyTitle>
+        <EmptyTitle className="font-headline text-title font-semibold text-foreground">{title}</EmptyTitle>
         {detail && <EmptyDescription className="text-meta">{detail}</EmptyDescription>}
       </EmptyHeader>
       {action && <EmptyContent>{action}</EmptyContent>}

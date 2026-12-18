@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Loader2, ScrollText } from "lucide-react"
+import { ChoiceChip } from "@/components/ui/choice-chip"
 import { IOSNavBar } from "@/components/ios-nav-bar"
 import { NavBackButton } from "@/components/nav-back-button"
 import { AUDIT_AREAS, type AuditArea } from "@/lib/data/audit-log"
@@ -37,23 +38,16 @@ export function AuditLogScreen({
     <div className="flex min-h-screen flex-col bg-background">
       <IOSNavBar title="Audit Log" largeTitle={false} leftAction={<NavBackButton onClick={onBack} />} />
       <main className="ios-scroll flex-1 px-4 pb-24">
-        <p className="mb-3 text-caption leading-relaxed text-muted-foreground">
+        <p className="mb-3 text-meta text-muted-foreground">
           Every recorded change to {buildingName}: cases, fines, rules, accommodations, incidents, community and
           emergency access. Anonymous reports stay anonymous here.
         </p>
 
-        <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter by area">
+        <div className="no-scrollbar -mx-4 mb-5 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0" role="group" aria-label="Filter by area">
           {[{ id: null, label: "All" } as { id: AuditArea | null; label: string }, ...AUDIT_AREAS].map((a) => (
-            <button
-              key={a.label}
-              onClick={() => pick(a.id)}
-              aria-pressed={area === a.id}
-              className={`rounded-full px-3 py-1.5 text-caption font-semibold ${
-                area === a.id ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
-              }`}
-            >
+            <ChoiceChip key={a.label} selected={area === a.id} onClick={() => pick(a.id)}>
               {a.label}
-            </button>
+            </ChoiceChip>
           ))}
         </div>
 
@@ -64,7 +58,7 @@ export function AuditLogScreen({
         ) : error ? (
           <LoadError message={error} onRetry={() => void refetch()} />
         ) : entries.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border bg-card p-8 text-center">
+          <div className="rounded-lg border border-border bg-card p-8 text-center">
             <ScrollText className="mx-auto h-6 w-6 text-muted-foreground" />
             <p className="mt-2 text-meta text-muted-foreground">
               {area ? "Nothing recorded in this area yet." : "Nothing recorded for this building yet."}
@@ -72,13 +66,13 @@ export function AuditLogScreen({
           </div>
         ) : (
           <>
-            <ol className="overflow-hidden rounded-lg card-raised">
-              {entries.map((e, i) => (
-                <li key={e.id} className={`px-3.5 py-2.5 ${i === entries.length - 1 ? "" : "border-b border-border"}`}>
-                  <p className="text-meta leading-snug text-foreground">
+            <ol className="divide-y divide-border rounded-lg border border-border bg-card px-5">
+              {entries.map((e) => (
+                <li key={e.id} className="py-3.5 md:flex md:items-baseline md:justify-between md:gap-6">
+                  <p className="text-body text-foreground">
                     <span className="font-semibold">{e.actor}</span> {e.sentence}
                   </p>
-                  <time dateTime={e.at} className="text-caption text-muted-foreground">
+                  <time dateTime={e.at} className="flex-shrink-0 text-meta text-muted-foreground">
                     {new Date(e.at).toLocaleString("en-CA", {
                       month: "short",
                       day: "numeric",

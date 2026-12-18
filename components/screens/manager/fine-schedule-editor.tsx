@@ -21,7 +21,6 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { setFineSchedule } from "@/lib/data/building-rules-live"
 import { readFineSchedule, parseAmountToCents, formatCentsForInput } from "@/lib/data/fine-schedule"
-import { Coins } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ErrorText } from "@/components/ui/error-text"
@@ -96,17 +95,14 @@ export function FineScheduleEditor({
   }
 
   return (
-    <div className="mt-4 border-t border-border pt-4">
-      <div className="mb-1 flex items-center gap-2">
-        <Coins className="h-4 w-4 flex-shrink-0 text-warning" />
-        <h4 className="text-meta font-semibold text-foreground">Bylaw fine schedule</h4>
-      </div>
-      <p className="mb-3 text-caption leading-relaxed text-muted-foreground">
+    <div className="mt-7 border-t border-border pt-7">
+      <h4 className="mb-1 font-headline text-title font-semibold text-foreground">Bylaw fine schedule</h4>
+      <p className="mb-3 text-meta text-muted-foreground">
         What a first and second offence cost under the building&apos;s bylaws. A fine issued from the Violations
         screen defaults to these amounts, and a manager can still override one case by case.
       </p>
 
-      <div className="grid gap-2.5 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <AmountField
           id="fine-first"
           label="First offence"
@@ -125,8 +121,8 @@ export function FineScheduleEditor({
         />
       </div>
 
-      <div className="mt-2.5 max-w-[10rem]">
-        <label className="mb-1 block text-caption font-semibold text-muted-foreground" htmlFor="fine-currency">
+      <div className="mt-4 max-w-[10rem]">
+        <label className="mb-1 block text-meta font-semibold text-foreground" htmlFor="fine-currency">
           Currency
         </label>
         <Input
@@ -144,7 +140,7 @@ export function FineScheduleEditor({
           what it costs. Phase 2 shipped the refusal (`no_fine_amount`) with no
           way to configure the thing it refuses for; this is the sentence that
           connects the two. */}
-      <p className="mt-2.5 text-caption leading-relaxed text-muted-foreground">
+      <p className="mt-4 text-meta text-muted-foreground">
         Leave a field empty for &ldquo;no schedule for this degree&rdquo;. With no amount set, a manager must type
         an amount on every fine of that degree.
       </p>
@@ -155,7 +151,7 @@ export function FineScheduleEditor({
           building can read it. That is defensible — a bylaw fine schedule is
           not a secret from the people it applies to — but it must be a choice
           somebody made, not a surprise. */}
-      <p className="mt-1 text-caption leading-relaxed text-muted-foreground">
+      <p className="mt-1 text-meta text-muted-foreground">
         Residents can see the fine schedule for their building.
       </p>
 
@@ -195,11 +191,11 @@ function AmountField({
   const bad = parsed === "invalid"
   return (
     <div>
-      <label className="mb-1 block text-caption font-semibold text-muted-foreground" htmlFor={id}>
+      <label className="mb-1 block text-meta font-semibold text-foreground" htmlFor={id}>
         {label}
       </label>
       <div className="relative">
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-meta text-muted-foreground">
+        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-body text-muted-foreground">
           $
         </span>
         <Input
@@ -209,7 +205,7 @@ function AmountField({
           inputMode="decimal"
           placeholder="No schedule"
           aria-invalid={bad ? true : undefined}
-          className="pl-7"
+          className="pl-8"
         />
       </div>
       {/* The reason is shown inline, next to the field that caused it, rather

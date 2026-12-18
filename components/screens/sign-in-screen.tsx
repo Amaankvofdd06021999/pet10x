@@ -1,7 +1,9 @@
 "use client"
 
 import { InfoText } from "@/components/ui/info-text"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { AuthShell } from "@/components/auth/auth-shell"
+import { BrandLogo } from "@/components/brand-logo"
 import { useAuth, MOCK_USERS, type DemoRole } from "@/lib/auth-context"
 import { PasswordField } from "@/components/ui/password-field"
 import { Button } from "@/components/ui/button"
@@ -15,11 +17,7 @@ import {
   Dog,
   Building2,
   ChevronRight,
-  PawPrint,
   ArrowLeft,
-  Mail,
-  Lock,
-  MailCheck,
 } from "lucide-react"
 import Image from "next/image"
 import { canOptimize } from "@/lib/image-src"
@@ -46,13 +44,28 @@ function draftStorage(): Storage | null {
   }
 }
 
-export function SignInScreen({ initialMode = "signin" }: { initialMode?: AuthMode }) {
+const TEXT_ACTION =
+  "-my-2 flex min-h-11 items-center self-start text-meta font-semibold text-foreground underline underline-offset-4"
+
+export function SignInScreen({
+  initialMode = "signin",
+  showWelcome = true,
+  notice,
+}: {
+  initialMode?: AuthMode
+  /** Phones open on the photo with the two choices. Off when the link already
+      says which form it wants, or there is a notice to read first. */
+  showWelcome?: boolean
+  /** Shown above the form: a suspended account, an expired link. */
+  notice?: ReactNode
+}) {
   const { signIn, signInWithPassword, startSignup, verifySignup, resetPassword, supabaseEnabled } =
     useAuth()
   const [view, setView] = useState<SignInView>("main")
 
   // real-auth form state
   const [mode, setMode] = useState<AuthMode>(initialMode)
+  const [onWelcome, setOnWelcome] = useState(showWelcome)
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [fullName, setFullName] = useState("")
@@ -107,6 +120,15 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: AuthMod
   const forgetDraft = () => {
     const storage = draftStorage()
     if (storage) clearDraft(storage)
+  }
+
+  const openForm = (m: AuthMode) => {
+    setMode(m)
+    setOnWelcome(false)
+    setError(null)
+    setInfo(null)
+    // Sign in is not part of a sign-up in progress.
+    if (m === "signin") forgetDraft()
   }
 
   // One ticker for both countdowns, running only while the step is on screen.
@@ -238,36 +260,30 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: AuthMod
   /* ── Verify email (signup step 2) ── */
   if (view === "verify-email") {
     return (
-      <div className="flex min-h-dvh flex-col bg-background">
-        <div className="flex items-center gap-2.5 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-2">
-          <Button
-            type="button"
-            variant="quiet"
-            size="icon"
-            onClick={() => {
-              // Back, not cancel: email/password/name are kept so a mistyped
-              // address can be corrected without retyping everything. The
-              // saved draft goes, so a reload does not bounce back to the code.
-              forgetDraft()
-              setView("main")
-              setError(null)
-              setInfo(null)
-              setOtp("")
-            }}
-            className="rounded-full bg-muted"
-            aria-label="Go back"
-          >
-            <ArrowLeft className="h-4.5 w-4.5 text-foreground" />
-          </Button>
-          <h1 className="text-title font-semibold text-foreground">Verify your email</h1>
-        </div>
-
-        <div className="flex-1 px-5 pt-6 sm:flex sm:flex-none sm:flex-col sm:justify-center sm:pt-10">
-          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-soft">
-            <MailCheck className="h-8 w-8 text-primary" />
-          </div>
-          <h2 className="text-center text-heading font-semibold text-foreground">Enter your code</h2>
-          <p className="mt-1.5 text-center text-meta leading-relaxed text-muted-foreground">
+      <AuthShell>
+        <Button
+          type="button"
+          variant="quiet"
+          size="icon"
+          onClick={() => {
+            // Back, not cancel: email/password/name are kept so a mistyped
+            // address can be corrected without retyping everything. The
+            // saved draft goes, so a reload does not bounce back to the code.
+            forgetDraft()
+            setView("main")
+            setError(null)
+            setInfo(null)
+            setOtp("")
+          }}
+          className="-ml-2 mt-[max(0.75rem,env(safe-area-inset-top))] self-start lg:mt-0"
+          aria-label="Go back"
+        >
+          <ArrowLeft className="h-5 w-5 text-foreground" />
+        </Button>
+        <div className="pb-8 pt-2">
+          <p className="text-meta text-muted-foreground">Verify your email</p>
+          <h1 className="text-display text-foreground">Enter your code</h1>
+          <p className="mt-2 text-body text-muted-foreground">
             We sent a 6-digit code to <span className="font-semibold text-foreground">{email.trim()}</span>. Your
             account is created once it&rsquo;s verified.
           </p>
@@ -298,7 +314,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: AuthMod
 
             {askPassword && (
               <div className="mt-4">
-                <label htmlFor="verify-password" className="mb-1.5 block text-meta font-medium text-foreground">
+                <label htmlFor="verify-password" className="mb-1.5 block text-meta font-semibold text-foreground">
                   Your password
                 </label>
                 <PasswordField
@@ -324,67 +340,79 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: AuthMod
               Verify &amp; create account
             </Button>
 
-            <p className="mt-4 text-center text-caption leading-relaxed text-muted-foreground">
+            <p className="mt-5 text-meta text-muted-foreground">
               Didn&rsquo;t get it? Check spam, or go back and confirm the address is right. No account exists until
               the code is entered.
             </p>
-            <p className="mt-2 text-center text-caption leading-relaxed text-muted-foreground">
+            <p className="mt-2 text-meta text-muted-foreground">
               Already have an account? We&rsquo;ve emailed you a sign-in link instead.
             </p>
           </form>
         </div>
-      </div>
+      </AuthShell>
     )
   }
 
 
   /* ── Main Sign-In View ── */
   return (
-    <div className="flex min-h-dvh flex-col bg-background sm:justify-center sm:py-8">
-      <div className="flex flex-col items-center px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-5 sm:pt-2">
-        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-[18px] bg-primary shadow-sm">
-          <PawPrint className="h-8 w-8 text-primary-foreground" strokeWidth={2.5} />
+    <AuthShell>
+      {onWelcome && (
+        <div className="-mx-5 flex flex-1 flex-col lg:hidden">
+          <div className="relative min-h-72 flex-1">
+            <Image src="/site/pet-parent.webp" alt="" fill priority sizes="100vw" className="object-cover" />
+          </div>
+          <div className="px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-6">
+            <BrandLogo className="h-11" />
+            <h1 className="mt-4 text-display text-foreground">Welcome to Pet10x</h1>
+            <p className="mt-1 text-body text-muted-foreground">Pet governance &amp; community for your building</p>
+            <div className="mt-6 flex flex-col gap-3">
+              <Button size="lg" onClick={() => openForm("signup")}>
+                Create account
+              </Button>
+              <Button size="lg" variant="secondary" onClick={() => openForm("signin")}>
+                Sign in
+              </Button>
+            </div>
+          </div>
         </div>
-        <h1 className="text-[24px] font-semibold text-foreground sm:text-[26px]">Welcome to Pet10x</h1>
-        <p className="mt-1 text-center text-meta text-muted-foreground">Pet governance &amp; community for your building</p>
-      </div>
+      )}
 
-      <div className="flex-1 px-5 sm:flex-none">
+      <div className={`flex-1 lg:block lg:flex-none ${onWelcome ? "hidden" : ""}`}>
+        <div className="flex h-16 items-center pt-[env(safe-area-inset-top)] lg:h-auto lg:pb-8">
+          {showWelcome && (
+            <Button
+              type="button"
+              variant="quiet"
+              size="icon"
+              onClick={() => setOnWelcome(true)}
+              className="-ml-2 lg:hidden"
+              aria-label="Back"
+            >
+              <ArrowLeft className="h-5 w-5 text-foreground" />
+            </Button>
+          )}
+          <BrandLogo className={`h-9 lg:block lg:h-11 ${showWelcome ? "hidden" : ""}`} />
+        </div>
+        <h1 className="text-display text-foreground">
+          {!supabaseEnabled ? "Welcome to Pet10x" : mode === "signup" ? "Create your account" : "Sign in"}
+        </h1>
+        <p className="mb-6 mt-1 text-body text-muted-foreground">Pet governance &amp; community for your building</p>
+        {notice}
+
         {supabaseEnabled ? (
           <>
-            {/* Sign in / Sign up toggle */}
-            <div className="mb-4 flex rounded-xl bg-muted p-1">
-              {(["signin", "signup"] as AuthMode[]).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => {
-                    setMode(m)
-                    setError(null)
-                    setInfo(null)
-                    // Sign in is not part of a sign-up in progress.
-                    if (m === "signin") forgetDraft()
-                  }}
-                  className={`flex-1 rounded-lg py-2 text-meta font-semibold transition-all ${
-                    mode === m ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
-                  }`}
-                >
-                  {m === "signin" ? "Sign in" : "Sign up"}
-                </button>
-              ))}
-            </div>
-
             <form
               noValidate
               onSubmit={(e) => {
                 e.preventDefault()
                 handleAuth()
               }}
-              className="flex flex-col gap-3"
+              className="flex flex-col gap-4"
             >
               {mode === "signup" && (
                 <div>
-                  <label htmlFor="signup-name" className="mb-1.5 block text-meta font-medium text-foreground">
+                  <label htmlFor="signup-name" className="mb-1.5 block text-meta font-semibold text-foreground">
                     Your first name
                   </label>
                   <Input
@@ -400,52 +428,63 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: AuthMod
                   />
                 </div>
               )}
-              <div className="relative">
-                <Mail className="absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-muted-foreground" />
+              <div>
+                <label htmlFor="auth-email" className="mb-1.5 block text-meta font-semibold text-foreground">
+                  Email
+                </label>
                 <Input
+                  id="auth-email"
                   type="email"
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value)
                     rememberForm(e.target.value, fullName)
                   }}
-                  aria-label="Email"
-                  placeholder="Email"
                   autoCapitalize="none"
                   autoComplete="email"
-                  className="pl-11"
                 />
               </div>
               {/* Rules panel only while creating a password — showing a
                   strength checklist over a sign-in field would imply the
                   existing password is being judged. */}
-              <PasswordField
-                id="auth-password"
-                ariaLabel="Password"
+              <div>
+                <label htmlFor="auth-password" className="mb-1.5 block text-meta font-semibold text-foreground">
+                  Password
+                </label>
+                <PasswordField
+                  id="auth-password"
+                  placeholder=""
                 value={password}
                 onChange={setPassword}
                 autoComplete={mode === "signin" ? "current-password" : "new-password"}
                 showRules={mode === "signup"}
               />
+              </div>
 
               {error && <ErrorText className="text-meta">{error}</ErrorText>}
               {info && <InfoText>{info}</InfoText>}
 
-              <Button type="submit" loading={loading} className="mt-1 w-full">
+              <Button type="submit" size="lg" loading={loading} className="mt-2 w-full">
                 {mode === "signin" ? "Sign in" : "Create account"}
               </Button>
 
               {mode === "signin" && (
-                <Button type="button" variant="quiet" size="sm" onClick={handleForgot} className="self-center">
+                <button type="button" onClick={handleForgot} className={TEXT_ACTION}>
                   Forgot password?
-                </Button>
+                </button>
               )}
+              <p className="flex items-center gap-2 text-meta text-muted-foreground">
+                {mode === "signin" ? "New here?" : "Already have an account?"}
+                <button type="button" onClick={() => openForm(mode === "signin" ? "signup" : "signin")} className={TEXT_ACTION}>
+                  {mode === "signin" ? "Create an account" : "Sign in"}
+                </button>
+              </p>
             </form>
           </>
         ) : (
           <>
             {/* Mock demo sign-in (Supabase not configured) */}
-            <p className="mb-3 text-caption font-semibold uppercase tracking-wide text-muted-foreground">Sign in as</p>
+            <p className="mb-3 text-caption font-semibold text-muted-foreground">Sign in as</p>
             <div className="flex flex-col gap-2.5">
               {ROLE_CARDS.map((card) => {
                 const u = MOCK_USERS[card.role]
@@ -454,7 +493,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: AuthMod
                   <button
                     key={card.role}
                     onClick={() => signIn(card.role)}
-                    className={`flex items-center gap-3 rounded-2xl border border-border bg-card p-3 text-left transition-all active:scale-[0.98]`}
+                    className={`flex items-center gap-3 rounded-lg border border-border bg-card p-3 text-left transition-all active:scale-[0.98]`}
                   >
                     <div className="relative h-11 w-11 overflow-hidden rounded-full bg-muted flex-shrink-0">
                       <Image src={u.avatar} alt={u.name} fill sizes="44px" className="object-cover" unoptimized={!canOptimize(u.avatar)} />
@@ -485,12 +524,14 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: AuthMod
             sign-up page to report a dog bite. */}
       </div>
 
-      <div className="px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-4 sm:pb-2">
-        <Button asChild variant="secondary" className="h-auto w-full whitespace-normal py-2.5 text-center text-meta">
-          <Link href="/manager">Are you a manager at a building? Sign in here</Link>
-        </Button>
-        <ConsentLine className="mt-3" />
+      <div className={`pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 lg:block lg:pb-0 ${onWelcome ? "hidden" : ""}`}>
+        <p className="border-t border-border pt-4 text-meta text-muted-foreground">
+          <Link href="/manager" className="font-semibold text-foreground underline underline-offset-4">
+            Are you a manager at a building? Sign in here
+          </Link>
+        </p>
+        <ConsentLine className="mt-4 text-left" />
       </div>
-    </div>
+    </AuthShell>
   )
 }

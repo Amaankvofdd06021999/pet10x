@@ -1,7 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { AlertCircle, Loader2, Plus } from "lucide-react"
+import { AlertCircle, Loader2 } from "lucide-react"
+import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { ErrorText } from "@/components/ui/error-text"
@@ -32,9 +33,6 @@ interface FormState {
 }
 
 const EMPTY: FormState = { id: null, name: "", region: "", prefixes: "", phone: "", url: "", active: true }
-
-const INPUT =
-  "w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-[14px] font-normal text-foreground focus:border-primary focus:outline-none"
 
 /**
  * Admin console › Municipalities. A municipality's postal prefixes decide
@@ -156,20 +154,20 @@ export function MunicipalitiesTab() {
     const formKey = key === "prefixes" ? "prefixes" : key
     const err = errors[key]
     return (
-      <label className="block text-[13px] font-semibold text-foreground">
+      <label className="block text-meta font-semibold text-foreground">
         {label}
-        <input
+        <Input
           type={opts.type ?? "text"}
           value={form?.[formKey] ?? ""}
           onChange={(e) => setForm((f) => (f ? { ...f, [formKey]: e.target.value } : f))}
           aria-invalid={err ? true : undefined}
           aria-describedby={err ? `muni-${key}-err` : undefined}
-          className={`${INPUT} mt-1`}
+          className="mt-1.5 font-normal"
         />
-        {opts.hint && !err && <span className="mt-1 block text-[12px] font-normal text-muted-foreground">{opts.hint}</span>}
+        {opts.hint && !err && <span className="mt-1 block text-caption font-normal text-muted-foreground">{opts.hint}</span>}
         {err && (
           // A span, not ErrorText (a <p>): it sits inside the <label>.
-          <span id={`muni-${key}-err`} role="alert" className="mt-1 flex items-start gap-1.5 text-[12px] font-normal text-foreground">
+          <span id={`muni-${key}-err`} role="alert" className="mt-1 flex items-start gap-1.5 text-caption font-normal text-foreground">
             <AlertCircle className="mt-px size-3.5 shrink-0 text-destructive" aria-hidden="true" />
             {err}
           </span>
@@ -180,8 +178,8 @@ export function MunicipalitiesTab() {
 
   return (
     <div>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <p className="text-[13px] leading-relaxed text-muted-foreground">
+      <div className="mb-6 flex items-center justify-between gap-4">
+        <p className="text-meta text-muted-foreground">
           Postal prefixes decide which city a report matches.
         </p>
         <Button
@@ -193,21 +191,22 @@ export function MunicipalitiesTab() {
           }}
           className="flex-shrink-0"
         >
-          <Plus /> Add municipality
+          Add municipality
         </Button>
       </div>
 
       {form && (
-        <div className="mb-4 space-y-3 rounded-2xl card-raised p-4">
-          <h2 className="text-[15px] font-semibold">{form.id ? "Edit municipality" : "Add municipality"}</h2>
+        <div className="mb-8 max-w-2xl space-y-4 rounded-lg border border-border bg-card p-4 sm:p-6">
+          <h2 className="text-title text-foreground">{form.id ? "Edit municipality" : "Add municipality"}</h2>
           {field("name", "Name")}
           {field("region", "Region", { hint: "For example BC." })}
           {field("prefixes", "Postal prefixes", { hint: "First three characters, separated by commas or spaces, like V6B, V6C." })}
           {field("phone", "Animal control phone (optional)", { type: "tel" })}
           {field("url", "Animal control web address (optional)", { type: "url" })}
-          <label className="flex items-center gap-2 text-[13px] font-semibold">
+          <label className="flex min-h-11 items-center gap-3 text-meta font-semibold">
             <input
               type="checkbox"
+              className="size-5 accent-primary"
               checked={form.active}
               onChange={(e) => setForm((f) => (f ? { ...f, active: e.target.checked } : f))}
             />
@@ -236,20 +235,20 @@ export function MunicipalitiesTab() {
           <LoadError message={loadError} onRetry={() => void load()} />
         </div>
       ) : rows.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-border bg-card p-8 text-center text-[13px] text-muted-foreground">
+        <p className="rounded-lg border border-border bg-card p-8 text-center text-meta text-muted-foreground">
           No municipalities yet.
         </p>
       ) : (
-        <ul className="overflow-hidden rounded-2xl card-raised">
-          {rows.map((m, i) => (
-            <li key={m.id} className={`flex items-start justify-between gap-3 px-3.5 py-3 ${i === rows.length - 1 ? "" : "border-b border-border"}`}>
+        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+          {rows.map((m) => (
+            <li key={m.id} className="flex items-center justify-between gap-3 px-4 py-4 sm:px-5">
               <div className="min-w-0">
-                <p className="text-[14px] font-semibold text-foreground">
+                <p className="text-body font-semibold text-foreground">
                   {m.name}
                   {m.region ? `, ${m.region}` : ""}
                   {!m.is_active && <Badge className="ml-2">Inactive</Badge>}
                 </p>
-                <p className="text-[12.5px] text-muted-foreground">
+                <p className="text-meta text-muted-foreground">
                   {m.postal_prefixes.length > 0 ? m.postal_prefixes.join(", ") : "No postal prefixes"}
                 </p>
               </div>

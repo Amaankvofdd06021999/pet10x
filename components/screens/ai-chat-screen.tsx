@@ -1,9 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { ArrowUp, MessageSquarePlus, Square } from "lucide-react"
+import Image from "next/image"
+import { ArrowUp, Square, SquarePen } from "lucide-react"
 import { toast } from "sonner"
-import { IOSNavBar } from "@/components/ios-nav-bar"
 import { NavBackButton } from "@/components/nav-back-button"
 import { MessageBubble } from "@/components/ai/message-bubble"
 import { PetContextSwitcher } from "@/components/ai/pet-context-switcher"
@@ -258,35 +258,33 @@ export function AiChatScreen({ onBack, petId, conversationId: initialConversatio
      * goes away at the same breakpoint.
      */
     <div className="flex h-dvh flex-col bg-background pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
-      <IOSNavBar
-        title="Ask Pet10x"
-        largeTitle={false}
-        leftAction={
-<NavBackButton onClick={onBack} />
-        }
-        rightAction={
+      <header className="sticky top-0 z-40 bg-background pt-safe">
+        <div className="relative mx-auto flex min-h-16 w-full max-w-2xl items-center justify-between px-4">
+          <NavBackButton onClick={onBack} />
+          <h1 className="sr-only">Ask Pet10x</h1>
+          <div className="pointer-events-none absolute inset-x-0 flex justify-center px-16 [&>*]:pointer-events-auto">
+            {pets.length > 1 ? (
+              <PetContextSwitcher pets={pets} selectedPetId={selectedPetId} onSelect={setSelectedPetId} />
+            ) : (
+              <span className="text-body font-semibold text-foreground">Ask Pet10x</span>
+            )}
+          </div>
           <button
             onClick={handleNewThread}
-            className="p-2 text-primary disabled:opacity-40"
+            className="relative -mr-2 flex h-11 w-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted disabled:opacity-40"
             disabled={turns.length === 0}
             aria-label="New conversation"
           >
-            <MessageSquarePlus className="h-5 w-5" />
+            <SquarePen className="h-5 w-5" />
           </button>
-        }
-      />
-
-      {pets.length > 1 && (
-        <div className="border-b border-border bg-background px-4 pb-2.5">
-          <PetContextSwitcher pets={pets} selectedPetId={selectedPetId} onSelect={setSelectedPetId} />
         </div>
-      )}
+      </header>
 
-      <div ref={scrollRef} className="ios-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-4">
+      <div ref={scrollRef} className="ios-scroll flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4 pt-2">
         {turns.length === 0 ? (
           <EmptyState petName={selectedPet?.name ?? null} onPick={(q) => void handleSend(q)} disabled={isSending} />
         ) : (
-          <div className="flex flex-col gap-4">
+          <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
             {turns.map((turn) => (
               <MessageBubble key={turn.id} turn={turn} />
             ))}
@@ -294,62 +292,64 @@ export function AiChatScreen({ onBack, petId, conversationId: initialConversatio
         )}
       </div>
 
-      {/* Composer */}
-      <div className="shrink-0 border-t border-border bg-card px-3 pb-3 pt-2.5">
-        <PhotoAttachPreview images={images} onChange={setImages} />
+      {/* Composer: one rounded box holds the words, the photo and Send. */}
+      <div className="shrink-0 px-4 pb-3">
+        <div className="mx-auto w-full max-w-2xl">
+          <div className="rounded-2xl border border-input bg-card p-3 focus-within:border-foreground">
+            <PhotoAttachPreview images={images} onChange={setImages} />
+            <textarea
+              ref={textareaRef}
+              value={input}
+              onChange={(e) => {
+                setInput(e.target.value)
+                const el = e.target
+                el.style.height = "auto"
+                el.style.height = `${Math.min(el.scrollHeight, 140)}px`
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault()
+                  void handleSend()
+                }
+              }}
+              rows={1}
+              placeholder={selectedPet ? `Ask about ${selectedPet.name}…` : "Ask about your pet…"}
+              aria-label={selectedPet ? `Ask about ${selectedPet.name}` : "Ask about your pet"}
+              className="block max-h-[140px] min-h-8 w-full resize-none bg-transparent px-1.5 pt-1 text-body text-foreground outline-none placeholder:text-muted-foreground"
+            />
+            <div className="mt-1 flex items-center justify-between">
+              <PhotoAttachButton
+                images={images}
+                onChange={setImages}
+                onError={(m) => toast.error(m)}
+                disabled={isSending}
+              />
+              {isSending ? (
+                <button
+                  onClick={() => abortRef.current?.abort()}
+                  aria-label="Stop"
+                  className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-foreground text-background"
+                >
+                  <Square className="h-4 w-4" fill="currentColor" />
+                </button>
+              ) : (
+                <button
+                  onClick={() => void handleSend()}
+                  disabled={!input.trim() && images.length === 0}
+                  aria-label="Send"
+                  className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary-hover disabled:bg-muted disabled:text-muted-foreground"
+                >
+                  <ArrowUp className="h-5 w-5" />
+                </button>
+              )}
+            </div>
+          </div>
 
-        <div className="flex items-end gap-1.5">
-          <PhotoAttachButton
-            images={images}
-            onChange={setImages}
-            onError={(m) => toast.error(m)}
-            disabled={isSending}
-          />
-
-          <textarea
-            ref={textareaRef}
-            value={input}
-            onChange={(e) => {
-              setInput(e.target.value)
-              const el = e.target
-              el.style.height = "auto"
-              el.style.height = `${Math.min(el.scrollHeight, 140)}px`
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault()
-                void handleSend()
-              }
-            }}
-            rows={1}
-            placeholder={selectedPet ? `Ask about ${selectedPet.name}…` : "Ask about your pet…"}
-            className="max-h-[140px] min-h-[38px] flex-1 resize-none rounded-2xl border border-border bg-background px-3.5 py-2 text-body leading-relaxed text-foreground outline-none placeholder:text-muted-foreground focus:border-border"
-          />
-
-          {isSending ? (
-            <button
-              onClick={() => abortRef.current?.abort()}
-              aria-label="Stop"
-              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-muted text-foreground"
-            >
-              <Square className="h-4 w-4" fill="currentColor" />
-            </button>
-          ) : (
-            <button
-              onClick={() => void handleSend()}
-              disabled={!input.trim() && images.length === 0}
-              aria-label="Send"
-              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform active:scale-95 disabled:opacity-30"
-            >
-              <ArrowUp className="h-5 w-5" strokeWidth={2.5} />
-            </button>
-          )}
+          {/* Persistent, not per-message: the composer says it every time. */}
+          <p className="mt-2 px-1 text-center text-meta text-muted-foreground">
+            Information only, not veterinary advice. In an emergency, call your vet.
+          </p>
         </div>
-
-        {/* Persistent, not per-message — the composer says it every time. */}
-        <p className="mt-1.5 px-1 text-center text-caption leading-relaxed text-muted-foreground">
-          Information only, not veterinary advice. In an emergency, call your vet.
-        </p>
       </div>
 
       <ConsentDialog
@@ -382,29 +382,30 @@ function EmptyState({
   disabled: boolean
 }) {
   return (
-    <div className="flex flex-col items-center pt-8 text-center">
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-soft text-[26px]">🐾</span>
-      <h2 className="mt-3 text-title font-semibold text-foreground">
-        {petName ? `Ask about ${petName}` : "Ask about your pet"}
-      </h2>
-      {/* Says nothing about citations. Whether an answer carries them depends on
-          the configured answer model, which this screen cannot see — and copy
-          that promises sources the server may never send is how a page starts
-          lying on a pet-health screen. When sources do arrive, CitationList
-          shows them; when they do not, nothing here was overstated. */}
-      <p className="mt-1 max-w-[22rem] text-meta leading-relaxed text-muted-foreground">
-        {petName
-          ? `I can see ${petName}'s chart — vaccinations, medications and care log. General guidance only, never a diagnosis.`
-          : "Questions about food, behaviour, or preventive care. General guidance only, never a diagnosis."}
-      </p>
+    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
+      <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
+        <Image src="/site/ziggy.webp" alt="" width={190} height={127} className="h-auto w-36" priority />
+        <h2 className="mt-4 text-balance text-display text-foreground">
+          {petName ? `What would you like to know about ${petName}?` : "What would you like to know?"}
+        </h2>
+        {/* Says nothing about citations. Whether an answer carries them depends on
+            the configured answer model, which this screen cannot see, and copy
+            that promises sources the server may never send is how a page starts
+            lying on a pet-health screen. */}
+        <p className="mt-2 max-w-md text-body text-muted-foreground">
+          {petName
+            ? `I can see ${petName}'s chart — vaccinations, medications and care log. General guidance only, never a diagnosis.`
+            : "Questions about food, behaviour, or preventive care. General guidance only, never a diagnosis."}
+        </p>
+      </div>
 
-      <div className="mt-5 flex w-full max-w-md flex-col gap-2">
+      <div className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-2 md:px-0">
         {STARTERS.map((starter) => (
           <button
             key={starter}
             onClick={() => onPick(starter)}
             disabled={disabled}
-            className="rounded-2xl card-interactive px-3.5 py-2.5 text-left text-meta text-foreground transition-colors hover:shadow-float disabled:opacity-50"
+            className="w-48 flex-shrink-0 snap-start rounded-lg card-interactive px-4 py-3 text-left text-meta text-foreground disabled:opacity-50 md:w-auto"
           >
             {starter}
           </button>

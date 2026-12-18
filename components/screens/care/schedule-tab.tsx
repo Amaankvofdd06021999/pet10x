@@ -1,11 +1,12 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
+import { ChoiceChip } from "@/components/ui/choice-chip"
 import { useState } from "react"
 import type { Species } from "@/lib/data"
 import { COURSE_PRESETS, DURATION_PRESETS } from "@/lib/data/care-catalog"
 import { toast } from "sonner"
-import { Clock, Plus, Trash2, Check, Pencil, CalendarDays, Loader2 } from "lucide-react"
+import { Clock, Plus, Trash2, Check, Pencil, Loader2 } from "lucide-react"
 import {
   useCareTasks,
   addCareTask,
@@ -189,13 +190,10 @@ export function ScheduleTab({
   return (
     <div className="flex flex-col gap-4">
       {/* Today's progress */}
-      <div className="rounded-2xl card-raised p-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CalendarDays className="h-4 w-4 text-primary" />
-            <span className="text-body font-semibold text-foreground">Today&apos;s plan</span>
-          </div>
-          <span className="text-meta font-semibold text-muted-foreground">
+      <div>
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-title text-foreground">Today&apos;s plan</h2>
+          <span className="text-meta text-muted-foreground">
             {doneCount}/{todays.length}{" "}
             done
           </span>
@@ -203,7 +201,7 @@ export function ScheduleTab({
         {todays.length > 0 && (
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
             <div
-              className="h-full rounded-full bg-success transition-all"
+              className="h-full rounded-full bg-foreground transition-all"
               style={{ width: `${todays.length ? (doneCount / todays.length) * 100 : 0}%` }}
             />
           </div>
@@ -216,34 +214,32 @@ export function ScheduleTab({
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
       ) : tasks.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center">
+        <div className="rounded-lg border border-border bg-card p-8 text-center">
           <Clock className="mx-auto h-7 w-7 text-muted-foreground" />
           <p className="mt-2 text-body font-semibold text-foreground">No routine yet</p>
-          <p className="mt-1 text-caption leading-relaxed text-muted-foreground">
+          <p className="mt-1 text-meta text-muted-foreground">
             Add a walk, a meal or a medication with a time, and {petName ?? "your pet"}&apos;s plan will show on Home —
             with a reminder when it&apos;s due.
           </p>
         </div>
       ) : (
-        <div className="flex flex-col gap-2">
+        <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
           {tasks.map((t) => {
             const overdue = isOverdue(t)
             const runsToday = taskRunsOn(t, today)
             return (
               <div
                 key={t.id}
-                className={`flex items-center gap-3 rounded-2xl border bg-card p-3 ${
-                  overdue ? "border-destructive" : "border-border"
-                } ${!t.isActive ? "opacity-50" : ""}`}
+                className={`flex items-center gap-3 py-3 ${!t.isActive ? "opacity-50" : ""}`}
               >
                 <button
                   onClick={() => toggle(t)}
                   disabled={busyId === t.id || !runsToday}
                   aria-label={t.doneToday ? `Mark ${t.label} not done` : `Mark ${t.label} done`}
-                  className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                  className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border transition-colors ${
                     t.doneToday
-                      ? "border-success bg-success text-primary-foreground"
-                      : "border-border text-transparent"
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-input bg-card text-transparent"
                   } ${!runsToday ? "cursor-not-allowed" : ""}`}
                 >
                   {busyId === t.id ? (
@@ -255,16 +251,16 @@ export function ScheduleTab({
 
                 <div className="min-w-0 flex-1">
                   <p
-                    className={`truncate text-body font-semibold ${
-                      t.doneToday ? "text-muted-foreground line-through" : "text-foreground"
+                    className={`truncate text-body ${
+                      t.doneToday ? "text-muted-foreground" : "text-foreground"
                     }`}
                   >
                     {t.label}
                   </p>
-                  <p className="truncate text-caption text-muted-foreground">
+                  <p className="truncate text-meta text-muted-foreground">
                     {t.scheduledAt ? formatTime(t.scheduledAt) : "All day"} · {describeDays(t.daysOfWeek)}
                     {t.remindMinutesBefore > 0 ? ` · ${t.remindMinutesBefore}m before` : ""}
-                    {overdue ? " · overdue" : ""}
+                    {overdue && <span className="font-semibold text-destructive">{" · overdue"}</span>}
                   </p>
                 </div>
 
@@ -296,7 +292,7 @@ export function ScheduleTab({
                 >
                   <Pencil className="h-4 w-4" />
                 </button>
-                <button onClick={() => remove(t)} className="p-2 text-destructive" aria-label={`Remove ${t.label}`}>
+                <button onClick={() => remove(t)} className="p-2 text-muted-foreground" aria-label={`Remove ${t.label}`}>
                   <Trash2 className="h-4 w-4" />
                 </button>
               </div>
@@ -311,28 +307,27 @@ export function ScheduleTab({
 
       {/* Editor */}
       {draft && (
-        <div className="rounded-2xl card-raised p-4">
-          <p className="text-body font-semibold text-foreground">{draft.id ? "Edit task" : "New task"}</p>
+        <div className="rounded-lg card-raised p-4">
+          <p className="font-headline text-title font-semibold text-foreground">{draft.id ? "Edit task" : "New task"}</p>
 
-          <label className="mt-3 block text-caption font-semibold text-muted-foreground">Name</label>
+          <label className="mt-4 block text-meta font-semibold text-foreground">Name</label>
           <input
             value={draft.label}
             onChange={(e) => setDraft({ ...draft, label: e.target.value })}
             placeholder="Evening walk"
-            className="mt-1 w-full rounded-xl border border-input bg-card px-3 py-2.5 text-body outline-none focus:border-primary"
+            className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2.5 text-body outline-none focus:border-foreground"
           />
 
-          <label className="mt-3 block text-caption font-semibold text-muted-foreground">Type</label>
-          <div className="mt-1 flex flex-wrap gap-1.5">
+          <label className="mt-4 block text-meta font-semibold text-foreground">Type</label>
+          <div className="mt-1.5 flex flex-wrap gap-2">
             {KINDS.map((k) => (
-              <Button
-                variant={draft.kind === k.value ? "primary" : "secondary"}
-                size="sm"
+              <ChoiceChip
+                selected={draft.kind === k.value}
                 key={k.value}
                 onClick={() => setDraft({ ...draft, kind: k.value })}
               >
                 {k.label}
-              </Button>
+              </ChoiceChip>
             ))}
           </div>
 
@@ -345,13 +340,13 @@ export function ScheduleTab({
               target rather than a single undifferentiated "food". */}
           {targets.length > 0 && (
             <>
-              <label className="mt-3 block text-caption font-semibold text-muted-foreground">
+              <label className="mt-4 block text-meta font-semibold text-foreground">
                 For which item? <span className="font-normal">(optional)</span>
               </label>
               <select
                 value={draft.targetId}
                 onChange={(e) => setDraft({ ...draft, targetId: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-input bg-card px-3 py-2.5 text-body text-foreground outline-none focus:border-primary"
+                className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2.5 text-body text-foreground outline-none focus:border-foreground"
               >
                 <option value="">Just a reminder — don&apos;t log anything</option>
                 {targets.map((t) => (
@@ -363,7 +358,7 @@ export function ScheduleTab({
 
               {draft.targetId && (
                 <>
-                  <label className="mt-3 block text-caption font-semibold text-muted-foreground">
+                  <label className="mt-4 block text-meta font-semibold text-foreground">
                     Log how much when ticked?
                   </label>
                   <input
@@ -374,15 +369,15 @@ export function ScheduleTab({
                     value={draft.logAmount}
                     onChange={(e) => setDraft({ ...draft, logAmount: e.target.value })}
                     placeholder={`e.g. 1 ${targets.find((t) => t.id === draft.targetId)?.unit ?? ""}`}
-                    className="mt-1 w-full rounded-xl border border-input bg-card px-3 py-2.5 text-body outline-none focus:border-primary"
+                    className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2.5 text-body outline-none focus:border-foreground"
                   />
                 </>
               )}
             </>
           )}
 
-          <label className="mt-3 block text-caption font-semibold text-muted-foreground">Schedule</label>
-          <div className="mt-1 flex rounded-xl bg-muted p-1">
+          <label className="mt-4 block text-meta font-semibold text-foreground">Schedule</label>
+          <div className="mt-1.5 flex rounded-full border border-border bg-background p-1">
             {([
               { id: "daily", label: "Time of day" },
               { id: "interval", label: "Every N days" },
@@ -390,8 +385,8 @@ export function ScheduleTab({
               <button
                 key={m.id}
                 onClick={() => setDraft({ ...draft, recurrence: m.id })}
-                className={`flex-1 rounded-lg py-2 text-caption font-semibold transition-colors ${
-                  draft.recurrence === m.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
+                className={`flex-1 rounded-full py-2 text-meta font-semibold transition-colors ${
+                  draft.recurrence === m.id ? "bg-foreground text-background" : "text-muted-foreground"
                 }`}
               >
                 {m.label}
@@ -401,69 +396,67 @@ export function ScheduleTab({
 
           {draft.recurrence === "interval" && (
             <>
-              <label className="mt-3 block text-caption font-semibold text-muted-foreground">How often</label>
-              <div className="mt-1 flex flex-wrap gap-1.5">
+              <label className="mt-4 block text-meta font-semibold text-foreground">How often</label>
+              <div className="mt-1.5 flex flex-wrap gap-2">
                 {COURSE_PRESETS.map((c) => (
-                  <Button
-                    variant={draft.intervalDays === c.intervalDays ? "primary" : "secondary"}
-                    size="sm"
+                  <ChoiceChip
+                    selected={draft.intervalDays === c.intervalDays}
                     key={c.intervalDays}
                     onClick={() => setDraft({ ...draft, intervalDays: c.intervalDays })}
                   >
                     {c.label}
-                  </Button>
+                  </ChoiceChip>
                 ))}
               </div>
 
-              <label className="mt-3 block text-caption font-semibold text-muted-foreground">First dose</label>
+              <label className="mt-4 block text-meta font-semibold text-foreground">First dose</label>
               <input
                 type="date"
                 value={draft.nextDueOn || todayIso()}
                 onChange={(e) => setDraft({ ...draft, nextDueOn: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-input bg-card px-3 py-2.5 text-body outline-none focus:border-primary"
+                className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2.5 text-body outline-none focus:border-foreground"
               />
 
-              <label className="mt-3 block text-caption font-semibold text-muted-foreground">
+              <label className="mt-4 block text-meta font-semibold text-foreground">
                 For how long <span className="font-normal">(the course retires itself)</span>
               </label>
-              <div className="mt-1 flex flex-wrap gap-1.5">
+              <div className="mt-1.5 flex flex-wrap gap-2">
                 {DURATION_PRESETS.map((d) => (
-                  <Button
-                    variant={draft.durationDays === d.days ? "primary" : "secondary"}
-                    size="sm"
+                  <ChoiceChip
+                    selected={draft.durationDays === d.days}
                     key={d.label}
                     onClick={() => setDraft({ ...draft, durationDays: d.days })}
                   >
                     {d.label}
-                  </Button>
+                  </ChoiceChip>
                 ))}
               </div>
 
-              <label className="mt-3 block text-caption font-semibold text-muted-foreground">
+              <label className="mt-4 block text-meta font-semibold text-foreground">
                 Dose <span className="font-normal">(optional)</span>
               </label>
               <input
                 value={draft.dose}
                 onChange={(e) => setDraft({ ...draft, dose: e.target.value })}
                 placeholder="1 tablet, 0.5 ml…"
-                className="mt-1 w-full rounded-xl border border-input bg-card px-3 py-2.5 text-body outline-none focus:border-primary"
+                className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2.5 text-body outline-none focus:border-foreground"
               />
             </>
           )}
 
           {draft.recurrence === "daily" && (
             <>
-          <label className="mt-3 block text-caption font-semibold text-muted-foreground">
+          <label className="mt-4 block text-meta font-semibold text-foreground">
             Time <span className="font-normal">(leave empty for all day)</span>
           </label>
           <input
             type="time"
             value={draft.scheduledAt}
             onChange={(e) => setDraft({ ...draft, scheduledAt: e.target.value })}
-            className="mt-1 w-full rounded-xl border border-input bg-card px-3 py-2.5 text-body outline-none focus:border-primary"
+            className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2.5 text-body outline-none focus:border-foreground"
           />
 
-          <label className="mt-3 block text-caption font-semibold text-muted-foreground">
+          <label className="mt-4 block text-meta font-semibold text-foreground">
             Repeats <span className="font-normal">(none selected = every day)</span>
           </label>
           <div className="mt-1 flex gap-1.5">
@@ -479,8 +472,8 @@ export function ScheduleTab({
                     })
                   }
                   aria-pressed={on}
-                  className={`h-9 flex-1 rounded-lg text-caption font-semibold transition-colors ${
-                    on ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                  className={`h-10 flex-1 rounded-full border text-meta font-semibold transition-colors ${
+                    on ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground"
                   }`}
                 >
                   {d[0]}
@@ -491,18 +484,17 @@ export function ScheduleTab({
             </>
           )}
 
-          <label className="mt-3 block text-caption font-semibold text-muted-foreground">Remind me</label>
+          <label className="mt-4 block text-meta font-semibold text-foreground">Remind me</label>
           <div className="mt-1 flex gap-1.5">
             {[0, 15, 30, 60].map((m) => (
-              <Button
-                variant={draft.remind === m ? "primary" : "secondary"}
-                size="sm"
+              <ChoiceChip
+                selected={draft.remind === m}
                 key={m}
                 onClick={() => setDraft({ ...draft, remind: m })}
                 className="flex-1"
               >
                 {m === 0 ? "On time" : `${m}m early`}
-              </Button>
+              </ChoiceChip>
             ))}
           </div>
 

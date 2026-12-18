@@ -35,10 +35,10 @@ export function PetPickerSheet({
         if (!next) onClose()
       }}
       overlayClassName="flex items-end justify-center bg-black/40 sm:items-center"
-      className="w-full max-w-md rounded-t-3xl bg-card p-5 shadow-float sm:rounded-3xl"
+      className="w-full max-w-md rounded-t-lg bg-card p-5 shadow-float sm:rounded-lg"
     >
           <DialogTitle className="text-title font-semibold leading-normal text-foreground">{title}</DialogTitle>
-          <div className="mt-3 overflow-hidden rounded-2xl border border-border">
+          <div className="mt-3 overflow-hidden rounded-lg border border-border">
             {pets.map((pet, idx) => {
               const SpeciesIcon = pet.species === "dog" ? Dog : Cat
               return (
@@ -49,7 +49,7 @@ export function PetPickerSheet({
                     idx < pets.length - 1 ? "border-b border-border" : ""
                   }`}
                 >
-                  <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-xl bg-muted">
+                  <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg bg-muted">
                     <Image src={pet.image} alt={pet.name} fill sizes="40px" className="object-cover" unoptimized={!canOptimize(pet.image)} />
                   </div>
                   <div className="min-w-0 flex-1">

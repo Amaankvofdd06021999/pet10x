@@ -1,6 +1,6 @@
 "use client"
 
-import { Button } from "@/components/ui/button"
+import { ChoiceChip } from "@/components/ui/choice-chip"
 import { useState } from "react"
 import Image from "next/image"
 import { canOptimize } from "@/lib/image-src"
@@ -36,15 +36,14 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
         {categories.length > 2 && (
           <div className="no-scrollbar mb-4 flex gap-1.5 overflow-x-auto">
             {categories.map((c) => (
-              <Button
-                variant={category === c ? "primary" : "secondary"}
-                size="sm"
+              <ChoiceChip
+                selected={category === c}
                 key={c}
                 onClick={() => setCategory(c)}
                 className="flex-shrink-0"
               >
-                {c}
-              </Button>
+                {c === "all" ? "All" : c}
+              </ChoiceChip>
             ))}
           </div>
         )}
@@ -54,16 +53,16 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
         ) : shown.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center">
+          <div className="rounded-lg border border-border bg-card p-10 text-center">
             <ShoppingBag className="mx-auto h-7 w-7 text-muted-foreground" />
             <p className="mt-2 text-body font-semibold text-foreground">Nothing here yet</p>
-            <p className="mt-1 text-meta leading-relaxed text-muted-foreground">
+            <p className="mt-1 text-meta text-muted-foreground">
               We&apos;re still picking products worth recommending. Check back soon.
             </p>
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-3 lg:grid-cols-4">
               {shown.map((item) => {
                 const href = safeAffiliateUrl(item.affiliateUrl)
                 if (!href) return null
@@ -75,9 +74,9 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
                     // noreferrer as well as noopener: the destination is a
                     // commercial third party and does not need our URL.
                     rel="noopener noreferrer nofollow sponsored"
-                    className="flex flex-col overflow-hidden rounded-2xl card-interactive transition-transform active:scale-[0.98]"
+                    className="group flex min-w-0 flex-col"
                   >
-                    <div className="relative aspect-square w-full bg-muted">
+                    <div className="relative aspect-square w-full overflow-hidden rounded-lg border border-border bg-card">
                       {item.imageUrl ? (
                         <Image src={item.imageUrl} alt="" fill sizes="(max-width: 640px) 50vw, 320px" className="object-cover" unoptimized={!canOptimize(item.imageUrl)} />
                       ) : (
@@ -86,15 +85,15 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
                         </span>
                       )}
                     </div>
-                    <div className="flex flex-1 flex-col p-3">
-                      <p className="line-clamp-2 text-meta font-semibold leading-snug text-foreground">
+                    <div className="flex flex-1 flex-col pt-2.5">
+                      <p className="line-clamp-2 text-body text-foreground">
                         {item.title}
                       </p>
                       {item.merchant && (
-                        <p className="mt-0.5 truncate text-caption text-muted-foreground">{item.merchant}</p>
+                        <p className="truncate text-meta text-muted-foreground">{item.merchant}</p>
                       )}
-                      <div className="mt-auto flex items-center justify-between gap-2 pt-2">
-                        <span className="text-meta font-bold text-foreground">{item.priceLabel ?? "View"}</span>
+                      <div className="mt-auto flex items-center gap-2 pt-1">
+                        <span className="text-body font-semibold text-foreground">{item.priceLabel ?? "View"}</span>
                         <ExternalLink className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
                       </div>
                     </div>
@@ -106,7 +105,7 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
             {/* Required, not decorative: recommending products for commission
                 without saying so is the kind of thing that gets an app pulled,
                 and prices are not synced so they must not read as live. */}
-            <p className="mt-5 text-center text-caption leading-relaxed text-muted-foreground">
+            <p className="mt-8 text-meta text-muted-foreground">
               Pet10x may earn a commission on purchases made through these links, at no extra cost to you.
               Prices are a guide — the merchant&apos;s checkout is the real one.
             </p>

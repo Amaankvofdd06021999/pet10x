@@ -52,11 +52,11 @@ export function PetChips({
             key={pet.id}
             onClick={() => onSelect(pet.id)}
             aria-pressed={active}
-            className={`flex flex-shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-meta font-semibold transition-colors ${
-              active ? "border-primary bg-primary-soft text-foreground" : "border-border bg-card text-muted-foreground"
+            className={`flex flex-shrink-0 items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-meta font-semibold transition-colors ${
+              active ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground"
             }`}
           >
-            <PetAvatar pet={pet} size={18} />
+            <PetAvatar pet={pet} size={24} />
             {pet.name}
           </button>
         )

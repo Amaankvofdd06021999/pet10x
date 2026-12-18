@@ -77,7 +77,7 @@ export function PhotoAttachButton({ images, onChange, onError, disabled }: Photo
         disabled={disabled || preparing}
         aria-label="Attach a photo"
         aria-busy={preparing}
-        className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted disabled:opacity-40"
+        className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted disabled:opacity-40"
       >
         {preparing ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}
       </button>
@@ -104,7 +104,7 @@ export function PhotoAttachPreview({ images, onChange }: Pick<PhotoAttachProps, 
             type="button"
             onClick={() => remove(image.id)}
             aria-label="Remove photo"
-            className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/50 text-white"
+            className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-card text-foreground"
           >
             <X className="h-3 w-3" />
           </button>

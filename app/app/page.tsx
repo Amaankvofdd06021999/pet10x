@@ -33,7 +33,8 @@ import {
   type AppRoute,
 } from "@/lib/app-route"
 import { UnsavedGuardProvider, useUnsavedShellGuard } from "@/components/use-unsaved-guard"
-import { Loader2, PawPrint } from "lucide-react"
+import { BrandLogo } from "@/components/brand-logo"
+import { Loader2 } from "lucide-react"
 import { historyStateWithout } from "@/lib/history-state"
 
 // Every screen except Home downloads when first opened, so the first /app load
@@ -102,22 +103,22 @@ const AccommodationRequestScreen = dynamic(() => import("@/components/screens/ac
  * evidence that the breakpoint was never the thing gating the column.
  */
 const CONTENT_MAX: Record<ScreenKey, string> = {
-  home: "max-w-2xl",
-  community: "max-w-2xl",
+  home: "max-w-5xl",
+  community: "max-w-5xl",
   services: "max-w-5xl",
   alerts: "max-w-2xl",
-  profile: "max-w-2xl",
+  profile: "max-w-4xl",
   // A resident reads one case at a time, and the ledger inside it is prose.
   "my-cases": "max-w-2xl",
-  "pet-detail": "max-w-3xl",
+  "pet-detail": "max-w-5xl",
   "add-pet": "max-w-2xl",
   "pet-care": "max-w-2xl",
   "ai-chat": "max-w-2xl",
   "link-building": "max-w-2xl",
-  "business-detail": "max-w-2xl",
+  "business-detail": "max-w-4xl",
   "my-bookings": "max-w-2xl",
-  "my-vets": "max-w-3xl",
-  shop: "max-w-3xl",
+  "my-vets": "max-w-4xl",
+  shop: "max-w-5xl",
   report: "max-w-2xl",
   /* A bylaw is prose and is read as a column, at the same width as every other
      resident screen. Without an entry here the screen silently falls back to
@@ -134,7 +135,7 @@ const CONTENT_MAX: Record<ScreenKey, string> = {
   violations: "max-w-5xl",
   approvals: "max-w-5xl",
   incidents: "max-w-5xl",
-  settings: "max-w-2xl",
+  settings: "max-w-3xl",
 }
 
 function AppContent() {
@@ -460,9 +461,7 @@ function AppContent() {
   if (isLoading) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-3 animate-in fade-in duration-300">
-        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary shadow-card">
-          <PawPrint className="h-6 w-6 text-primary-foreground" strokeWidth={2.5} />
-        </span>
+        <BrandLogo className="h-12" />
         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
       </div>
     )
@@ -471,7 +470,7 @@ function AppContent() {
   // Unauthenticated / guest flows — centered on desktop, full-screen on mobile.
   if (!isAuthenticated) {
     return (
-      <div key="sign-in" className="mx-auto w-full max-w-md animate-in fade-in duration-300">
+      <div key="sign-in" className="animate-in fade-in duration-300">
         <SignInScreen />
       </div>
     )
@@ -497,7 +496,7 @@ function AppContent() {
    */
   if (user && viewAs === "pet-owner" && !user.onboarded) {
     return (
-      <div key="onboarding" className="mx-auto w-full max-w-md animate-in fade-in duration-300">
+      <div key="onboarding" className="animate-in fade-in duration-300">
         <OnboardingFlow />
       </div>
     )
@@ -539,10 +538,15 @@ function AppContent() {
   // A form takes the whole phone screen: no tab bar to tap away from it by
   // accident. The desktop sidebar stays (and is guarded like everything else).
   const onForm = isScreenKey(currentScreen) && FORM_SCREENS.has(currentScreen)
+  // A business page has its own bar along the bottom (price and Book).
+  const hideTabBar = onForm || currentScreen === "business-detail"
+
+  // The assistant is a screen over a tab; the menus mark it while it is open.
+  const shownTab = currentScreen === "ai-chat" ? "ai-chat" : activeTab
 
   return (
     <div className="bg-background md:flex md:min-h-dvh">
-      <AppSidebar activeTab={activeTab} onTabChange={handleTabChange} />
+      <AppSidebar activeTab={shownTab} onTabChange={handleTabChange} />
 
       <div className="flex-1 md:min-w-0">
         {/* `overflow-x-clip` is the backstop: a screen with a wide table or a
@@ -553,7 +557,7 @@ function AppContent() {
             content's intrinsic width. */}
         <div
           key={currentScreen}
-          className={`mx-auto w-full min-w-0 overflow-x-clip ${contentMax} animate-in fade-in duration-200`}
+          className={`mx-auto w-full min-w-0 overflow-x-clip ${contentMax} md:px-4 md:pt-5 animate-in fade-in duration-200`}
         >
           {currentScreen === "pet-detail" ? (
             <PetDetailScreen
@@ -640,7 +644,7 @@ function AppContent() {
         </div>
       </div>
 
-      {!onForm && <IOSTabBar activeTab={activeTab} onTabChange={handleTabChange} />}
+      {!hideTabBar && <IOSTabBar activeTab={shownTab} onTabChange={handleTabChange} />}
     </div>
   )
 }

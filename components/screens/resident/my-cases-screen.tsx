@@ -49,16 +49,12 @@ import { STAGE_LABEL, isTerminal } from "@/lib/data/violations"
 import { DISPUTE_WINDOW_DAYS, canDispute, describeWhyNot, disputeDeadline } from "@/lib/data/disputes"
 import type { ResidentCase, ViolationStage } from "@/lib/data/types"
 import {
-  AlertTriangle,
-  CheckCircle2,
+  Check,
   ChevronDown,
-  DollarSign,
-  Gavel,
   Loader2,
   Scale,
   ShieldCheck,
   X,
-  XCircle,
 } from "lucide-react"
 
 const MAX_REASON = 2000
@@ -68,14 +64,14 @@ const MAX_REASON = 2000
  *  Phase 2 found on the manager's dashboard. */
 const STAGE_STYLE: Record<
   ViolationStage,
-  { color: string; badge: "neutral" | "warning" | "danger" | "success"; icon: typeof AlertTriangle }
+  { badge: "idle" | "warning" | "danger" | "success" }
 > = {
-  open: { color: "bg-muted text-muted-foreground", badge: "neutral", icon: ShieldCheck },
-  warning: { color: "bg-warning-soft text-foreground", badge: "warning", icon: Gavel },
-  fine_1: { color: "bg-destructive-soft text-destructive", badge: "danger", icon: DollarSign },
-  fine_2: { color: "bg-destructive-soft text-destructive", badge: "danger", icon: DollarSign },
-  resolved: { color: "bg-success-soft text-success", badge: "success", icon: CheckCircle2 },
-  dismissed: { color: "bg-muted text-muted-foreground", badge: "neutral", icon: XCircle },
+  open: { badge: "idle" },
+  warning: { badge: "warning" },
+  fine_1: { badge: "danger" },
+  fine_2: { badge: "danger" },
+  resolved: { badge: "success" },
+  dismissed: { badge: "idle" },
 }
 
 /**
@@ -133,14 +129,14 @@ function money(cents: number, currency: string): string {
  * lookup is guarded — but the TABLE is exhaustive, which is the half that
  * matters.
  */
-const FINE_STATUS_WORDS: Record<string, { label: string; tone: string; owed: boolean }> = {
-  issued: { label: "Unpaid", tone: "bg-destructive-soft text-foreground", owed: true },
-  partially_paid: { label: "Part paid", tone: "bg-warning-soft text-foreground", owed: true },
-  disputed: { label: "Under appeal", tone: "bg-warning-soft text-foreground", owed: true },
-  paid: { label: "Paid", tone: "bg-success-soft text-foreground", owed: false },
-  waived: { label: "Waived", tone: "bg-success-soft text-foreground", owed: false },
-  remitted: { label: "Remitted", tone: "bg-success-soft text-foreground", owed: false },
-  written_off: { label: "Written off", tone: "bg-muted text-muted-foreground", owed: false },
+const FINE_STATUS_WORDS: Record<string, { label: string; tone: "danger" | "warning" | "success" | "idle"; owed: boolean }> = {
+  issued: { label: "Unpaid", tone: "danger", owed: true },
+  partially_paid: { label: "Part paid", tone: "warning", owed: true },
+  disputed: { label: "Under appeal", tone: "warning", owed: true },
+  paid: { label: "Paid", tone: "success", owed: false },
+  waived: { label: "Waived", tone: "success", owed: false },
+  remitted: { label: "Remitted", tone: "success", owed: false },
+  written_off: { label: "Written off", tone: "idle", owed: false },
 }
 
 export function MyCasesScreen({
@@ -171,6 +167,10 @@ export function MyCasesScreen({
   const live = useMemo(() => cases.filter((c) => c.resolvedAt === null), [cases])
   const closed = useMemo(() => cases.filter((c) => c.resolvedAt !== null), [cases])
 
+  /* One open case is the whole reason for being here, so it starts open. */
+  const openId = expanded ?? (live.length === 1 ? live[0].id : null)
+  const toggle = (id: string) => setExpanded(openId === id ? "" : id)
+
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <IOSNavBar
@@ -179,7 +179,7 @@ export function MyCasesScreen({
         leftAction={<NavBackButton onClick={onBack} />}
       />
 
-      <main className="ios-scroll flex-1 px-4 pb-24">
+      <main className="ios-scroll flex-1 px-4 pb-24 pt-2">
         {isLoading && cases.length === 0 && (
           <div className="flex justify-center py-10">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -187,8 +187,8 @@ export function MyCasesScreen({
         )}
 
         {error && (
-          <div className="mb-4 rounded-xl border border-border bg-destructive-soft p-3">
-            <p className="text-caption leading-relaxed text-foreground">
+          <div className="mb-4 rounded-lg border border-border bg-card p-4">
+            <p className="text-meta text-foreground">
               {error}
             </p>
           </div>
@@ -197,12 +197,10 @@ export function MyCasesScreen({
         <NoticesReceived />
 
         {!isLoading && !error && cases.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success-soft">
-              <ShieldCheck className="h-6 w-6 text-success" />
-            </div>
-            <h3 className="mt-4 text-body font-semibold text-foreground">No cases against you</h3>
-            <p className="mx-auto mt-1 max-w-[24rem] text-meta leading-relaxed text-muted-foreground">
+          <div className="rounded-lg border border-border bg-card p-8 text-center">
+            <ShieldCheck className="mx-auto h-7 w-7 text-success" />
+            <h3 className="mt-3 text-title text-foreground">No cases against you</h3>
+            <p className="mx-auto mt-1 max-w-[24rem] text-meta text-muted-foreground">
               Your building has not opened a pet bylaw case involving your unit. If one is ever opened, it appears
               here with everything your strata has recorded about it.
             </p>
@@ -212,13 +210,13 @@ export function MyCasesScreen({
         {live.length > 0 && (
           <>
             <SectionHeading>{`Open cases (${live.length})`}</SectionHeading>
-            <div className="grid gap-2.5">
+            <div className="mb-8 grid gap-3">
               {live.map((c) => (
                 <CaseCard
                   key={c.id}
                   c={c}
-                  open={expanded === c.id}
-                  onToggle={() => setExpanded(expanded === c.id ? null : c.id)}
+                  open={openId === c.id}
+                  onToggle={() => toggle(c.id)}
                   onDispute={() => setDisputing(c)}
                 />
               ))}
@@ -229,13 +227,13 @@ export function MyCasesScreen({
         {closed.length > 0 && (
           <>
             <SectionHeading>{`Closed cases (${closed.length})`}</SectionHeading>
-            <div className="grid gap-2.5">
+            <div className="mb-8 grid gap-3">
               {closed.map((c) => (
                 <CaseCard
                   key={c.id}
                   c={c}
-                  open={expanded === c.id}
-                  onToggle={() => setExpanded(expanded === c.id ? null : c.id)}
+                  open={openId === c.id}
+                  onToggle={() => toggle(c.id)}
                   onDispute={() => setDisputing(c)}
                 />
               ))}
@@ -260,7 +258,7 @@ export function MyCasesScreen({
 
 function SectionHeading({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="mb-2 mt-4 px-1 text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+    <h2 className="mb-3 text-title text-foreground">
       {children}
     </h2>
   )
@@ -282,7 +280,6 @@ function CaseCard({
   onDispute: () => void
 }) {
   const style = STAGE_STYLE[c.stage]
-  const StageIcon = style.icon
   const openDispute = c.disputes.find((d) => d.outcome === null) ?? null
   const disputeThisStage = c.disputes.find((d) => d.stage === c.stage) ?? null
 
@@ -294,37 +291,30 @@ function CaseCard({
   })
 
   return (
-    <div className="overflow-hidden rounded-xl card-raised">
-      <button onClick={onToggle} className="flex w-full items-start gap-3 p-3 text-left">
-        <span className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg ${style.color}`}>
-          <StageIcon className="h-4 w-4" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-body font-semibold capitalize text-foreground">{c.type}</p>
-          <p className="truncate text-caption text-muted-foreground">
+    <div className="overflow-hidden rounded-lg card-raised">
+      <button onClick={onToggle} aria-expanded={open} className="block w-full p-5 text-left">
+        <span className="flex items-start justify-between gap-3">
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <Badge variant={style.badge}>{STAGE_LABEL[c.stage]}</Badge>
+            {openDispute && <Badge variant="warning">Under appeal</Badge>}
+          </span>
+          <span className="flex flex-shrink-0 items-center gap-1.5 text-meta text-muted-foreground">
             {`Opened ${longDate(c.openedAt)}`}
-            {c.petName ? ` · ${c.petName}` : ""}
-          </p>
-        </div>
-        <div className="flex flex-shrink-0 items-center gap-1.5">
-          {openDispute && (
-            <Badge variant="warning">Under appeal</Badge>
-          )}
-          <Badge variant={style.badge}>{STAGE_LABEL[c.stage]}</Badge>
-          <ChevronDown
-            className={`h-4 w-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`}
-          />
-        </div>
+            <ChevronDown className={`h-5 w-5 transition-transform ${open ? "rotate-180" : ""}`} />
+          </span>
+        </span>
+        <span className="mt-1.5 block font-headline text-heading font-semibold text-foreground first-letter:uppercase">
+          {c.type}
+        </span>
+        {c.petName && <span className="block text-meta text-muted-foreground">{c.petName}</span>}
       </button>
 
       {open && (
-        <div className="border-t border-border px-3 pb-3 pt-3">
+        <div className="px-5 pb-5">
           {/* Where it stands, in words. */}
-          <p className="text-caption leading-relaxed text-muted-foreground">{LADDER_SENTENCE[c.stage]}</p>
+          <p className="text-body text-muted-foreground">{LADDER_SENTENCE[c.stage]}</p>
           {c.resolutionOutcome && isTerminal(c.stage) && (
-            <p className="mt-1.5 text-caption leading-relaxed text-foreground">
-              {`Outcome recorded: ${c.resolutionOutcome}`}
-            </p>
+            <p className="mt-1.5 text-body text-foreground">{`Outcome recorded: ${c.resolutionOutcome}`}</p>
           )}
 
           <History c={c} />
@@ -343,9 +333,9 @@ function CaseCard({
 function History({ c }: { c: ResidentCase }) {
   if (c.events.length === 0) {
     return (
-      <div className="mt-3">
+      <div className="mt-5 border-t border-border pt-5">
         <SubHeading>What has happened</SubHeading>
-        <p className="text-caption leading-relaxed text-muted-foreground">
+        <p className="text-meta text-muted-foreground">
           Nothing has been recorded on this case yet.
         </p>
       </div>
@@ -353,9 +343,9 @@ function History({ c }: { c: ResidentCase }) {
   }
 
   return (
-    <div className="mt-3">
+    <div className="mt-5 border-t border-border pt-5">
       <SubHeading>What has happened</SubHeading>
-      <ol className="space-y-2.5">
+      <ol>
         {c.events.map((e) => {
           /*
            * A self-transition must not render as "Warning → Warning". A
@@ -384,14 +374,20 @@ function History({ c }: { c: ResidentCase }) {
           const migrated = e.fromStage === null && (e.note ?? "").startsWith("Migrated from ")
           const opened = e.fromStage === null && !migrated
           return (
-            <li key={e.id} className="border-l-2 border-border pl-3">
-              <p className="text-caption font-medium text-muted-foreground">
+            <li
+              key={e.id}
+              className="relative pb-4 pl-8 before:absolute before:bottom-0 before:left-[9px] before:top-6 before:w-px before:bg-border last:pb-0 last:before:hidden"
+            >
+              <span aria-hidden="true" className="absolute left-0 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-foreground">
+                <Check className="h-3 w-3 text-background" strokeWidth={3} />
+              </span>
+              <p className="text-meta text-muted-foreground">
                 {longDate(e.occurredOn ?? e.createdAt)}
               </p>
               {migrated ? (
                 <>
-                  <p className="text-caption font-semibold text-muted-foreground">Record-keeping entry</p>
-                  <p className="text-caption leading-relaxed text-muted-foreground">
+                  <p className="text-body text-foreground">Record-keeping entry</p>
+                  <p className="text-meta text-muted-foreground">
                     {`Your building's system renamed its case stages on this date. This case became "${STAGE_LABEL[
                       e.toStage
                     ].toLowerCase()}". Nothing about the case itself changed.`}
@@ -400,15 +396,15 @@ function History({ c }: { c: ResidentCase }) {
               ) : (
                 <>
                   {!isSelf && (
-                    <p className="text-caption font-semibold text-foreground">
+                    <p className="text-body text-foreground">
                       {opened
                         ? `Case opened at ${STAGE_LABEL[e.toStage].toLowerCase()}`
                         : `${STAGE_LABEL[e.fromStage!]} → ${STAGE_LABEL[e.toStage]}`}
                     </p>
                   )}
-                  {e.note && <p className="text-caption leading-relaxed text-foreground">{e.note}</p>}
+                  {e.note && <p className="text-meta text-foreground">{e.note}</p>}
                   {!e.note && isSelf && (
-                    <p className="text-caption italic leading-relaxed text-muted-foreground">
+                    <p className="text-meta italic text-muted-foreground">
                       {`A note was recorded on this case at the ${STAGE_LABEL[e.toStage].toLowerCase()} stage.`}
                     </p>
                   )}
@@ -423,7 +419,7 @@ function History({ c }: { c: ResidentCase }) {
 }
 
 function SubHeading({ children }: { children: React.ReactNode }) {
-  return <p className="mb-1.5 text-caption font-semibold uppercase tracking-wide text-muted-foreground">{children}</p>
+  return <p className="mb-3 text-body font-semibold text-foreground">{children}</p>
 }
 
 /* ------------------------------------------------------------------ */
@@ -435,20 +431,20 @@ function Money({ c }: { c: ResidentCase }) {
   const anyOwed = c.fines.some((f) => FINE_STATUS_WORDS[f.status]?.owed ?? true)
 
   return (
-    <div className="mt-3">
+    <div className="mt-5 border-t border-border pt-5">
       <SubHeading>Fines</SubHeading>
-      <div className="space-y-1.5">
+      <div className="divide-y divide-border">
         {c.fines.map((f) => {
           const words = FINE_STATUS_WORDS[f.status]
           return (
-            <div key={f.id} className="flex items-center justify-between rounded-lg bg-muted px-2.5 py-2">
+            <div key={f.id} className="flex items-center justify-between gap-3 py-3 first:pt-0">
               <div className="min-w-0">
-                <p className="text-meta font-bold text-foreground">{money(f.amountCents, f.currency)}</p>
+                <p className="text-body font-semibold text-foreground">{money(f.amountCents, f.currency)}</p>
                 {f.dueOn && (
-                  <p className="text-caption text-muted-foreground">{`Due ${longDate(f.dueOn)}`}</p>
+                  <p className="text-meta text-muted-foreground">{`Due ${longDate(f.dueOn)}`}</p>
                 )}
               </div>
-              <Badge className={`flex-shrink-0 ${words?.tone ?? "bg-muted text-muted-foreground"}`}>
+              <Badge variant={words?.tone ?? "idle"}>
                 {words?.label ?? f.status.replace(/_/g, " ")}
               </Badge>
             </div>
@@ -463,7 +459,7 @@ function Money({ c }: { c: ResidentCase }) {
          * a resident who finds no way to pay and no explanation concludes the
          * app is broken, and then does nothing.
          */
-        <p className="mt-2 text-caption leading-relaxed text-muted-foreground">
+        <p className="mt-2 text-meta text-muted-foreground">
           Fines are paid to your strata directly, the same way as any other levy — Pet10x does not take payments.
           Contact your strata or property manager to arrange it.
         </p>
@@ -489,22 +485,22 @@ function DisputePanel({
   const decided = c.disputes.filter((d) => d.outcome !== null)
 
   return (
-    <div className="mt-3 border-t border-border pt-3">
+    <div className="mt-5 border-t border-border pt-5">
       <SubHeading>Your appeal</SubHeading>
 
       {/* State 3: one is open. */}
       {openDispute && (
-        <div className="rounded-lg border border-border bg-warning-soft p-2.5">
-          <p className="text-caption font-semibold text-foreground">
+        <div className="rounded-md border border-border p-4">
+          <p className="text-body text-foreground">
             {`Waiting on your strata — filed ${longDate(openDispute.filedAt)}`}
           </p>
-          <p className="mt-1 text-caption text-muted-foreground">
+          <p className="mt-1 text-meta text-muted-foreground">
             {`You disputed the ${STAGE_LABEL[openDispute.stage].toLowerCase()} stage. You said:`}
           </p>
-          <p className="mt-1 whitespace-pre-wrap text-caption leading-relaxed text-foreground">
+          <p className="mt-1 whitespace-pre-wrap text-meta text-foreground">
             {openDispute.reason}
           </p>
-          <p className="mt-2 text-caption leading-relaxed text-muted-foreground">
+          <p className="mt-2 text-meta text-muted-foreground">
             While this is open your building cannot move the case forward, and no reminder will be sent about a fine
             it covers.
           </p>
@@ -515,21 +511,19 @@ function DisputePanel({
       {decided.map((d) => (
         <div
           key={`${d.stage}-${d.decidedAt}`}
-          className={`mt-1.5 rounded-lg p-2.5 ${
-            d.outcome === "overturned" ? "bg-success-soft border border-border" : "bg-muted"
-          }`}
+          className="mt-3 rounded-md border border-border p-4"
         >
-          <p className="text-caption font-semibold text-foreground">
+          <p className="text-body text-foreground">
             {d.outcome === "overturned"
               ? `Appeal succeeded — decided ${longDate(d.decidedAt)}`
               : `Appeal not successful — decided ${longDate(d.decidedAt)}`}
           </p>
-          <p className="mt-1 text-caption text-muted-foreground">
+          <p className="mt-1 text-meta text-muted-foreground">
             {`You disputed the ${STAGE_LABEL[d.stage].toLowerCase()} stage on ${longDate(d.filedAt)}. You said:`}
           </p>
-          <p className="mt-1 whitespace-pre-wrap text-caption leading-relaxed text-foreground">{d.reason}</p>
-          <p className="mt-2 text-caption text-muted-foreground">Your strata replied:</p>
-          <p className="mt-0.5 whitespace-pre-wrap text-caption leading-relaxed text-foreground">
+          <p className="mt-1 whitespace-pre-wrap text-meta text-foreground">{d.reason}</p>
+          <p className="mt-2 text-meta text-muted-foreground">Your strata replied:</p>
+          <p className="mt-0.5 whitespace-pre-wrap text-meta text-foreground">
             {d.decidedNote ?? "No reason was given."}
           </p>
         </div>
@@ -538,10 +532,10 @@ function DisputePanel({
       {/* State 1: nothing filed and one may be. */}
       {!openDispute && verdict.ok && (
         <>
-          <Button variant="secondary" size="sm" onClick={onDispute} className="w-full">
+          <Button variant="secondary" onClick={onDispute} className="w-full sm:w-auto sm:px-8">
             Dispute this
           </Button>
-          <p className="mt-1.5 text-caption leading-relaxed text-muted-foreground">
+          <p className="mt-2.5 text-meta text-muted-foreground">
             {`You have until ${longDate(disputeDeadline(c.anchorIso))} to contest the ${STAGE_LABEL[
               c.stage
             ].toLowerCase()} stage — ${DISPUTE_WINDOW_DAYS} days from the date it was issued.`}
@@ -559,7 +553,7 @@ function DisputePanel({
         saying the same thing in more detail.
       */}
       {!openDispute && !verdict.ok && !(verdict.reason === "already" && decided.length > 0) && (
-        <p className="text-caption leading-relaxed text-muted-foreground">
+        <p className="text-meta text-muted-foreground">
           {describeWhyNot(verdict.reason, disputeDeadline(c.anchorIso))}
         </p>
       )}
@@ -616,7 +610,7 @@ function DisputeSheet({
         if (!next && !busy) onClose()
       }}
       overlayClassName="flex items-end justify-center bg-black/40 sm:items-center"
-      className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-card p-5 sm:rounded-2xl"
+      className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-lg bg-card p-5 sm:rounded-lg"
     >
           <div className="mb-4 flex items-center justify-between">
             <DialogTitle className="text-title font-semibold leading-normal text-foreground">Dispute this finding</DialogTitle>
@@ -625,19 +619,19 @@ function DisputeSheet({
             </button>
           </div>
 
-          <div className="mb-4 rounded-xl bg-muted p-3">
+          <div className="mb-4 rounded-md border border-border p-4">
             <p className="text-meta font-semibold capitalize text-foreground">{c.type}</p>
-            <p className="mt-0.5 text-caption leading-relaxed text-muted-foreground">
+            <p className="mt-0.5 text-meta text-muted-foreground">
               {`You are disputing the ${STAGE_LABEL[c.stage].toLowerCase()} of ${stageDate}.`}
             </p>
             {c.fines.length > 0 && (
-              <p className="mt-1 text-caption leading-relaxed text-muted-foreground">
+              <p className="mt-1 text-meta text-muted-foreground">
                 {`While your appeal is open, any unpaid fine on this case is marked as under appeal and your building will not chase it.`}
               </p>
             )}
           </div>
 
-          <label className="mb-1 block text-caption font-semibold text-muted-foreground" htmlFor="dispute-reason">
+          <label className="mb-1 block text-meta font-semibold text-foreground" htmlFor="dispute-reason">
             Why do you disagree?
           </label>
           <textarea
@@ -646,10 +640,10 @@ function DisputeSheet({
             onChange={(e) => setReason(e.target.value)}
             rows={6}
             placeholder="Describe what actually happened, and anything your strata should take into account."
-            className="w-full rounded-xl border border-border bg-background px-3 py-2 text-body text-foreground focus:border-primary focus:outline-none"
+            className="w-full rounded-md border border-input bg-card px-3 py-3 text-body text-foreground focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
           />
           <div className="mt-1 flex items-center justify-between">
-            <p className="text-caption leading-relaxed text-muted-foreground">
+            <p className="text-meta text-muted-foreground">
               Your building&rsquo;s managers read this exactly as you write it.
             </p>
             <span
@@ -661,7 +655,7 @@ function DisputeSheet({
             </span>
           </div>
 
-          <p className="mt-3 flex items-start gap-1.5 text-caption leading-relaxed text-muted-foreground">
+          <p className="mt-3 flex items-start gap-1.5 text-meta text-muted-foreground">
             <Scale className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
             <span>
               You can dispute each stage of a case once. If the case later escalates, you can dispute that stage
@@ -688,24 +682,17 @@ function NoticesReceived() {
   const { data: notices, isLoading } = useMyNotices()
   if (isLoading || notices.length === 0) return null
 
-  const tone = (kind: string) =>
-    kind.includes("fine")
-      ? "border-destructive bg-destructive-soft"
-      : kind === "warning"
-        ? "border-border bg-warning-soft"
-        : "border-border bg-card"
-
   return (
-    <section className="mb-4">
-      <h3 className="mb-1.5 px-1 text-caption font-semibold uppercase tracking-wide text-muted-foreground">
+    <section className="mb-8">
+      <h2 className="mb-3 text-title text-foreground">
         Notices you have received
-      </h3>
-      <ul className="flex flex-col gap-2">
+      </h2>
+      <ul className="divide-y divide-border rounded-lg border border-border bg-card px-5">
         {notices.map((n) => (
-          <li key={n.id} className={`rounded-2xl border p-3.5 ${tone(n.kind)}`}>
+          <li key={n.id} className="py-4">
             <p className="flex flex-wrap items-center gap-2 text-body font-semibold text-foreground">
               {n.title ?? n.kindLabel}
-              <Badge variant="neutral">{n.kindLabel}</Badge>
+              <Badge variant={n.kind.includes("fine") ? "danger" : n.kind === "warning" ? "warning" : "neutral"}>{n.kindLabel}</Badge>
               {n.amountCents ? (
                 <span className="text-meta font-semibold tabular-nums text-foreground">
                   {new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(
@@ -715,7 +702,7 @@ function NoticesReceived() {
               ) : null}
             </p>
             {n.body && (
-              <p className="mt-1 whitespace-pre-wrap text-meta leading-relaxed text-muted-foreground">{n.body}</p>
+              <p className="mt-1 whitespace-pre-wrap text-meta text-muted-foreground">{n.body}</p>
             )}
             <p className="mt-1.5 text-caption tabular-nums text-muted-foreground">
               {/* Time, not just date: two notices on one day still have an order. */}

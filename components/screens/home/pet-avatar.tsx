@@ -37,9 +37,9 @@ export function PetAvatar({ pet, size = 20 }: { pet: Pet; size?: number }) {
   return (
     <span
       style={box}
-      className="flex flex-shrink-0 items-center justify-center rounded-full bg-primary-soft"
+      className="flex flex-shrink-0 items-center justify-center rounded-full bg-muted"
     >
-      <Icon style={{ width: size * 0.6, height: size * 0.6 }} className="text-primary" />
+      <Icon style={{ width: size * 0.6, height: size * 0.6 }} className="text-foreground" />
     </span>
   )
 }

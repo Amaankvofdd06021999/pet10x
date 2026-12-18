@@ -28,8 +28,8 @@ export function Field({
   const errId = error ? `${id}-err` : undefined
   const described = [hintId, errId].filter(Boolean).join(' ') || undefined
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-caption font-semibold text-foreground">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-meta font-semibold text-foreground">
         {label}
         {/* A mark, not text, so it may stay red. */}
         {required && <span className="ml-0.5 text-destructive">*</span>}

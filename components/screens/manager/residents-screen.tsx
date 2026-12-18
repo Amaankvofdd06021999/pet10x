@@ -20,7 +20,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { shortDate } from "@/lib/dates"
 import type { ResidentLinkRow, ManagerPet } from "@/lib/data"
 import { toast } from "sonner"
-import { Search, Check, X, Clock, UserMinus, Loader2, Users, Dog, Cat, ChevronDown, Shield } from "lucide-react"
+import { Search, UserMinus, Loader2, Dog, Cat, ChevronDown, Shield } from "lucide-react"
+import { InitialAvatar } from "@/components/initial-avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 
@@ -119,8 +120,8 @@ export function ManagerResidentsScreen() {
       />
 
       <div className="sticky top-16 z-30 bg-background px-4 pb-2">
-        <div className="flex items-center gap-2 rounded-xl bg-muted px-3 py-2.5">
-          <Search className="h-4 w-4 text-muted-foreground" />
+        <div className="flex h-12 items-center gap-2.5 rounded-full border border-input bg-card px-4 focus-within:border-foreground">
+          <Search className="h-4 w-4 flex-shrink-0 text-foreground" />
           <input
             type="text"
             placeholder="Search resident, email, or unit…"
@@ -141,34 +142,37 @@ export function ManagerResidentsScreen() {
           <>
             {/* Pending requests */}
             <section className="mb-6">
-              <div className="mb-2.5 flex items-center gap-2">
-                <Clock className="h-4 w-4 text-warning" />
-                <h2 className="text-body font-semibold text-foreground">Pending requests</h2>
-                <Badge variant="warning">{pending.length}</Badge>
-              </div>
+              <h2 className="mb-3 text-title text-foreground">
+                Pending requests <span className="font-sans text-body font-normal text-muted-foreground">{pending.length}</span>
+              </h2>
               {pending.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-border bg-card p-6 text-center text-meta text-muted-foreground">
+                <div className="rounded-lg border border-border bg-card p-5 text-body text-muted-foreground">
                   No pending requests
                 </div>
               ) : (
-                <div className="grid gap-2.5 lg:grid-cols-2">
+                <div className="grid gap-3 lg:grid-cols-2">
                   {pending.map((r) => {
                     const gaps = gapsFor(r)
                     return (
-                    <div key={r.linkId} className="rounded-xl border border-warning bg-warning-soft p-3.5">
+                    <div key={r.linkId} className="flex flex-col rounded-lg border border-border bg-card p-4">
+                      <div className="flex items-start gap-3">
+                        <InitialAvatar name={r.residentName} />
+                        <div className="min-w-0 flex-1">
                       <p className="text-body font-semibold text-foreground">{r.residentName}</p>
                       {showBuilding && buildingName(r.buildingId) && (
                         <p className="text-caption font-semibold text-muted-foreground">{buildingName(r.buildingId)}</p>
                       )}
-                      <p className="text-caption text-muted-foreground">{r.residentEmail || "—"}</p>
-                      <p className="text-caption text-muted-foreground">
+                      <p className="truncate text-meta text-muted-foreground">{r.residentEmail || "—"}</p>
+                      <p className="truncate text-meta text-muted-foreground">
                         Unit {r.unit ?? "not given"} · requested {shortDate(r.requestedAt)}
                       </p>
+                        </div>
+                      </div>
 
                       {/* What this request is still missing, so the decision to
                           approve is made with the gaps visible rather than
                           discovered afterwards. */}
-                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                      <div className="mb-4 mt-3 flex flex-wrap items-center gap-1.5">
                         {gaps.length === 0 ? (
                           <Badge variant="success">All details provided</Badge>
                         ) : (
@@ -192,7 +196,7 @@ export function ManagerResidentsScreen() {
                         </span>
                       </div>
 
-                      <div className="mt-3 flex gap-2">
+                      <div className="mt-auto flex flex-row-reverse gap-2">
                         <Button
                           className="flex-1"
                           size="sm"
@@ -200,7 +204,7 @@ export function ManagerResidentsScreen() {
                           disabled={busy === r.linkId}
                           loading={busy === r.linkId}
                         >
-                          {busy !== r.linkId && <Check className="h-3.5 w-3.5" />} Approve
+                          Approve
                         </Button>
                         <Button
                           className="flex-1"
@@ -209,7 +213,7 @@ export function ManagerResidentsScreen() {
                           onClick={() => setConfirming({ kind: "deny", resident: r })}
                           disabled={busy === r.linkId}
                         >
-                          <X className="h-3.5 w-3.5 text-destructive" /> Deny
+                          Deny
                         </Button>
                       </div>
                     </div>
@@ -221,17 +225,15 @@ export function ManagerResidentsScreen() {
 
             {/* Members */}
             <section>
-              <div className="mb-2.5 flex items-center gap-2">
-                <Users className="h-4 w-4 text-primary" />
-                <h2 className="text-body font-semibold text-foreground">Members</h2>
-                <Badge variant="brand">{members.length}</Badge>
-              </div>
+              <h2 className="mb-3 text-title text-foreground">
+                Members <span className="font-sans text-body font-normal text-muted-foreground">{members.length}</span>
+              </h2>
               {members.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-border bg-card p-6 text-center text-meta text-muted-foreground">
+                <div className="rounded-lg border border-border bg-card p-5 text-body text-muted-foreground">
                   No members yet
                 </div>
               ) : (
-                <div className="grid gap-2.5 lg:grid-cols-2 lg:items-start">
+                <div className="divide-y divide-border rounded-lg border border-border bg-card">
                   {members.map((r) => (
                     <MemberCard
                       key={r.linkId}
@@ -291,37 +293,48 @@ function MemberCard({
   onRemove: () => void
 }) {
   const [open, setOpen] = useState(false)
+  const petCount = `${pets.length} pet${pets.length === 1 ? "" : "s"}`
+  const missing = pets.reduce((sum, p) => sum + p.missing.length, 0)
   return (
-    <div className="rounded-xl card-raised">
-      <div className="flex items-center gap-3 p-3.5">
-        <button
-          onClick={() => setOpen((v) => !v)}
-          className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-muted text-meta font-bold text-foreground"
-        >
-          {member.unit || member.residentName.slice(0, 1).toUpperCase()}
-        </button>
-        <button onClick={() => setOpen((v) => !v)} className="min-w-0 flex-1 text-left">
-          <p className="truncate text-body font-semibold text-foreground">{member.residentName}</p>
-          <p className="truncate text-caption text-muted-foreground">
-            {pets.length} pet{pets.length === 1 ? "" : "s"} · {member.residentEmail || "—"}
-          </p>
-          {buildingName && <p className="truncate text-caption font-semibold text-muted-foreground">{buildingName}</p>}
-        </button>
+    <div>
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="grid w-full grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left md:grid-cols-[40px_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_16px]"
+      >
+        <InitialAvatar name={member.residentName} />
+        <span className="min-w-0">
+          <span className="block truncate text-body font-semibold text-foreground">{member.residentName}</span>
+          <span className="block truncate text-meta text-muted-foreground">{member.residentEmail || "—"}</span>
+          {buildingName && <span className="block truncate text-caption font-semibold text-muted-foreground">{buildingName}</span>}
+          <span className="mt-0.5 block truncate text-meta text-muted-foreground md:hidden">
+            {[member.unit ? `Unit ${member.unit}` : null, petCount].filter(Boolean).join(" · ")}
+          </span>
+        </span>
+        <span className="hidden truncate text-body text-foreground md:block">{member.unit ? `Unit ${member.unit}` : "—"}</span>
+        <span className="hidden truncate text-body text-foreground md:block">{pets.map((p) => p.name).join(", ") || petCount}</span>
+        <span className="hidden md:block">
+          {pets.length > 0 && (
+            <Badge variant={missing === 0 ? "success" : "warning"}>
+              {missing === 0 ? "Complete" : `${missing} missing`}
+            </Badge>
+          )}
+        </span>
         <ChevronDown className={`h-4 w-4 flex-shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
-      </div>
+      </button>
       {open && (
-        <div className="border-t border-border p-3">
+        <div className="px-4 pb-4 md:pl-17">
           {pets.length === 0 ? (
-            <p className="text-caption text-muted-foreground">No pets registered.</p>
+            <p className="truncate text-meta text-muted-foreground">No pets registered.</p>
           ) : (
-            <div className="flex flex-col gap-2">
+            <div className="divide-y divide-border border-y border-border">
               {pets.map((p) => {
                 const Icon = p.species === "dog" ? Dog : Cat
                 // The words stay dark; the shield carries how compliant the pet is.
                 const color =
                   p.compliancePct >= 100 ? "text-success" : p.compliancePct >= 50 ? "text-warning" : "text-destructive"
                 return (
-                  <div key={p.id} className="flex items-center gap-2.5 rounded-lg bg-muted p-2.5">
+                  <div key={p.id} className="flex items-center gap-3 py-3">
                     <Icon className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-meta font-semibold text-foreground">{p.name}</p>

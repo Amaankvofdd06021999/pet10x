@@ -5,7 +5,6 @@ import { useState } from "react"
 import { toast } from "sonner"
 import {
   AlertTriangle,
-  ArrowLeft,
   Check,
   Crosshair,
   ExternalLink,
@@ -103,28 +102,28 @@ export function MunicipalReport({ onBack, signedIn }: { onBack: () => void; sign
   if (done) {
     const m = done.municipality
     return (
-      <div className="mx-auto w-full max-w-xl px-5 py-10">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-success-soft">
-          <Check className="h-7 w-7 text-success" />
-        </div>
-        <h1 className="mt-5 text-center text-heading font-semibold text-foreground">Report recorded</h1>
+      <div className="mx-auto w-full max-w-xl px-4 py-8">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-success">
+          <Check className="h-6 w-6 text-success-foreground" strokeWidth={2.5} />
+        </span>
+        <h2 className="mt-5 text-center text-display text-foreground">Report recorded</h2>
         <p className="mt-2 text-center text-body text-muted-foreground">
           Your reference is <span className="font-mono font-semibold text-foreground">{done.reference}</span>
         </p>
 
         {/* The part that matters. Stated before the contact, not after it. */}
-        <div className="mt-6 rounded-2xl border border-border bg-warning-soft p-4">
+        <div className="mt-6 rounded-lg border border-border bg-card p-5">
           <div className="flex items-start gap-3">
-            <ShieldAlert className="mt-0.5 h-5 w-5 flex-shrink-0 text-foreground" />
-            <p className="text-meta leading-relaxed text-foreground">
+            <ShieldAlert className="mt-0.5 h-5 w-5 flex-shrink-0 text-warning-foreground" />
+            <p className="text-meta text-foreground">
               <span className="font-semibold">Pet10x has not sent this to anyone.</span> We keep the record and
               your reference — filing officially is a separate step, below.
             </p>
           </div>
         </div>
 
-        <div className="mt-4 rounded-2xl card-raised p-5">
-          <p className="text-meta font-semibold uppercase tracking-wide text-muted-foreground">
+        <div className="mt-4 rounded-lg card-raised p-5">
+          <p className="text-title font-headline font-semibold text-foreground">
             File it with {m ? m.name : "your municipality"}
           </p>
 
@@ -133,9 +132,9 @@ export function MunicipalReport({ onBack, signedIn }: { onBack: () => void; sign
               {m.phone && (
                 <a
                   href={`tel:${m.phone.replace(/[^\d+]/g, "")}`}
-                  className="flex items-center gap-2.5 rounded-xl bg-muted px-3.5 py-3 text-body font-semibold text-foreground"
+                  className="flex min-h-12 items-center gap-3 rounded-md border border-border px-4 text-body font-semibold text-foreground hover:bg-muted"
                 >
-                  <Phone className="h-4 w-4 text-primary" /> {m.phone}
+                  <Phone className="h-4 w-4 text-foreground" /> {m.phone}
                 </a>
               )}
               {m.url && (
@@ -143,23 +142,23 @@ export function MunicipalReport({ onBack, signedIn }: { onBack: () => void; sign
                   href={m.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-2.5 rounded-xl bg-muted px-3.5 py-3 text-body font-semibold text-foreground"
+                  className="flex min-h-12 items-center gap-3 rounded-md border border-border px-4 text-body font-semibold text-foreground hover:bg-muted"
                 >
-                  <ExternalLink className="h-4 w-4 text-primary" /> Animal control online
+                  <ExternalLink className="h-4 w-4 text-foreground" /> Animal control online
                 </a>
               )}
             </div>
           ) : (
             /* Contacts are admin-maintained and may not be filled in yet.
                Saying "we don't have it" beats showing a number nobody checked. */
-            <p className="mt-2 text-meta leading-relaxed text-muted-foreground">
+            <p className="mt-2 text-meta text-muted-foreground">
               {`We don't have animal-control contact details for ${m ? m.name : "this area"} yet.`}{" "}
               Search for your municipality&apos;s animal control or bylaw office, or call your city&apos;s main
               line.
             </p>
           )}
 
-          <p className="mt-4 border-t border-border pt-3 text-caption leading-relaxed text-foreground">
+          <p className="mt-4 border-t border-border pt-3 text-meta text-foreground">
             If an animal or a person is in immediate danger, call <span className="font-semibold">911</span>.
           </p>
         </div>
@@ -173,27 +172,23 @@ export function MunicipalReport({ onBack, signedIn }: { onBack: () => void; sign
 
   /* ── Form ── */
   return (
-    <div className="mx-auto w-full max-w-xl px-5 py-6">
-      <button onClick={onBack} className="mb-4 flex items-center gap-1.5 text-body font-medium text-foreground">
-        <ArrowLeft className="h-4 w-4" /> Back
-      </button>
-
-      <h1 className="text-heading font-semibold leading-tight text-foreground">Report to local municipality</h1>
-      <p className="mt-2 text-body leading-relaxed text-muted-foreground">
+    <div className="mx-auto w-full max-w-xl px-4 pb-6 pt-2">
+      <h2 className="text-display text-foreground">Report to local municipality</h2>
+      <p className="mt-2 text-body text-muted-foreground">
         For animals that hurt or endanger, anywhere — not just in a building. Noise, waste and damage inside a
         building go to the building manager instead.
       </p>
 
       {/* Before the form, not after it. */}
-      <div className="mt-5 flex items-start gap-3 rounded-2xl border border-border bg-destructive-soft p-4">
+      <div className="mt-5 flex items-start gap-4 rounded-lg border border-border bg-card p-4">
         <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-destructive" />
-        <p className="text-meta leading-relaxed text-foreground">
+        <p className="text-meta text-foreground">
           <span className="font-semibold">Happening right now?</span> Call 911. Pet10x is not an emergency
           service and does not forward reports to authorities.
         </p>
       </div>
 
-      <label className="mt-7 block text-meta font-semibold uppercase tracking-wide text-muted-foreground">
+      <label className="mt-7 block text-meta font-semibold text-foreground">
         What happened
       </label>
       <div className="mt-2 flex flex-col gap-2">
@@ -204,27 +199,24 @@ export function MunicipalReport({ onBack, signedIn }: { onBack: () => void; sign
               key={t.id}
               onClick={() => setType(t.id)}
               aria-pressed={on}
-              className={`flex items-start gap-3 rounded-2xl border p-3.5 text-left transition-colors ${
-                on ? "border-primary bg-primary-soft" : "border-border bg-card"
+              className={`flex items-center gap-4 rounded-lg border bg-card p-4 text-left transition-colors ${
+                on ? "border-foreground ring-1 ring-inset ring-foreground" : "border-border"
               }`}
             >
-              <span
-                className={`mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border-2 ${
-                  on ? "border-primary bg-primary" : "border-border"
-                }`}
-              >
-                {on && <Check className="h-3 w-3 text-primary-foreground" />}
-              </span>
-              <span className="min-w-0">
+              <span className="min-w-0 flex-1">
                 <span className="block text-body font-semibold text-foreground">{t.label}</span>
-                <span className="block text-caption text-muted-foreground">{t.hint}</span>
+                <span className="block text-meta text-muted-foreground">{t.hint}</span>
               </span>
+              <span
+                aria-hidden="true"
+                className={`h-6 w-6 flex-shrink-0 rounded-full border bg-card ${on ? "border-[7px] border-primary" : "border-input"}`}
+              />
             </button>
           )
         })}
       </div>
 
-      <label htmlFor="mr-desc" className="mt-6 block text-meta font-semibold uppercase tracking-wide text-muted-foreground">
+      <label htmlFor="mr-desc" className="mt-6 block text-meta font-semibold text-foreground">
         Describe it
       </label>
       <textarea
@@ -233,10 +225,10 @@ export function MunicipalReport({ onBack, signedIn }: { onBack: () => void; sign
         onChange={(e) => setDescription(e.target.value)}
         rows={4}
         placeholder="What did the animal look like? What happened, and when?"
-        className="mt-2 w-full rounded-xl border border-input bg-card px-3.5 py-3 text-body focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring"
+        className="mt-2 w-full rounded-md border border-input bg-card px-3.5 py-3 text-body focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
       />
 
-      <label htmlFor="mr-postal" className="mt-6 block text-meta font-semibold uppercase tracking-wide text-muted-foreground">
+      <label htmlFor="mr-postal" className="mt-6 block text-meta font-semibold text-foreground">
         Where
       </label>
       <div className="mt-2 flex items-center gap-2">
@@ -246,7 +238,7 @@ export function MunicipalReport({ onBack, signedIn }: { onBack: () => void; sign
           onChange={(e) => checkPostal(e.target.value.toUpperCase())}
           placeholder="Postal code, e.g. V6B 1A1"
           autoCapitalize="characters"
-          className="min-w-0 flex-1 rounded-xl border border-input bg-card px-3.5 py-3 text-body focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring"
+          className="min-w-0 flex-1 rounded-md border border-input bg-card px-3.5 py-3 text-body focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
         />
         <Button
           variant="secondary"
@@ -261,13 +253,13 @@ export function MunicipalReport({ onBack, signedIn }: { onBack: () => void; sign
       </div>
 
       {matched && (
-        <p className="mt-2 flex items-center gap-1.5 text-meta text-foreground">
+        <p className="mt-2 flex items-center gap-2 text-meta text-foreground">
           <MapPin className="h-3.5 w-3.5" /> {matched.name}
           {matched.region ? `, ${matched.region}` : ""}
         </p>
       )}
       {coords && (
-        <p className="mt-1.5 text-caption text-muted-foreground">
+        <p className="mt-1.5 text-meta text-muted-foreground">
           Location captured ({coords.lat.toFixed(4)}, {coords.lng.toFixed(4)}).
         </p>
       )}
@@ -276,14 +268,14 @@ export function MunicipalReport({ onBack, signedIn }: { onBack: () => void; sign
         value={location}
         onChange={(e) => setLocation(e.target.value)}
         placeholder="Street, park or intersection (optional)"
-        className="mt-2 w-full rounded-xl border border-input bg-card px-3.5 py-3 text-body focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring"
+        className="mt-2 w-full rounded-md border border-input bg-card px-3.5 py-3 text-body focus:border-foreground focus:outline-none focus:ring-1 focus:ring-foreground"
       />
 
       {signedIn && (
-        <label className="mt-5 flex cursor-pointer items-center justify-between rounded-2xl card-raised p-4">
+        <label className="mt-5 flex cursor-pointer items-center justify-between rounded-lg card-raised p-4">
           <span>
             <span className="block text-body font-medium text-foreground">Submit anonymously</span>
-            <span className="block text-caption text-muted-foreground">Your name won&apos;t be attached</span>
+            <span className="block text-meta text-muted-foreground">Your name won&apos;t be attached</span>
           </span>
           <input
             type="checkbox"
@@ -303,7 +295,7 @@ export function MunicipalReport({ onBack, signedIn }: { onBack: () => void; sign
         {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
         Record report
       </Button>
-      <p className="mt-3 text-center text-caption leading-relaxed text-muted-foreground">
+      <p className="mt-3 text-center text-meta text-muted-foreground">
         We&apos;ll give you a reference and show you who to file with. Pet10x does not submit on your behalf.
       </p>
     </div>

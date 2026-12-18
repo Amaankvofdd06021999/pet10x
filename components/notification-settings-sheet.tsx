@@ -106,7 +106,7 @@ export function NotificationSettingsSheet({ onClose }: { onClose: () => void }) 
       }}
       described
       overlayClassName="flex items-end justify-center bg-black/40 sm:items-center"
-      className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-card p-5 shadow-float sm:rounded-3xl"
+      className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-lg bg-card p-5 shadow-float sm:rounded-lg"
     >
           <div className="mb-1 flex items-center justify-between">
             <DialogTitle className="text-title font-semibold leading-normal text-foreground">Notifications</DialogTitle>
@@ -114,7 +114,7 @@ export function NotificationSettingsSheet({ onClose }: { onClose: () => void }) 
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
-          <DialogDescription className="mb-4 text-caption leading-relaxed text-muted-foreground">
+          <DialogDescription className="mb-4 text-meta text-muted-foreground">
             Everything still arrives in the app. These choose where else it reaches you.
           </DialogDescription>
 
@@ -123,19 +123,19 @@ export function NotificationSettingsSheet({ onClose }: { onClose: () => void }) 
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
             </div>
           ) : !prefs.data ? (
-            <div className="rounded-2xl border border-border p-4 text-center">
+            <div className="rounded-lg border border-border p-4 text-center">
               <p className="text-meta text-muted-foreground">{prefs.error}</p>
               <Button variant="secondary" size="sm" onClick={() => void prefs.refetch()} className="mt-2">
                 Try again
               </Button>
             </div>
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-border">
+            <div className="overflow-hidden rounded-lg border border-border">
               <label className={`flex items-start gap-3 px-3 py-3 ${showPush ? "border-b border-border" : ""}`}>
-                <Mail className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary" />
+                <Mail className="mt-0.5 h-5 w-5 flex-shrink-0 text-foreground" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-body font-medium text-foreground">Email</span>
-                  <span className="mt-0.5 block text-caption leading-relaxed text-muted-foreground">
+                  <span className="mt-0.5 block text-meta text-muted-foreground">
                     Incidents, bookings, messages from your vet, reminders, compliance and building notices. Several
                     at once arrive as one digest, and anything you&apos;ve already read in the app isn&apos;t sent.
                   </span>
@@ -151,10 +151,10 @@ export function NotificationSettingsSheet({ onClose }: { onClose: () => void }) 
 
               {showPush && (
                 <div className="flex items-start gap-3 px-3 py-3">
-                  <Smartphone className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary" />
+                  <Smartphone className="mt-0.5 h-5 w-5 flex-shrink-0 text-foreground" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-body font-medium text-foreground">Push on this device</span>
-                    <span className="mt-0.5 block text-caption leading-relaxed text-muted-foreground">
+                    <span className="mt-0.5 block text-meta text-muted-foreground">
                       {pushState === null
                         ? "Checking this device…"
                         : pushState === "denied"

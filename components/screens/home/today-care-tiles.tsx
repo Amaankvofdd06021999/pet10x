@@ -1,6 +1,6 @@
 "use client"
 
-import { Croissant, Footprints, Pill } from "lucide-react"
+import { Check, Croissant, Footprints, Pill } from "lucide-react"
 import { usePetCareToday, type CareEntry, type CareEntryKind, type CareTarget, type Species } from "@/lib/data"
 import { careKindsFor, unitById } from "@/lib/data/care-catalog"
 
@@ -78,11 +78,14 @@ function CareTile({
           ? `${label} — ${detail}, target ${met ? "met" : "not met"}. Open tracker.`
           : `${label} — ${met ? "logged today" : "not logged today"}. Open tracker.`
       }
-      className="flex flex-col items-center gap-0.5 rounded-xl bg-muted p-3 transition-transform active:scale-[0.97]"
+      className="flex min-w-0 flex-col items-center gap-0.5 px-2 py-3.5 transition-colors hover:bg-muted"
     >
-      <Icon className={`mb-0.5 h-5 w-5 ${met ? "text-success" : "text-muted-foreground"}`} />
-      <span className="text-caption font-semibold text-muted-foreground">{label}</span>
-      <span className={`text-caption font-semibold ${met ? "text-foreground" : "text-muted-foreground"}`}>{detail}</span>
+      <Icon className="mb-1 h-5 w-5 text-foreground" />
+      <span className="text-meta font-semibold text-foreground">{label}</span>
+      <span className="flex items-center gap-1 text-caption text-muted-foreground">
+        {met && <Check className="h-3 w-3 text-success" strokeWidth={3} />}
+        {detail}
+      </span>
     </button>
   )
 }
@@ -126,7 +129,7 @@ export function TodayCareTiles({
   if (tiles.length === 0) return null
 
   return (
-    <div className={`grid gap-3 ${tiles.length === 3 ? "grid-cols-3" : tiles.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
+    <div className={`grid divide-x divide-border overflow-hidden rounded-lg border border-border bg-card ${tiles.length === 3 ? "grid-cols-3" : tiles.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
       {tiles.map((t) => (
         <CareTile
           key={t.kind}

@@ -9,7 +9,9 @@ import { usePortfolioTeam, inviteCoManager, removeCoManager, type CoManager } fr
 import { useStrata } from "./portal-context"
 import { SectionCard, Spinner, LoadError } from "./strata-ui"
 import { NotificationSettingsSheet } from "@/components/notification-settings-sheet"
-import { Mail, UserMinus, ShieldCheck, Building2, Bell } from "lucide-react"
+import { UserMinus } from "lucide-react"
+import { InitialAvatar } from "@/components/initial-avatar"
+import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 
@@ -33,24 +35,24 @@ export function TeamScreen() {
   if (error) return <LoadError message={error} onRetry={refetch} />
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-9">
       {/* Part D's sheet, for this account: new incidents and link requests
           reach a manager by email and push, and this is where they choose. */}
       <SectionCard
-        title={<span className="text-[14px] font-semibold text-foreground">Your notifications</span>}
+        title="Your notifications"
         action={
-          <Button variant="secondary" size="sm" onClick={() => setNotificationsOpen(true)}>
-            <Bell /> Email &amp; push
+          <Button variant="secondary" onClick={() => setNotificationsOpen(true)}>
+            Email &amp; push
           </Button>
         }
       >
-        <p className="text-[12.5px] text-muted-foreground">
+        <p className="text-meta text-muted-foreground">
           Choose whether building alerts — new incidents, link requests, decisions — also reach you by email or as a
           push notification on this device.
         </p>
       </SectionCard>
       {notificationsOpen && <NotificationSettingsSheet onClose={() => setNotificationsOpen(false)} />}
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-meta text-muted-foreground">
         Managers per building. As a <strong className="text-foreground">primary</strong> manager you can invite a
         co-manager or remove one — scoped to that building only.
       </p>
@@ -131,33 +133,28 @@ export function BuildingTeam({
   return (
     <SectionCard
       title={
-        <div className="flex items-center gap-2">
-          <Building2 className="h-4 w-4 text-info" />
-          <span className="text-[14px] font-semibold text-foreground">{buildingName}</span>
-          {isPrimary && (
-            <Badge variant="info">You&apos;re primary</Badge>
-          )}
-        </div>
+        <span className="flex flex-wrap items-center gap-x-3">
+          {buildingName}
+          {isPrimary && <Badge variant="info" className="font-sans">You&apos;re primary</Badge>}
+        </span>
       }
     >
-      <div className="space-y-2">
+      <div className="divide-y divide-border">
         {members.map((m) => {
           const isSelf = m.profileId === myId
           const canRemove = isPrimary && !isSelf && members.length > 1
           return (
-            <div key={m.linkId} className="flex items-center gap-3 rounded-lg card-raised p-3">
-              <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-info-soft text-[13px] font-semibold text-foreground">
-                {m.name.slice(0, 1)}
-              </span>
+            <div key={m.linkId} className="flex items-center gap-3 py-4">
+              <InitialAvatar name={m.name} size={44} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <p className="truncate text-[13.5px] font-semibold text-foreground">{m.name}</p>
+                  <p className="truncate text-body font-semibold text-foreground">{m.name}</p>
                   {m.isPrimary && (
                     <Badge>Primary</Badge>
                   )}
-                  {isSelf && <span className="text-[10.5px] text-muted-foreground">(you)</span>}
+                  {isSelf && <span className="text-caption text-muted-foreground">(you)</span>}
                 </div>
-                <p className="truncate text-[12px] text-muted-foreground">{m.email}</p>
+                <p className="truncate text-meta text-muted-foreground">{m.email}</p>
               </div>
               {canRemove ? (
                 <Button
@@ -174,32 +171,34 @@ export function BuildingTeam({
           )
         })}
         {members.length === 0 && (
-          <p className="py-2 text-center text-[12.5px] text-muted-foreground">No managers on record.</p>
+          <p className="py-2 text-center text-caption text-muted-foreground">No managers on record.</p>
         )}
       </div>
 
       {isPrimary ? (
-        <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3 sm:flex-row">
-          <input
+        <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center">
+          <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Name (optional)"
-            className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-[13px] focus:border-info focus:outline-none"
+            aria-label="Name"
+            className="min-w-0 flex-1"
           />
-          <input
+          <Input
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="co-manager@email.com"
+            aria-label="Email"
             autoCapitalize="none"
-            className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-[13px] focus:border-info focus:outline-none"
+            className="min-w-0 flex-1"
           />
-          <Button size="sm" onClick={invite} loading={busy}>
-            {!busy && <Mail />} Invite
+          <Button onClick={invite} loading={busy}>
+            Invite
           </Button>
         </div>
       ) : (
-        <p className="mt-3 flex items-center gap-1.5 border-t border-border pt-3 text-[12px] text-muted-foreground">
-          <ShieldCheck className="h-3.5 w-3.5" /> Only a primary manager of this building can change its team.
+        <p className="flex items-center gap-2 border-t border-border pt-4 text-meta text-muted-foreground">
+          Only a primary manager of this building can change its team.
         </p>
       )}
       <ConfirmDialog
