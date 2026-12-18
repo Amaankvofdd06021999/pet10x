@@ -7,6 +7,29 @@ import type { ResidentLinkRow } from "@/lib/data"
 import { Button } from "@/components/ui/button"
 
 /**
+ * Ask a resident, through their building link, for what is still missing.
+ * In the app and by email; see /api/manager/request-info. Shared by the button
+ * below and the "Approve with missing documents?" dialog on Approvals.
+ */
+export async function sendInfoRequest(
+  linkId: string,
+  missing: string[],
+): Promise<{ error: string | null; emailed?: boolean }> {
+  try {
+    const res = await fetch("/api/manager/request-info", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ linkId, missing }),
+    })
+    const json = (await res.json()) as { ok?: boolean; emailed?: boolean; error?: string }
+    if (!res.ok || !json.ok) return { error: json.error ?? "Please try again." }
+    return { error: null, emailed: json.emailed }
+  } catch {
+    return { error: "Check your connection and try again." }
+  }
+}
+
+/**
  * "Ask for details" — the manager's half of the completeness loop.
  *
  * The manager does not choose what to ask for. The list is derived from the
@@ -21,10 +44,13 @@ export function RequestInfoButton({
   resident,
   missing,
   onDone,
+  label = "Ask for details",
 }: {
   resident: ResidentLinkRow
   missing: string[]
   onDone?: () => void
+  /** The button's words before anyone has been asked. */
+  label?: string
 }) {
   const [sending, setSending] = useState(false)
   const [sentAt, setSentAt] = useState<string | null>(resident.infoRequestedAt)
@@ -33,27 +59,17 @@ export function RequestInfoButton({
 
   async function send() {
     setSending(true)
-    try {
-      const res = await fetch("/api/manager/request-info", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ linkId: resident.linkId, missing }),
-      })
-      const json = (await res.json()) as { ok?: boolean; emailed?: boolean; error?: string }
-      if (!res.ok || !json.ok) {
-        toast.error("Couldn't send", { description: json.error ?? "Please try again." })
-        return
-      }
-      setSentAt(new Date().toISOString())
-      toast.success(`Asked ${resident.residentName}`, {
-        description: json.emailed ? "Sent in the app and by email." : "Sent in the app.",
-      })
-      onDone?.()
-    } catch {
-      toast.error("Couldn't send", { description: "Check your connection and try again." })
-    } finally {
-      setSending(false)
+    const { error, emailed } = await sendInfoRequest(resident.linkId, missing)
+    setSending(false)
+    if (error) {
+      toast.error("Couldn't send", { description: error })
+      return
     }
+    setSentAt(new Date().toISOString())
+    toast.success(`Asked ${resident.residentName}`, {
+      description: emailed ? "Sent in the app and by email." : "Sent in the app.",
+    })
+    onDone?.()
   }
 
   if (missing.length === 0) {
@@ -72,7 +88,7 @@ export function RequestInfoButton({
       loading={sending}
     >
       {!sending && <MailQuestion className="h-3.5 w-3.5" />}
-      {askedRecently ? "Ask again" : "Ask for details"}
+      {askedRecently ? "Ask again" : label}
     </Button>
   )
 }

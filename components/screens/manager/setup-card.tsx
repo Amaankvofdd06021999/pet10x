@@ -8,7 +8,10 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client"
 import { useManagerBuildingRules } from "@/lib/data/building-rules-live"
 import {
   bylawsPublished,
+  canHideSetup,
   fineScheduleSet,
+  requiredSetupDone,
+  setupCompact,
   setupRows,
   type StaffCount,
   setupHiddenKey,
@@ -53,21 +56,30 @@ function readHidden(buildingId: string): boolean {
 
 /**
  * "Get your building ready" (BM-8): the building code, large, with Copy, and
- * the four jobs that make the building usable. It can be hidden only once all
- * four are done, so an unfinished checklist cannot be dismissed into the
- * dashboard of zeros it replaces.
+ * the jobs that make the building usable.
+ *
+ * It can be hidden at any time. It used to wait until every row was done,
+ * co-manager included, so a manager working alone carried it above their work
+ * for good; the co-manager row is now optional. Once residents have joined,
+ * the code has done its first job and the card shrinks to one line, with
+ * "Finish setup" to open the rest.
  */
 export function SetupCard({
   building,
   onNavigate,
+  residentCount = null,
 }: {
   building: { id: string; name: string; code: string; rules: unknown }
   onNavigate?: (screen: string, id?: string, petId?: string, tab?: string) => void
+  /** Approved residents, or null while still counting (the full card shows meanwhile). */
+  residentCount?: number | null
 }) {
   const { user } = useAuth()
   const { data: houseRules, isLoading: rulesLoading } = useManagerBuildingRules(building.id)
   const staff = useOtherManagerCount(building.id, user?.id)
   const [hidden, setHidden] = useState(false)
+  // "Finish setup" on the chip opens the full card for this visit.
+  const [expanded, setExpanded] = useState(false)
   const codeRef = useRef<HTMLSpanElement>(null)
 
   // Read after mount (localStorage is not there on the server) and again for
@@ -103,7 +115,8 @@ export function SetupCard({
     },
     staff,
   )
-  const complete = staff !== "loading" && rows.every((r) => r.done)
+  const complete = requiredSetupDone(rows)
+  const compact = setupCompact(residentCount) && !expanded
 
   function hide() {
     try {
@@ -112,6 +125,29 @@ export function SetupCard({
       /* Hidden for this visit only. */
     }
     setHidden(true)
+  }
+
+  if (compact) {
+    return (
+      <section className="mb-6" aria-label="Building code">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card px-4 py-2">
+          <p className="min-w-0 flex-1 text-meta text-muted-foreground">
+            Building code{" "}
+            <span ref={codeRef} className="select-all font-mono font-semibold tracking-widest text-foreground">
+              {building.code}
+            </span>
+          </p>
+          <Button size="sm" variant="secondary" onClick={() => void copy()}>
+            <Copy className="h-3.5 w-3.5" /> Copy
+          </Button>
+          {!complete && (
+            <Button size="sm" variant="quiet" onClick={() => setExpanded(true)}>
+              Finish setup
+            </Button>
+          )}
+        </div>
+      </section>
+    )
   }
 
   return (
@@ -124,7 +160,7 @@ export function SetupCard({
             </h2>
             <p className="text-meta text-muted-foreground">Share the code so residents can join {building.name}.</p>
           </div>
-          {complete && (
+          {canHideSetup() && (
             <Button variant="quiet" size="sm" className="flex-shrink-0" onClick={hide}>
               Hide
             </Button>
@@ -163,6 +199,7 @@ export function SetupCard({
                 </span>
                 <span className={`flex-1 text-body ${row.done ? "text-muted-foreground" : "text-foreground"}`}>
                   {row.label}
+                  {row.optional && !row.done && <span className="text-muted-foreground"> (optional)</span>}
                 </span>
                 <span className="sr-only">{row.done ? "Done" : "To do"}</span>
                 <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" />

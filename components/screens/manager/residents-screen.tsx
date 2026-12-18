@@ -20,6 +20,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { shortDate } from "@/lib/dates"
 import type { ResidentLinkRow, ManagerPet } from "@/lib/data"
 import { toast } from "sonner"
+import { undoable } from "@/components/undoable"
+import { notifyManagerQueueChanged } from "@/lib/data/manager-queue-live"
 import { Search, UserMinus, Loader2, Dog, Cat, ChevronDown, Shield } from "lucide-react"
 import { InitialAvatar } from "@/components/initial-avatar"
 import { Badge } from "@/components/ui/badge"
@@ -42,6 +44,9 @@ export function ManagerResidentsScreen() {
   const isLoading = residentsLoading || scopeLoading
   const { data: building } = useManagerBuilding(activeBuildingId)
   const [busy, setBusy] = useState<string | null>(null)
+  // Requests approved in the last few seconds: out of the list while the Undo
+  // is up, written when it runs out.
+  const [approvedIds, setApprovedIds] = useState<string[]>([])
   // Deny and remove each tell a person no, so each asks first (with room for
   // the reason they will read) instead of firing on the tap.
   const [confirming, setConfirming] = useState<{ kind: "deny" | "remove"; resident: ResidentLinkRow } | null>(null)
@@ -85,16 +90,24 @@ export function ManagerResidentsScreen() {
     (r.residentEmail ?? "").toLowerCase().includes(search.toLowerCase()) ||
     (r.unit ?? "").includes(search)
 
-  const pending = residents.filter((r) => r.status === "pending" && match(r))
+  const pending = residents.filter((r) => r.status === "pending" && !approvedIds.includes(r.linkId) && match(r))
   const members = residents.filter((r) => r.status === "approved" && match(r))
 
-  async function approve(linkId: string) {
-    setBusy(linkId)
-    const { error } = await approveResidentLink(linkId)
-    setBusy(null)
-    if (error) return toast.error("Couldn't approve", { description: error })
-    toast.success("Resident approved")
-    refetch()
+  /* Undoable for five seconds: the card leaves at once and the approval is
+     written when the toast runs out, even if the manager has moved on. */
+  function approve(linkId: string) {
+    undoable("Resident approved", {
+      hide: () => setApprovedIds((ids) => [...ids, linkId]),
+      restore: () => setApprovedIds((ids) => ids.filter((id) => id !== linkId)),
+      commit: async () => {
+        const res = await approveResidentLink(linkId)
+        if (!res.error) {
+          refetch()
+          notifyManagerQueueChanged()
+        }
+        return res
+      },
+    })
   }
 
   /** The confirmed deny or remove. A failure stays in the dialog, beside the reason. */
@@ -108,6 +121,7 @@ export function ManagerResidentsScreen() {
     if (error) return { error }
     toast.success(kind === "deny" ? "Request denied" : "Removed from building")
     refetch()
+    notifyManagerQueueChanged()
     return { error: null }
   }
 

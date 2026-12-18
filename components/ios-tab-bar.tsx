@@ -2,6 +2,8 @@
 
 import { useAuth } from "@/lib/auth-context"
 import { useUnreadNotificationCount } from "@/lib/data"
+import { useWideScreen } from "@/lib/use-wide-screen"
+import { ManagerQueueBadges } from "@/components/screens/manager/queue-badges"
 import {
   Home,
   Users,
@@ -10,8 +12,9 @@ import {
   LayoutDashboard,
   Gavel,
   UserCheck,
-  Settings,
+  Megaphone,
   Sparkles,
+  type LucideIcon,
 } from "lucide-react"
 
 interface TabBarProps {
@@ -19,12 +22,14 @@ interface TabBarProps {
   onTabChange: (tab: string) => void
 }
 
+type Tab = { id: string; label: string; icon: LucideIcon }
+
 /**
  * "Ask" is a SCREEN, not a tab: `handleTabChange` routes "ai-chat" through
  * navigate so the previous tab stays the back destination. The shell passes it
  * as `activeTab` while it is open, so it still shows as selected.
  */
-const ownerTabs = [
+const ownerTabs: Tab[] = [
   { id: "home", label: "Home", icon: Home },
   { id: "community", label: "Community", icon: Users },
   { id: "ai-chat", label: "Ask", icon: Sparkles },
@@ -32,12 +37,14 @@ const ownerTabs = [
   { id: "profile", label: "Profile", icon: User },
 ]
 
-const managerTabs = [
+/* Incidents rather than Settings: reports are daily work, settings are not.
+   Settings is the gear at the top of the dashboard. */
+const managerTabs: Tab[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "residents", label: "Residents", icon: Users },
   { id: "violations", label: "Violations", icon: Gavel },
   { id: "approvals", label: "Approvals", icon: UserCheck },
-  { id: "settings", label: "Settings", icon: Settings },
+  { id: "incidents", label: "Incidents", icon: Megaphone },
 ]
 
 export function IOSTabBar({ activeTab, onTabChange }: TabBarProps) {
@@ -46,10 +53,30 @@ export function IOSTabBar({ activeTab, onTabChange }: TabBarProps) {
   // visible and the app looks broken.
   const { viewAs } = useAuth()
   const isManager = viewAs === "building-manager"
+  const wide = useWideScreen()
   const unreadCount = useUnreadNotificationCount()
-  const badges: Record<string, number> = { alerts: unreadCount }
-  const tabs = isManager ? managerTabs : ownerTabs
 
+  if (isManager) {
+    // The queue counts are read only while this bar is the one on screen.
+    return wide === false ? (
+      <ManagerQueueBadges>
+        {(badges) => <TabBar tabs={managerTabs} badges={badges} activeTab={activeTab} onTabChange={onTabChange} />}
+      </ManagerQueueBadges>
+    ) : (
+      <TabBar tabs={managerTabs} badges={{}} activeTab={activeTab} onTabChange={onTabChange} />
+    )
+  }
+  // Phones have no Alerts tab, so the unread count rides on Home, where the
+  // bell is.
+  return <TabBar tabs={ownerTabs} badges={{ home: unreadCount }} activeTab={activeTab} onTabChange={onTabChange} />
+}
+
+function TabBar({
+  tabs,
+  badges,
+  activeTab,
+  onTabChange,
+}: TabBarProps & { tabs: Tab[]; badges: Record<string, number> }) {
   return (
     <nav
       className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card pb-safe md:hidden"
@@ -64,13 +91,14 @@ export function IOSTabBar({ activeTab, onTabChange }: TabBarProps) {
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id
           const Icon = tab.icon
+          const count = badges[tab.id] ?? 0
 
           return (
             <button
               key={tab.id}
               role="tab"
               aria-selected={isActive}
-              aria-label={tab.label}
+              aria-label={count > 0 ? `${tab.label}, ${count} ${tab.id === "home" ? "unread" : "waiting"}` : tab.label}
               onClick={() => onTabChange(tab.id)}
               className={`relative flex min-h-12 w-16 flex-col items-center justify-center gap-1 rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
                 isActive ? "text-primary" : "text-muted-foreground"
@@ -83,9 +111,9 @@ export function IOSTabBar({ activeTab, onTabChange }: TabBarProps) {
                   fill={isActive ? "currentColor" : "none"}
                   aria-hidden="true"
                 />
-                {badges[tab.id] > 0 && (
+                {count > 0 && (
                   <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-caption font-semibold text-primary-foreground">
-                    {badges[tab.id]}
+                    {count > 99 ? "99+" : count}
                   </span>
                 )}
               </span>

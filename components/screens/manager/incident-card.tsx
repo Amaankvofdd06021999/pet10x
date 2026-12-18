@@ -6,6 +6,8 @@ import { canOptimize } from "@/lib/image-src"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { undoable } from "@/components/undoable"
 import { MapPin, PawPrint } from "lucide-react"
 import {
   setIncidentStatus,
@@ -16,6 +18,9 @@ import {
   type IncidentStatus,
   type ManagerIncident,
 } from "@/lib/data/incidents"
+import { incidentState } from "@/lib/data/status-map"
+import { notifyManagerQueueChanged } from "@/lib/data/manager-queue-live"
+import { WORK_STATE_VARIANT } from "@/lib/work-state"
 
 /** A "lat, lng" pair anywhere in a location string (reporters may send raw GPS). */
 const COORD_RE = /(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/
@@ -36,28 +41,16 @@ export function locationLabel(location: string): string {
 /* Incident triage — the manager's half of the reporting loop.         */
 /* ------------------------------------------------------------------ */
 
-/* Keyed on the ENUM, not on `string`.
+/* The badge colour comes from the shared status map (`incidentState` in
+ * lib/data/status-map.ts), the same one Violations and the dashboard use.
  *
- * As `Record<string, string>` a status added to `incident_status` compiled
- * silently and rendered with no badge class at all. This is the same shape that
- * made the manager dashboard label every violation "Investigation" for weeks:
- * the map went stale, the compiler had nothing to check it against, and the
- * screen kept rendering.
- *
- * `IncidentStatus` is now an alias of `Database["public"]["Enums"]
- * ["incident_status"]` (`lib/data/incidents.ts:19`), so the chain that makes a
- * seventh value a compile error here is complete: migration -> regenerate
- * `database.types.ts` -> this map is missing a key. Until 2026-08-23 it was a
- * hand-written union with the same six members, and this comment claimed a
- * guarantee that stopped at the hand. */
-const INCIDENT_STATUS_BADGE: Record<IncidentStatus, "idle" | "brand" | "success" | "warning" | "danger" | "info"> = {
-  submitted: "danger",
-  triaged: "info",
-  investigating: "warning",
-  linked_to_violation: "info",
-  dismissed: "idle",
-  resolved: "success",
-}
+ * That map is keyed on the ENUM, not on `string`. As `Record<string, string>`
+ * a status added to `incident_status` compiled silently and rendered with no
+ * badge class at all — the same shape that made the manager dashboard label
+ * every violation "Investigation" for weeks. `IncidentStatus` is an alias of
+ * `Database["public"]["Enums"]["incident_status"]`, so a seventh value is a
+ * compile error there: migration -> regenerate `database.types.ts` -> the map
+ * is missing a key. */
 
 export function IncidentCard({
   incident,
@@ -74,7 +67,19 @@ export function IncidentCard({
   buildingName?: string | null
 }) {
   const [busy, setBusy] = useState(false)
-  const open = isOpenIncident(incident.status)
+  // A status shown ahead of the write while its Undo is up. Cleared by Undo,
+  // or by a refused write.
+  const [pending, setPending] = useState<IncidentStatus | null>(null)
+  const [confirming, setConfirming] = useState<"dismiss" | "escalate" | null>(null)
+  const status = pending ?? incident.status
+  const open = isOpenIncident(status)
+  // A case needs a subject: a report with no pet picked cannot become one.
+  const canEscalate = incident.petId !== null
+
+  function changed() {
+    onChange()
+    notifyManagerQueueChanged()
+  }
 
   async function move(status: Parameters<typeof setIncidentStatus>[1], label: string) {
     setBusy(true)
@@ -82,18 +87,39 @@ export function IncidentCard({
     setBusy(false)
     if (error) return toast.error("Couldn't update", { description: error })
     toast.success(label)
-    onChange()
+    changed()
   }
 
-  async function escalate() {
-    setBusy(true)
+  /* Acknowledge and Resolve: shown at once, written after the five-second
+     Undo, and still written if the manager leaves the screen. */
+  function moveUndoable(next: "triaged" | "resolved", label: string) {
+    undoable(label, {
+      hide: () => setPending(next),
+      restore: () => setPending(null),
+      commit: async () => {
+        const res = await setIncidentStatus(incident.id, next)
+        if (!res.error) changed()
+        return res
+      },
+    })
+  }
+
+  /** Dismiss and Escalate, once confirmed. A failure stays in the dialog. */
+  async function confirm(): Promise<{ error: string | null }> {
+    if (confirming === "dismiss") {
+      const { error } = await setIncidentStatus(incident.id, "dismissed")
+      if (error) return { error }
+      toast.success("Dismissed")
+      changed()
+      return { error: null }
+    }
     const { error } = await escalateIncident(incident.id)
-    setBusy(false)
-    if (error) return toast.error("Couldn't escalate", { description: error })
+    if (error) return { error }
     toast.success("Escalated to a violation", {
       description: "A violation was opened and linked to this report.",
     })
-    onChange()
+    changed()
+    return { error: null }
   }
 
   return (
@@ -101,9 +127,7 @@ export function IncidentCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <Badge variant={INCIDENT_STATUS_BADGE[incident.status] ?? "idle"}>
-              {INCIDENT_STATUS_LABEL[incident.status]}
-            </Badge>
+            <Badge variant={WORK_STATE_VARIANT[incidentState(status)]}>{INCIDENT_STATUS_LABEL[status]}</Badge>
             {incident.isAnonymous && <span className="text-meta text-muted-foreground">Anonymous</span>}
           </div>
           <h3 className="mt-0.5 text-title text-foreground">{INCIDENT_TYPE_LABEL[incident.type]}</h3>
@@ -209,33 +233,63 @@ export function IncidentCard({
       </div>
 
       {open && (
-        <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
-          {incident.status === "submitted" && (
-            <Button size="sm" variant="secondary" loading={busy} onClick={() => move("triaged", "Acknowledged")}>
-              Acknowledge
+        <div className="mt-4 border-t border-border pt-4">
+          {/* Resolve last, on the right, as Approve is on every card. */}
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="quiet" disabled={busy} onClick={() => setConfirming("dismiss")}>
+              Dismiss
             </Button>
-          )}
-          {incident.status !== "investigating" && (
+            {status === "submitted" && (
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => moveUndoable("triaged", "Acknowledged")}>
+                Acknowledge
+              </Button>
+            )}
+            {status !== "investigating" && (
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={busy}
+                onClick={() => move("investigating", "Marked as investigating")}
+              >
+                Investigate
+              </Button>
+            )}
             <Button
               size="sm"
               variant="secondary"
-              disabled={busy}
-              onClick={() => move("investigating", "Marked as investigating")}
+              disabled={busy || !canEscalate}
+              aria-describedby={canEscalate ? undefined : `escalate-hint-${incident.id}`}
+              onClick={() => setConfirming("escalate")}
             >
-              Investigate
+              Escalate to violation
             </Button>
+            <Button size="sm" disabled={busy} onClick={() => moveUndoable("resolved", "Marked resolved")}>
+              Resolve
+            </Button>
+          </div>
+          {!canEscalate && (
+            <p id={`escalate-hint-${incident.id}`} className="mt-2 text-meta text-muted-foreground">
+              Identify the pet on this report before escalating it — a case needs a subject.
+            </p>
           )}
-          <Button size="sm" variant="secondary" disabled={busy} onClick={escalate}>
-            Escalate to violation
-          </Button>
-          <Button size="sm" disabled={busy} onClick={() => move("resolved", "Marked resolved")}>
-            Resolve
-          </Button>
-          <Button size="sm" variant="quiet" disabled={busy} onClick={() => move("dismissed", "Dismissed")}>
-            Dismiss
-          </Button>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirming !== null}
+        onOpenChange={(next) => {
+          if (!next) setConfirming(null)
+        }}
+        title={confirming === "escalate" ? "Escalate to a violation?" : "Dismiss this report?"}
+        description={
+          confirming === "escalate"
+            ? `A violation is opened${incident.petName ? ` against ${incident.petName}` : ""} and linked to this report. The report leaves the open list.`
+            : "It leaves the open list as dismissed. The reporter's words stay on the record."
+        }
+        confirmLabel={confirming === "escalate" ? "Escalate" : "Dismiss"}
+        tone={confirming === "dismiss" ? "danger" : "default"}
+        onConfirm={confirm}
+      />
     </div>
   )
 }
