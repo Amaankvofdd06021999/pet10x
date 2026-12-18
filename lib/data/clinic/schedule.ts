@@ -2,7 +2,7 @@
 
 import { getSupabaseBrowserClient } from "@/lib/supabase/client"
 import type { Database } from "@/lib/supabase/database.types"
-import { useLive, must, readOutcome, sentenceFor, type LiveResult } from "./use-live"
+import { useLive, must, readOutcome, sentenceFor, type LiveResult, type LiveOptions } from "./use-live"
 import { dayBounds } from "./time"
 import { validateHours, fromDbTime, collapseHours, type HoursRow } from "./hours"
 import { dbErrorMessage } from "@/lib/data/db-error"
@@ -170,7 +170,11 @@ export function useDayAppointments(
 }
 
 /** Everything still open, whatever day it sits on — drives the Today board. */
-export function useOpenAppointments(businessId: string | null, tz: string): LiveResult<Appointment[]> {
+export function useOpenAppointments(
+  businessId: string | null,
+  tz: string,
+  options?: LiveOptions,
+): LiveResult<Appointment[]> {
   return useLive<Appointment[]>(
     "open appointments",
     [],
@@ -190,6 +194,48 @@ export function useOpenAppointments(businessId: string | null, tz: string): Live
     },
     [businessId, tz],
     Boolean(businessId),
+    options,
+  )
+}
+
+/**
+ * The two numbers on the navigation: who is in the waiting room (Today's
+ * badge, the same window the board reads) and how many emergencies are on
+ * their way (Emergency's). Head-only counts, refreshed with the board.
+ */
+export function useConsoleCounts(
+  businessId: string | null,
+  tz: string,
+  options?: LiveOptions,
+): LiveResult<{ waiting: number | null; inbound: number | null }> {
+  return useLive<{ waiting: number | null; inbound: number | null }>(
+    "the waiting room count",
+    { waiting: null, inbound: null },
+    async (db) => {
+      const { from, to } = dayBounds(new Date().toISOString().slice(0, 10), tz)
+      const [waiting, inbound] = await Promise.all([
+        db
+          .from("appointments")
+          .select("id", { count: "exact", head: true })
+          .eq("business_id", businessId as string)
+          .eq("status", "arrived")
+          .gte("starts_at", new Date(Date.parse(from) - 3 * 86400_000).toISOString())
+          .lt("starts_at", to),
+        db
+          .from("emergency_arrivals")
+          .select("id", { count: "exact", head: true })
+          .eq("business_id", businessId as string)
+          .eq("status", "incoming"),
+      ])
+      // A count that failed is unknown, not zero: the badge stays off.
+      return {
+        waiting: waiting.error ? null : waiting.count,
+        inbound: inbound.error ? null : inbound.count,
+      }
+    },
+    [businessId, tz],
+    Boolean(businessId),
+    options,
   )
 }
 

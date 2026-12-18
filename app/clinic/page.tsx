@@ -32,6 +32,10 @@ import { ClinicEmergencyScreen } from "@/components/screens/clinic/emergency-scr
 import { ClinicTeamScreen } from "@/components/screens/clinic/team-screen"
 import { ClinicSignIn, RegisterPractice } from "@/components/screens/clinic/clinic-onboarding"
 import { VerificationBanner } from "@/components/screens/clinic/verification-banner"
+import { FindPatient } from "@/components/screens/clinic/find-patient"
+import { useConsoleCounts } from "@/lib/data/clinic/schedule"
+import { badgeCount } from "@/lib/data/clinic/today-board"
+import { BOARD_REFRESH_MS } from "@/lib/data/clinic/refresh"
 import { HelpLegalLinks } from "@/components/legal/help-legal-section"
 import { NotificationSettingsSheet } from "@/components/notification-settings-sheet"
 import { ConsoleInbox } from "@/components/notifications/console-inbox"
@@ -74,6 +78,11 @@ function Console() {
   const { user, isAuthenticated, isLoading: authLoading, signOut } = useAuth()
   const { clinic, clinics, setActive, isLoading, error, refetch } = useActiveClinic()
   const businessType = useBusinessType(clinic?.kind ?? null)
+  // The navigation's numbers: Today shows who is waiting, Emergency who is
+  // on their way. Re-read with the board; unknown or zero shows no badge.
+  const counts = useConsoleCounts(clinic?.businessId ?? null, clinic?.timezone ?? "America/Vancouver", {
+    refreshMs: BOARD_REFRESH_MS,
+  })
   const [tab, setTab] = useState<ClinicTab>("today")
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [switcherOpen, setSwitcherOpen] = useState(false)
@@ -140,6 +149,12 @@ function Console() {
     return true
   }).map((t) => ({
     ...t,
+    badge:
+      t.id === "today"
+        ? badgeCount(counts.data.waiting)
+        : t.id === "emergency"
+          ? badgeCount(counts.data.inbound)
+          : undefined,
     // A dog walker books jobs, not consultations, so the tab says so.
     label:
       t.altModule && !has(t.module as ModuleKey) && has(t.altModule) && t.altLabel
@@ -156,7 +171,7 @@ function Console() {
     <>
       <PortalShell
         area={type.label}
-        items={visible.map(({ id, label, icon }) => ({ id, label, icon }))}
+        items={visible.map(({ id, label, icon, badge }) => ({ id, label, icon, badge }))}
         phoneTabs={["today", "calendar", "customers", "emergency"]}
         active={activeTab}
         onSelect={(id) => pickTab(id as ClinicTab)}
@@ -164,9 +179,6 @@ function Console() {
         onSignOut={() => void signOut()}
         navFooter={
           <div className="pb-3">
-            <div data-verification-banner className="mb-3 empty:hidden">
-              <VerificationBanner clinic={clinic} canRequest={caps.manageTeam} />
-            </div>
             <button
               type="button"
               onClick={() => setNotificationsOpen(true)}
@@ -196,13 +208,14 @@ function Console() {
         subtitle={
           <span className="flex flex-wrap items-center gap-x-3">
             {clinic.name}
-            <Badge variant={clinic.tier === "verified" ? "success" : "warning"} className="first-letter:uppercase">
-              {clinic.tier}
+            <Badge variant={clinic.tier === "verified" ? "success" : "warning"}>
+              {clinic.tier === "verified" ? "Verified clinic" : "Not verified yet"}
             </Badge>
           </span>
         }
         actions={
           <>
+            {has("clients") && <FindPatient clinic={clinic} onOpenInvoice={openInvoice} />}
             {/* The inbox, on every screen size; its gear opens Email & push. */}
             <ConsoleInbox
               console="clinic"
@@ -238,9 +251,9 @@ function Console() {
           </>
         }
       >
-          {/* The sidebar, where the banner lives, is desktop-only. */}
+          {/* Verification sits in one place on every screen size: the top of Today. */}
           {activeTab === "today" && (
-            <div data-verification-banner className="mb-3 empty:hidden md:hidden">
+            <div data-verification-banner className="mb-6 empty:hidden">
               <VerificationBanner clinic={clinic} canRequest={caps.manageTeam} />
             </div>
           )}
@@ -255,7 +268,7 @@ function Console() {
               onOpenInvoice={openInvoice}
             />
           )}
-          {activeTab === "calendar" && <ClinicCalendarScreen clinic={clinic} />}
+          {activeTab === "calendar" && <ClinicCalendarScreen clinic={clinic} onOpenInvoice={openInvoice} />}
           {activeTab === "customers" && <ClinicCustomersScreen clinic={clinic} onOpenInvoice={openInvoice} />}
           {activeTab === "reminders" && <ClinicRemindersScreen clinic={clinic} />}
           {activeTab === "shop" && <ClinicShopScreen key={shopView} clinic={clinic} initialView={shopView} />}

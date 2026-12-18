@@ -1,10 +1,11 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { getSupabaseBrowserClient } from "@/lib/supabase/client"
 import type { Database } from "@/lib/supabase/database.types"
 import { loadErrorSentence } from "./load-error"
+import { refreshEvery, nextRefreshDelay } from "./refresh"
 
 export type Db = SupabaseClient<Database>
 
@@ -13,6 +14,16 @@ export interface LiveResult<T> {
   isLoading: boolean
   error: string | null
   refetch: () => void
+  /** When the data last loaded (ms since epoch), or null before the first load. */
+  updatedAt: number | null
+}
+
+export interface LiveOptions {
+  /**
+   * Re-read on its own every this many ms (never under 20 s), and when the
+   * window comes back into focus. Paused while the tab is hidden.
+   */
+  refreshMs?: number
 }
 
 /**
@@ -27,6 +38,10 @@ export interface LiveResult<T> {
  * read in its error: "Couldn't load patients. Try again."
  *
  * `load` is expected to THROW on failure — use `must()` below.
+ *
+ * A background refresh (`refreshMs`) is quiet: it never shows the spinner,
+ * and if it fails the screen keeps what it had rather than swapping the board
+ * for an error. "Updated 2 min ago" (`updatedAt`) is what tells on it.
  */
 export function useLive<T>(
   what: string,
@@ -34,15 +49,23 @@ export function useLive<T>(
   load: (db: Db) => Promise<T>,
   deps: readonly unknown[],
   enabled = true,
+  options: LiveOptions = {},
 ): LiveResult<T> {
   const [data, setData] = useState<T>(initial)
   const [isLoading, setLoading] = useState<boolean>(enabled)
   const [error, setError] = useState<string | null>(null)
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null)
   const [tick, setTick] = useState(0)
+  // Set just before a background refresh bumps `tick`; read once by the load.
+  const quiet = useRef(false)
+  // When the last read started, so focus and the timer never stack reads.
+  const lastStart = useRef<number | null>(null)
 
   const refetch = useCallback(() => setTick((t) => t + 1), [])
 
   useEffect(() => {
+    const silent = quiet.current
+    quiet.current = false
     if (!enabled) {
       setLoading(false)
       return
@@ -54,19 +77,25 @@ export function useLive<T>(
       return
     }
     let cancelled = false
-    setLoading(true)
+    lastStart.current = Date.now()
+    if (!silent) setLoading(true)
     load(db)
       .then((value) => {
         if (cancelled) return
         setData(value)
         setError(null)
+        setUpdatedAt(Date.now())
       })
       .catch((err: unknown) => {
         if (cancelled) return
+        if (silent) {
+          console.error(`[clinic] background refresh of ${what}`, err)
+          return
+        }
         setError(loadErrorSentence(what, err))
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (!cancelled && !silent) setLoading(false)
       })
     return () => {
       cancelled = true
@@ -74,7 +103,45 @@ export function useLive<T>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, tick, enabled])
 
-  return { data, isLoading, error, refetch }
+  const every = refreshEvery(options.refreshMs)
+  useEffect(() => {
+    if (!enabled || every === null) return
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const stop = () => {
+      if (timer !== null) clearTimeout(timer)
+      timer = null
+    }
+    const run = () => {
+      timer = null
+      if (document.visibilityState !== "visible") return
+      // A Retry or a save may have re-read in the meantime; wait it out.
+      const wait = nextRefreshDelay(lastStart.current, Date.now(), every)
+      if (wait > 0) {
+        timer = setTimeout(run, wait)
+        return
+      }
+      quiet.current = true
+      setTick((t) => t + 1)
+      timer = setTimeout(run, every)
+    }
+    // Coming back to the tab (or the window): read now if the last read is
+    // older than the interval, otherwise when it falls due.
+    const resume = () => {
+      stop()
+      if (document.visibilityState !== "visible") return
+      timer = setTimeout(run, nextRefreshDelay(lastStart.current ?? Date.now(), Date.now(), every))
+    }
+    resume()
+    document.addEventListener("visibilitychange", resume)
+    window.addEventListener("focus", resume)
+    return () => {
+      stop()
+      document.removeEventListener("visibilitychange", resume)
+      window.removeEventListener("focus", resume)
+    }
+  }, [enabled, every])
+
+  return { data, isLoading, error, refetch, updatedAt }
 }
 
 /**

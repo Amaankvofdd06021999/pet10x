@@ -83,7 +83,7 @@ export function VerificationBanner({ clinic, canRequest }: { clinic: ClinicMembe
       {body && <p className="mt-0.5 text-meta text-muted-foreground">{body}</p>}
       {latest.error && <ErrorText className="mt-1 text-caption">Couldn&apos;t check for a verification request.</ErrorText>}
       {canRequest && banner.canRequest && !latest.isLoading && !latest.error && !open && (
-        <Button size="sm" variant="secondary" className="mt-2 w-full" onClick={() => openForm(latest.data)}>
+        <Button size="sm" variant="secondary" className="mt-2 w-full sm:w-auto" onClick={() => openForm(latest.data)}>
           {banner.state === "rejected" ? "Request again" : banner.state === "needs_info" ? "Update and resubmit" : "Request verification"}
         </Button>
       )}
