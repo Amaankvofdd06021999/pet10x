@@ -143,6 +143,12 @@ export interface IncidentComposerProps {
    * rather than spreading it by accident.
    */
   showDonatePrompt?: boolean
+  /**
+   * Opens the municipality form. An attack or a bite is also the city's
+   * business, so the aggressive-behaviour type links there. Without it the
+   * note shows with no link.
+   */
+  onMunicipal?: () => void
 }
 
 export function IncidentComposer({
@@ -152,6 +158,7 @@ export function IncidentComposer({
   onBack,
   headerAction,
   showDonatePrompt = false,
+  onMunicipal,
 }: IncidentComposerProps) {
   const [step, setStep] = useState<ReportStep>("type")
   const [selectedType, setSelectedType] = useState<IncidentType | null>(null)
@@ -458,7 +465,7 @@ export function IncidentComposer({
           <p className="text-meta text-muted-foreground">Reference #:</p>
           <p className="break-words font-headline text-heading font-semibold text-foreground">{reference}</p>
           <p className="mt-2 text-meta text-muted-foreground">
-            Keep this — you can use it to check the status of your report.
+            Keep this reference. Your building manager can look it up if you contact them.
           </p>
         </div>
 
@@ -542,6 +549,30 @@ export function IncidentComposer({
                 )
               })}
             </div>
+
+            {/* A strata can fine; only the city can act on a dangerous animal. */}
+            {selectedType === "aggressive" && (
+              <p className="mt-4 rounded-lg border border-border bg-card p-4 text-meta text-foreground">
+                For an attack or bite, also report to the municipality.
+                {onMunicipal && (
+                  <>
+                    {" "}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        // Leaving drops this report, so ask first if anything is in it.
+                        void confirmLeave().then((ok) => {
+                          if (ok) onMunicipal()
+                        })
+                      }}
+                      className="-my-3 inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-2"
+                    >
+                      Report to the municipality
+                    </button>
+                  </>
+                )}
+              </p>
+            )}
 
             <FormBar>
             <Button
@@ -817,10 +848,6 @@ export function IncidentComposer({
                     ))}
                   </div>
                 )}
-                <div className="flex items-center justify-between gap-4 py-3">
-                  <span className="text-meta text-muted-foreground">Anonymous</span>
-                  <span className="text-right text-body text-foreground">{isAnonymous ? "Yes" : "No"}</span>
-                </div>
               </div>
             </div>
 

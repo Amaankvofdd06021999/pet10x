@@ -20,7 +20,12 @@ import { IncidentComposer } from "@/components/screens/report/incident-composer"
  * "/pets/dog1.jpg", and never sent a photo anywhere. The resident screen had
  * no evidence step at all. One act, two implementations, one of them extended.
  */
-export function GuestReportScreen() {
+export function GuestReportScreen({
+  onMunicipal,
+}: {
+  /** Where "also report to the municipality" goes. Without it the note has no link. */
+  onMunicipal?: () => void
+} = {}) {
   const { guestSession, signOut } = useAuth()
 
   // Every caller renders this only once a code has resolved, so there is no
@@ -39,6 +44,7 @@ export function GuestReportScreen() {
         showDonatePrompt
         onBack={signOut}
         onDone={signOut}
+        onMunicipal={onMunicipal}
         headerAction={
           <Button variant="secondary" size="sm" onClick={signOut}>
             <LogOut className="h-3.5 w-3.5" />

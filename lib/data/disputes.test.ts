@@ -22,6 +22,7 @@ import {
   describeWhyNot,
   disputeDeadline,
   isDisputableStage,
+  owedSummary,
   type DisputeBlockedReason,
 } from "./disputes"
 import { VIOLATION_STAGES } from "./violations"
@@ -198,5 +199,47 @@ describe("describeWhyNot", () => {
 
   it("does not claim a date it does not have", () => {
     expect(describeWhyNot("window")).toContain("an unknown date")
+  })
+})
+
+describe("owedSummary", () => {
+  const fine = (id: string, amountCents: number, status: string, dueOn: string | null = null, currency = "cad") => ({
+    id,
+    amountCents,
+    currency,
+    status,
+    dueOn,
+  })
+
+  it("adds up the fines still owed and names the earliest due date", () => {
+    expect(
+      owedSummary([
+        fine("a", 10000, "issued", "2027-01-12"),
+        fine("b", 5000, "disputed", "2027-01-05"),
+        fine("c", 2500, "paid", "2026-12-01"),
+      ]),
+    ).toEqual({ amountCents: 15000, currency: "cad", dueOn: "2027-01-05", partlyPaid: false })
+  })
+
+  it("flags a part-paid fine, because its amount is the full fine, not what is left", () => {
+    expect(owedSummary([fine("a", 10000, "partially_paid", null)])).toEqual({
+      amountCents: 10000,
+      currency: "cad",
+      dueOn: null,
+      partlyPaid: true,
+    })
+  })
+
+  it("is null when nothing is owed", () => {
+    expect(owedSummary([])).toBeNull()
+    expect(owedSummary([fine("a", 10000, "paid"), fine("b", 10000, "waived")])).toBeNull()
+  })
+
+  it("does not count a status it does not recognise as owed", () => {
+    expect(owedSummary([fine("a", 10000, "something_new")])).toBeNull()
+  })
+
+  it("is null rather than adding two currencies together", () => {
+    expect(owedSummary([fine("a", 10000, "issued", null, "cad"), fine("b", 10000, "issued", null, "usd")])).toBeNull()
   })
 })

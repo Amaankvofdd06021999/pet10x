@@ -178,6 +178,11 @@ export function MunicipalReport({ onBack, signedIn }: { onBack: () => void; sign
         For animals that hurt or endanger, anywhere — not just in a building. Noise, waste and damage inside a
         building go to the building manager instead.
       </p>
+      {/* Said first, not discovered after submitting. */}
+      <p className="mt-2 text-body text-foreground">
+        <span className="font-semibold">Pet10x doesn&apos;t send this report to the city.</span> Add where it
+        happened and we&apos;ll show you who to contact. Recording it here is optional and keeps a reference for you.
+      </p>
 
       {/* Before the form, not after it. */}
       <div className="mt-5 flex items-start gap-4 rounded-lg border border-border bg-card p-4">
@@ -258,6 +263,29 @@ export function MunicipalReport({ onBack, signedIn }: { onBack: () => void; sign
           {matched.region ? `, ${matched.region}` : ""}
         </p>
       )}
+
+      {/* The real channel, as soon as we know it. Calling is the action that
+          gets something done, so it is the main button; recording here is the
+          extra. */}
+      {(matched?.phone || matched?.url) && (
+        <div className="mt-3 flex flex-col gap-2 rounded-lg card-raised p-4">
+          <p className="text-meta font-semibold text-foreground">{`Animal control for ${matched.name}`}</p>
+          {matched.phone && (
+            <Button asChild size="lg" className="w-full">
+              <a href={`tel:${matched.phone.replace(/[^\d+]/g, "")}`}>
+                <Phone className="h-4 w-4" /> Call {matched.phone}
+              </a>
+            </Button>
+          )}
+          {matched.url && (
+            <Button asChild variant="secondary" className="w-full">
+              <a href={matched.url} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="h-4 w-4" /> Animal control online
+              </a>
+            </Button>
+          )}
+        </div>
+      )}
       {coords && (
         <p className="mt-1.5 text-meta text-muted-foreground">
           Location captured ({coords.lat.toFixed(4)}, {coords.lng.toFixed(4)}).
@@ -288,6 +316,7 @@ export function MunicipalReport({ onBack, signedIn }: { onBack: () => void; sign
 
       <Button
         size="lg"
+        variant={matched?.phone ? "secondary" : "primary"}
         onClick={submit}
         disabled={submitting || !type || !description.trim()}
         className="mt-6 w-full"
