@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button"
 import { ChoiceChip } from "@/components/ui/choice-chip"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { Species } from "@/lib/data"
 import { COURSE_PRESETS, DURATION_PRESETS } from "@/lib/data/care-catalog"
 import { toast } from "sonner"
@@ -90,7 +90,7 @@ const EMPTY: Draft = {
 }
 
 /**
- * The daily plan for a pet.
+ * The routine for a pet: what is scheduled, and when.
  *
  * A task is an intention that recurs; ticking it writes one row per day, so
  * editing tomorrow's plan never rewrites what was true yesterday. Overdue is
@@ -111,6 +111,15 @@ export function ScheduleTab({
   // Targets are what a task can point at — the specific kibble, chew or tablet.
   const { data: targets } = useCareTargets(petId)
   const [draft, setDraft] = useState<Draft | null>(null)
+  /* The editor opens at the top of the list, and is brought into view: it
+     used to open under every task, so editing the first one in a long
+     routine left the form off screen. */
+  const editorRef = useRef<HTMLDivElement>(null)
+  const editorOpen = draft !== null
+  const editingId = draft?.id
+  useEffect(() => {
+    if (editorOpen) editorRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })
+  }, [editorOpen, editingId])
   const [saving, setSaving] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
 
@@ -162,7 +171,7 @@ export function ScheduleTab({
     toast.success(
       draft.id
         ? `${petName ? `${petName}'s task updated` : "Task updated"}`
-        : `${petName ? `Added to ${petName}'s schedule` : "Added to the schedule"}`,
+        : `${petName ? `Added to ${petName}'s routine` : "Added to the routine"}`,
     )
     setDraft(null)
     refetch()
@@ -192,7 +201,7 @@ export function ScheduleTab({
       {/* Today's progress */}
       <div>
         <div className="flex items-baseline justify-between">
-          <h2 className="text-title text-foreground">Today&apos;s plan</h2>
+          <h2 className="text-title text-foreground">Today&apos;s routine</h2>
           <span className="text-meta text-muted-foreground">
             {doneCount}/{todays.length}{" "}
             done
@@ -208,106 +217,9 @@ export function ScheduleTab({
         )}
       </div>
 
-      {/* The plan */}
-      {isLoading ? (
-        <div className="flex justify-center py-8">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-        </div>
-      ) : tasks.length === 0 ? (
-        <div className="rounded-lg border border-border bg-card p-8 text-center">
-          <Clock className="mx-auto h-7 w-7 text-muted-foreground" />
-          <p className="mt-2 text-body font-semibold text-foreground">No routine yet</p>
-          <p className="mt-1 text-meta text-muted-foreground">
-            Add a walk, a meal or a medication with a time, and {petName ?? "your pet"}&apos;s plan will show on Home —
-            with a reminder when it&apos;s due.
-          </p>
-        </div>
-      ) : (
-        <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
-          {tasks.map((t) => {
-            const overdue = isOverdue(t)
-            const runsToday = taskRunsOn(t, today)
-            return (
-              <div
-                key={t.id}
-                className={`flex items-center gap-3 py-3 ${!t.isActive ? "opacity-50" : ""}`}
-              >
-                <button
-                  onClick={() => toggle(t)}
-                  disabled={busyId === t.id || !runsToday}
-                  aria-label={t.doneToday ? `Mark ${t.label} not done` : `Mark ${t.label} done`}
-                  className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border transition-colors ${
-                    t.doneToday
-                      ? "border-foreground bg-foreground text-background"
-                      : "border-input bg-card text-transparent"
-                  } ${!runsToday ? "cursor-not-allowed" : ""}`}
-                >
-                  {busyId === t.id ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-                  ) : (
-                    <Check className="h-4 w-4" strokeWidth={3} />
-                  )}
-                </button>
-
-                <div className="min-w-0 flex-1">
-                  <p
-                    className={`truncate text-body ${
-                      t.doneToday ? "text-muted-foreground" : "text-foreground"
-                    }`}
-                  >
-                    {t.label}
-                  </p>
-                  <p className="truncate text-meta text-muted-foreground">
-                    {t.scheduledAt ? formatTime(t.scheduledAt) : "All day"} · {describeDays(t.daysOfWeek)}
-                    {t.remindMinutesBefore > 0 ? ` · ${t.remindMinutesBefore}m before` : ""}
-                    {overdue && <span className="font-semibold text-destructive">{" · overdue"}</span>}
-                  </p>
-                </div>
-
-                <button
-                  onClick={() =>
-                    setDraft({
-                      id: t.id,
-                      label: t.label,
-                      kind: t.kind,
-                      scheduledAt: t.scheduledAt ?? "",
-                      days: t.daysOfWeek,
-                      remind: t.remindMinutesBefore,
-                      recurrence: t.recurrence,
-                      intervalDays: t.intervalDays ?? 30,
-                      nextDueOn: t.nextDueOn ?? "",
-                      // Recovered from the stored bounds rather than kept
-                      // separately, so editing shows the course as saved.
-                      durationDays:
-                        t.startsOn && t.endsOn
-                          ? calendarDaysBetween(t.startsOn, t.endsOn)
-                          : null,
-                      dose: t.dose ?? "",
-                      targetId: t.targetId ?? "",
-                      logAmount: t.logAmount != null ? String(t.logAmount) : "",
-                    })
-                  }
-                  className="p-2 text-muted-foreground"
-                  aria-label={`Edit ${t.label}`}
-                >
-                  <Pencil className="h-4 w-4" />
-                </button>
-                <button onClick={() => remove(t)} className="p-2 text-muted-foreground" aria-label={`Remove ${t.label}`}>
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      <Button onClick={() => setDraft({ ...EMPTY })} className="w-full">
-        <Plus className="h-4 w-4" /> Add to schedule
-      </Button>
-
       {/* Editor */}
       {draft && (
-        <div className="rounded-lg card-raised p-4">
+        <div ref={editorRef} className="scroll-mt-24 rounded-lg card-raised p-4">
           <p className="font-headline text-title font-semibold text-foreground">{draft.id ? "Edit task" : "New task"}</p>
 
           <label className="mt-4 block text-meta font-semibold text-foreground">Name</label>
@@ -508,6 +420,103 @@ export function ScheduleTab({
           </div>
         </div>
       )}
+      {/* The plan */}
+      {isLoading ? (
+        <div className="flex justify-center py-8">
+          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        </div>
+      ) : tasks.length === 0 ? (
+        <div className="rounded-lg border border-border bg-card p-8 text-center">
+          <Clock className="mx-auto h-7 w-7 text-muted-foreground" />
+          <p className="mt-2 text-body font-semibold text-foreground">No routine yet</p>
+          <p className="mt-1 text-meta text-muted-foreground">
+            Add a walk, a meal or a medication with a time, and {petName ?? "your pet"}&apos;s routine will show on Home —
+            with a reminder when it&apos;s due.
+          </p>
+        </div>
+      ) : (
+        <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
+          {tasks.map((t) => {
+            const overdue = isOverdue(t)
+            const runsToday = taskRunsOn(t, today)
+            return (
+              <div
+                key={t.id}
+                className={`flex items-center gap-3 py-3 ${!t.isActive ? "opacity-50" : ""}`}
+              >
+                <button
+                  onClick={() => toggle(t)}
+                  disabled={busyId === t.id || !runsToday}
+                  aria-label={t.doneToday ? `Mark ${t.label} not done` : `Mark ${t.label} done`}
+                  className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border transition-colors ${
+                    t.doneToday
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-input bg-card text-transparent"
+                  } ${!runsToday ? "cursor-not-allowed" : ""}`}
+                >
+                  {busyId === t.id ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                  ) : (
+                    <Check className="h-4 w-4" strokeWidth={3} />
+                  )}
+                </button>
+
+                <div className="min-w-0 flex-1">
+                  <p
+                    className={`truncate text-body ${
+                      t.doneToday ? "text-muted-foreground" : "text-foreground"
+                    }`}
+                  >
+                    {t.label}
+                  </p>
+                  <p className="truncate text-meta text-muted-foreground">
+                    {t.scheduledAt ? formatTime(t.scheduledAt) : "All day"} · {describeDays(t.daysOfWeek)}
+                    {t.remindMinutesBefore > 0 ? ` · ${t.remindMinutesBefore}m before` : ""}
+                    {overdue && <span className="font-semibold text-destructive">{" · overdue"}</span>}
+                  </p>
+                </div>
+
+                <button
+                  onClick={() =>
+                    setDraft({
+                      id: t.id,
+                      label: t.label,
+                      kind: t.kind,
+                      scheduledAt: t.scheduledAt ?? "",
+                      days: t.daysOfWeek,
+                      remind: t.remindMinutesBefore,
+                      recurrence: t.recurrence,
+                      intervalDays: t.intervalDays ?? 30,
+                      nextDueOn: t.nextDueOn ?? "",
+                      // Recovered from the stored bounds rather than kept
+                      // separately, so editing shows the course as saved.
+                      durationDays:
+                        t.startsOn && t.endsOn
+                          ? calendarDaysBetween(t.startsOn, t.endsOn)
+                          : null,
+                      dose: t.dose ?? "",
+                      targetId: t.targetId ?? "",
+                      logAmount: t.logAmount != null ? String(t.logAmount) : "",
+                    })
+                  }
+                  className="p-2 text-muted-foreground"
+                  aria-label={`Edit ${t.label}`}
+                >
+                  <Pencil className="h-4 w-4" />
+                </button>
+                <button onClick={() => remove(t)} className="p-2 text-muted-foreground" aria-label={`Remove ${t.label}`}>
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      <Button onClick={() => setDraft({ ...EMPTY })} className="w-full">
+        <Plus className="h-4 w-4" /> Add to routine
+      </Button>
+
     </div>
   )
 }

@@ -359,7 +359,9 @@ export function OnboardingFlow() {
           <Button type="button" variant="quiet" size="icon" onClick={() => goTo("intro")} className="-ml-2 self-start" aria-label="Back">
             <ArrowLeft className="h-5 w-5 text-foreground" />
           </Button>
-          <h1 className="mt-3 text-display text-foreground">You&apos;re all set</h1>
+          {/* "You're all set" moved to the end: it was said here, one step
+              before the pet step, and then the flow kept going. */}
+          <h1 className="mt-3 text-display text-foreground">No building needed</h1>
           <p className="mt-2 text-body text-muted-foreground">
             Track your pet&apos;s food, medicine and care, set reminders, and explore the community — no building needed. You
             can link a building anytime from your profile.
@@ -392,6 +394,17 @@ export function OnboardingFlow() {
           last step of signing up into a form. */}
       {shownStep === "pet" && (
         <div className="flex flex-1 flex-col">
+          {/* Back to whichever step led here: the request sent, or no code. */}
+          <Button
+            type="button"
+            variant="quiet"
+            size="icon"
+            onClick={() => goTo(linkedBuilding ? "linked" : "standalone")}
+            className="-ml-2 self-start"
+            aria-label="Back"
+          >
+            <ArrowLeft className="h-5 w-5 text-foreground" />
+          </Button>
           <h1 className="mt-3 text-display text-foreground">Tell us about your pet</h1>
           <p className="mt-2 text-body text-muted-foreground">
             A name and what kind of pet. You can add the rest later.
@@ -530,7 +543,8 @@ function PetAdded({
           <Icon className="h-14 w-14 text-foreground" />
         </span>
       )}
-      <h1 className="mt-6 text-display text-foreground">{pet.name} is on Pet10x</h1>
+      <p className="mt-6 text-meta font-semibold text-muted-foreground">You&apos;re all set</p>
+      <h1 className="text-display text-foreground">{pet.name} is on Pet10x</h1>
       <p className="mt-1 text-body text-muted-foreground">{speciesLabel(pet.species)}</p>
 
       <div className="mt-auto pt-8 lg:mt-0">

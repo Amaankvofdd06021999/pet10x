@@ -157,7 +157,10 @@ export const REQUIREMENT_FLAG_TO_GAP_KIND: Readonly<Record<string, string>> = {
 export interface Gap {
   key: string
   label: string
-  target: { screen: ScreenKey; id?: string; tab?: "overview" | "vaccinations" | "documents" | "contacts" }
+  /* `edit` is the pet's Edit form, which lives on Overview. */
+  target: { screen: ScreenKey; id?: string; tab?: "overview" | "vaccinations" | "documents" | "contacts" | "edit" }
+  /** The field on that form that answers it, for a caller already on the pet's page. */
+  focus?: "neutered"
 }
 
 /** Document kinds a building can require, as the resident reads them mid-sentence. */
@@ -237,9 +240,15 @@ export function computeGaps(input: SetupInput): { heading: string; gaps: Gap[] }
           out.push({ key: `${d.requirement}:${p.id}`, label: `Upload ${p.name}'s ${d.noun}`, target: at(p.id, "documents") })
         }
       }
-      // Set on the pet's own page, not as an upload.
+      // Set on the pet's own page, not as an upload — and only in Edit, which
+      // is where the switch is. Overview had nothing to tap.
       if (wants("spay_neuter") && !p.neutered) {
-        out.push({ key: `spay_neuter:${p.id}`, label: `Confirm ${p.name} is spayed or neutered`, target: at(p.id, "overview") })
+        out.push({
+          key: `spay_neuter:${p.id}`,
+          label: `Confirm ${p.name} is spayed or neutered`,
+          target: at(p.id, "edit"),
+          focus: "neutered",
+        })
       }
       return out
     }),
@@ -282,6 +291,14 @@ const BUILDING_GAP_KINDS: ReadonlySet<string> = new Set([
  */
 export function nextStepAfterPet(gaps: Gap[]): Gap | null {
   return gaps.find((g) => g.key !== "pet") ?? null
+}
+
+/**
+ * The first few gaps and how many more there are. A list of ten asks reads as
+ * a wall; three and "+7 more" reads as a start.
+ */
+export function topGaps(gaps: Gap[], max: number): { shown: Gap[]; more: number } {
+  return { shown: gaps.slice(0, max), more: Math.max(0, gaps.length - max) }
 }
 
 export interface CompletenessResult {

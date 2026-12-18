@@ -6,6 +6,7 @@ import { canOptimize } from "@/lib/image-src"
 import { toast } from "sonner"
 import { Camera, Loader2, Trash2 } from "lucide-react"
 import { usePetPhotos, addPetPhoto, deletePetPhoto } from "@/lib/data"
+import { useUndoableRemove } from "@/components/screens/pet/use-undoable-remove"
 
 /**
  * A pet's photos.
@@ -40,12 +41,10 @@ export function PetPhotoGallery({ petId }: { petId: string }) {
     refetch()
   }
 
-  async function remove(id: string) {
-    const { error } = await deletePetPhoto(id)
-    if (error) return toast.error("Couldn't remove", { description: error })
-    toast("Photo removed")
-    refetch()
-  }
+  // Gone at once, deleted when the Undo toast runs out.
+  const { isHidden, remove: removeLater } = useUndoableRemove()
+  const remove = (id: string) => removeLater(id, "Photo removed", () => deletePetPhoto(id), refetch)
+  const shown = photos.filter((p) => !isHidden(p.id))
 
   return (
     <section>
@@ -66,7 +65,7 @@ export function PetPhotoGallery({ petId }: { petId: string }) {
         <div className="flex justify-center py-8">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
-      ) : photos.length === 0 ? (
+      ) : shown.length === 0 ? (
         <button
           onClick={() => input.current?.click()}
           className="flex w-full flex-col items-center gap-1 rounded-lg border border-dashed border-border bg-card px-4 py-8"
@@ -77,7 +76,7 @@ export function PetPhotoGallery({ petId }: { petId: string }) {
         </button>
       ) : (
         <div className="grid grid-cols-3 gap-2">
-          {photos.map((p, i) => (
+          {shown.map((p, i) => (
             <div key={p.id} className="relative aspect-square overflow-hidden rounded-lg bg-muted">
               {p.url ? (
                 <Image src={p.url} alt={p.caption ?? ""} fill sizes="(max-width: 640px) 33vw, 200px" className="object-cover" unoptimized={!canOptimize(p.url)} />
@@ -91,12 +90,16 @@ export function PetPhotoGallery({ petId }: { petId: string }) {
                   Profile
                 </span>
               )}
+              {/* A 44px target around a 32px disc, so the tap area is honest
+                  without the disc covering a third of the thumbnail. */}
               <button
                 onClick={() => remove(p.id)}
                 aria-label="Remove photo"
-                className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-card text-foreground"
+                className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center"
               >
-                <Trash2 className="h-4 w-4" />
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-card text-foreground">
+                  <Trash2 className="h-4 w-4" />
+                </span>
               </button>
             </div>
           ))}
