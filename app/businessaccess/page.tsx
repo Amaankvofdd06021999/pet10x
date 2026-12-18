@@ -22,6 +22,8 @@ import { Button } from "@/components/ui/button"
 import { ErrorText } from "@/components/ui/error-text"
 import { InfoText } from "@/components/ui/info-text"
 import { useMyBusiness } from "@/lib/data/business"
+import { useOwnerBookings } from "@/lib/data/bookings"
+import { requestBadge } from "@/lib/data/business-bookings"
 import { feePercentLabel } from "@/lib/data/fees"
 import { DashboardTab } from "@/components/screens/business/dashboard-tab"
 import { BookingsTab } from "@/components/screens/business/bookings-tab"
@@ -405,6 +407,15 @@ function Portal() {
   const { data: biz, isLoading, refetch } = useMyBusiness()
   const [tab, setTab] = useState<TabId>("dashboard")
   const [notificationsOpen, setNotificationsOpen] = useState(false)
+  // Bookings are read once here: the dashboard, the Bookings tab and its
+  // badge then always show the same requests.
+  const bookings = useOwnerBookings(biz?.id)
+  // The booking a dashboard row opened, for the Bookings tab to land on.
+  const [focusBooking, setFocusBooking] = useState<string | null>(null)
+  const pickTab = (id: TabId) => {
+    setFocusBooking(null)
+    setTab(id)
+  }
 
   /* `?target=business:bookings` — the link a booking notification's email or
      push opens (`targetHref` in lib/navigation.ts). Only a tab this console
@@ -449,10 +460,10 @@ function Portal() {
   return (
     <PortalShell
       area="Business"
-      items={[...TABS]}
+      items={TABS.map((t) => ({ ...t, badge: t.id === "bookings" ? requestBadge(bookings.data, bookings) : undefined }))}
       phoneTabs={["dashboard", "bookings", "storefront", "reviews"]}
       active={tab}
-      onSelect={(id) => setTab(id as TabId)}
+      onSelect={(id) => pickTab(id as TabId)}
       user={{ name: user?.name ?? biz.name, detail: biz.name, avatar: user?.avatar }}
       onSignOut={() => void signOut()}
       title={
@@ -475,14 +486,24 @@ function Portal() {
           console="business"
           onOpenTab={(t) => {
             const match = TABS.find((x) => x.id === t)
-            if (match) setTab(match.id)
+            if (match) pickTab(match.id)
           }}
           onOpenSettings={() => setNotificationsOpen(true)}
         />
       }
     >
-        {tab === "dashboard" && <DashboardTab business={biz} onOpenTab={setTab} />}
-        {tab === "bookings" && <BookingsTab businessId={biz.id} />}
+        {tab === "dashboard" && (
+          <DashboardTab
+            business={biz}
+            bookingsQuery={bookings}
+            onOpenTab={pickTab}
+            onOpenBooking={(id) => {
+              setFocusBooking(id)
+              setTab("bookings")
+            }}
+          />
+        )}
+        {tab === "bookings" && <BookingsTab query={bookings} focusId={focusBooking} />}
         {tab === "storefront" && <StorefrontTab business={biz} onSaved={refetch} />}
         {tab === "promotions" && <PromotionsTab business={biz} />}
         {tab === "earnings" && <EarningsTab businessId={biz.id} />}

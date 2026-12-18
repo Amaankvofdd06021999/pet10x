@@ -17,7 +17,7 @@ import { Badge } from "@/components/ui/badge"
 
 export function TeamScreen() {
   const { user } = useAuth()
-  const { buildings } = useStrata()
+  const { buildings, inScope } = useStrata()
   const { data: team, isLoading, error, refetch } = usePortfolioTeam(buildings.map((b) => b.id))
   const [notificationsOpen, setNotificationsOpen] = useState(false)
 
@@ -56,7 +56,8 @@ export function TeamScreen() {
         Managers per building. As a <strong className="text-foreground">primary</strong> manager you can invite a
         co-manager or remove one — scoped to that building only.
       </p>
-      {buildings.map((b) => (
+      {/* The header's building picker narrows this tab like the others. */}
+      {buildings.filter((b) => inScope(b.id)).map((b) => (
         <BuildingTeam
           key={b.id}
           buildingId={b.id}

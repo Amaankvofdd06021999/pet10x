@@ -4,6 +4,8 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { useBusinessReviews, replyToReview, type ReviewItem } from "@/lib/data/bookings"
 import type { MyBusiness } from "@/lib/data/business"
+import { awaitingReply } from "@/lib/data/business-bookings"
+import { ChoiceChip } from "@/components/ui/choice-chip"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { SectionCard } from "@/components/ui/section-card"
@@ -15,7 +17,10 @@ import { MessageSquare, CornerDownRight } from "lucide-react"
 
 export function ReviewsTab({ business }: { business: MyBusiness }) {
   const { data: reviews, isLoading, refetch } = useBusinessReviews(business.id)
-  const unreplied = reviews.filter((r) => !r.ownerReply).length
+  const waiting = awaitingReply(reviews)
+  const unreplied = waiting.length
+  const [filter, setFilter] = useState<"all" | "awaiting">("all")
+  const shown = filter === "awaiting" ? waiting : reviews
 
   if (isLoading) return <Spinner />
 
@@ -24,8 +29,29 @@ export function ReviewsTab({ business }: { business: MyBusiness }) {
       <StatStrip>
         <StatTile label="Rating" value={business.ratingCount ? business.ratingAvg.toFixed(1) : "—"} hint="average" tone="good" />
         <StatTile label="Reviews" value={business.ratingCount} hint="total" />
-        <StatTile label="Awaiting reply" value={unreplied} hint="replying builds trust" tone={unreplied ? "warn" : "default"} />
+        <StatTile
+          label="Awaiting reply"
+          value={unreplied}
+          hint="replying builds trust"
+          tone={unreplied ? "warn" : "default"}
+          onClick={unreplied ? () => setFilter("awaiting") : undefined}
+        />
       </StatStrip>
+
+      {reviews.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              ["all", `All (${reviews.length})`],
+              ["awaiting", `Awaiting reply (${unreplied})`],
+            ] as const
+          ).map(([id, label]) => (
+            <ChoiceChip key={id} selected={filter === id} onClick={() => setFilter(id)}>
+              {label}
+            </ChoiceChip>
+          ))}
+        </div>
+      )}
 
       {reviews.length === 0 ? (
         <EmptyState
@@ -33,9 +59,11 @@ export function ReviewsTab({ business }: { business: MyBusiness }) {
           title="No reviews yet"
           detail="Customers can review you once a booking is completed."
         />
+      ) : shown.length === 0 ? (
+        <p className="py-8 text-center text-meta text-muted-foreground">Every review has a reply.</p>
       ) : (
         <div className="space-y-4">
-          {reviews.map((r) => (
+          {shown.map((r) => (
             <ReviewCard key={r.id} review={r} onReplied={refetch} />
           ))}
         </div>
@@ -93,7 +121,11 @@ function ReviewCard({ review, onReplied }: { review: ReviewItem; onReplied: () =
             onChange={(e) => setText(e.target.value)}
             rows={2}
             placeholder="Thank them, or address the issue publicly…"
+            aria-describedby={`reply-public-${review.id}`}
           />
+          <p id={`reply-public-${review.id}`} className="-mt-1 text-meta text-muted-foreground">
+            Replies are public.
+          </p>
           <div className="flex gap-2">
             <Button size="sm" onClick={send} loading={busy}>
               Post reply

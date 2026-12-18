@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import {
-  useOwnerBookings,
   setBookingStatus,
   markBookingPaid,
   businessCancelBooking,
@@ -14,6 +13,7 @@ import {
 } from "@/lib/data/bookings"
 import { formatPrice } from "@/lib/data/business"
 import { bookingContactState } from "@/lib/data/business-contact"
+import { BOOKING_SEGMENTS, REPLY_TARGET_HOURS, segmentOf, type BookingSegment } from "@/lib/data/business-bookings"
 import type { BookingContact } from "@/lib/data/cancel-errors"
 import { ContactLinks } from "@/components/screens/shared/contact-links"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -27,14 +27,10 @@ import { LoadError } from "@/components/ui/load-error"
 import { TextInput } from "./business-ui"
 import { Clock } from "lucide-react"
 
-type Segment = "requests" | "upcoming" | "active" | "history"
-
-const SEGMENTS: { id: Segment; label: string; statuses: BookingStatus[] }[] = [
-  { id: "requests", label: "Requests", statuses: ["requested"] },
-  { id: "upcoming", label: "Upcoming", statuses: ["confirmed"] },
-  { id: "active", label: "In progress", statuses: ["in_progress"] },
-  { id: "history", label: "History", statuses: ["completed", "paid", "declined", "cancelled"] },
-]
+// Requests, Upcoming, In progress, To collect (done but unpaid), History —
+// lib/data/business-bookings.ts, so the dashboard files a booking the same way.
+type Segment = BookingSegment
+const SEGMENTS = BOOKING_SEGMENTS
 
 // A status is a Badge variant; the words stay dark.
 const STATUS_BADGE: Record<BookingStatus, "idle" | "brand" | "success" | "warning" | "danger" | "info"> = {
@@ -56,8 +52,16 @@ function when(iso: string | null): string {
   return d.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
 }
 
-export function BookingsTab({ businessId }: { businessId: string }) {
-  const { data: bookings, isLoading, error, refetch } = useOwnerBookings(businessId)
+export function BookingsTab({
+  query,
+  focusId,
+}: {
+  /** Read once by the console, so this tab, the dashboard and the badge agree. */
+  query: { data: OwnerBooking[]; isLoading: boolean; error: string | null; refetch: () => void }
+  /** A booking to open at: its segment is picked and it is scrolled into view. */
+  focusId?: string | null
+}) {
+  const { data: bookings, isLoading, error, refetch } = query
   const [seg, setSeg] = useState<Segment>("requests")
   const [busy, setBusy] = useState<string | null>(null)
   const [decliningId, setDecliningId] = useState<string | null>(null)
@@ -65,16 +69,40 @@ export function BookingsTab({ businessId }: { businessId: string }) {
   const [cancelling, setCancelling] = useState<OwnerBooking | null>(null)
 
   const counts = useMemo(() => {
-    const m: Record<Segment, number> = { requests: 0, upcoming: 0, active: 0, history: 0 }
+    const m: Record<Segment, number> = { requests: 0, upcoming: 0, active: 0, collect: 0, history: 0 }
     for (const s of SEGMENTS) m[s.id] = bookings.filter((b) => s.statuses.includes(b.status)).length
     return m
   }, [bookings])
 
+  // Opened from the dashboard at one booking: show its segment, once.
+  const focused = focusId ? bookings.find((b) => b.id === focusId) : undefined
+  const [focusDone, setFocusDone] = useState<string | null>(null)
+  if (focused && focusDone !== focused.id) {
+    setSeg(segmentOf(focused.status))
+    setFocusDone(focused.id)
+  }
+
   // Requests decay — default to the tab that actually needs attention.
   const [autoPicked, setAutoPicked] = useState(false)
-  if (!autoPicked && !isLoading && counts.requests === 0 && bookings.length > 0) {
+  if (!autoPicked && !isLoading && !focused && counts.requests === 0 && bookings.length > 0) {
     setSeg("upcoming")
     setAutoPicked(true)
+  }
+
+  // Then bring that booking into view, after its segment has rendered.
+  useEffect(() => {
+    if (!focusDone) return
+    document.getElementById(`booking-${focusDone}`)?.scrollIntoView({ block: "center", behavior: "smooth" })
+  }, [focusDone])
+
+  // Recording a payment is the business's word that money changed hands, so it asks first.
+  const [paying, setPaying] = useState<OwnerBooking | null>(null)
+  async function recordPaid(b: OwnerBooking): Promise<{ error: string | null }> {
+    const { error: e } = await markBookingPaid(b.id)
+    if (e) return { error: e }
+    toast.success("Payment recorded")
+    refetch()
+    return { error: null }
   }
 
   const list = bookings.filter((b) => SEGMENTS.find((s) => s.id === seg)!.statuses.includes(b.status))
@@ -129,6 +157,8 @@ export function BookingsTab({ businessId }: { businessId: string }) {
             <BookingCard
               key={b.id}
               b={b}
+              focused={b.id === focusDone}
+              onStartPaid={() => setPaying(b)}
               busy={busy === b.id}
               declining={decliningId === b.id}
               reason={reason}
@@ -145,6 +175,19 @@ export function BookingsTab({ businessId }: { businessId: string }) {
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={paying !== null}
+        onOpenChange={(open) => !open && setPaying(null)}
+        title="Record this booking as paid?"
+        description={
+          paying
+            ? `Only do this once ${paying.customerName} has paid you ${formatPrice(paying.amountCents, paying.currency)} — it is your record that they did. Nothing is charged.`
+            : ""
+        }
+        confirmLabel="Mark paid"
+        onConfirm={() => (paying ? recordPaid(paying) : Promise.resolve({ error: null }))}
+      />
 
       <ConfirmDialog
         open={cancelling !== null}
@@ -167,6 +210,8 @@ export function BookingsTab({ businessId }: { businessId: string }) {
 
 function BookingCard({
   b,
+  focused,
+  onStartPaid,
   busy,
   declining,
   reason,
@@ -178,6 +223,9 @@ function BookingCard({
   onStartCancel,
 }: {
   b: OwnerBooking
+  /** The booking the dashboard opened: outlined so the eye lands on it. */
+  focused: boolean
+  onStartPaid: () => void
   busy: boolean
   declining: boolean
   reason: string
@@ -189,9 +237,10 @@ function BookingCard({
   onStartCancel: () => void
 }) {
   const age = hoursSince(b.createdAt)
-  const overdue = b.status === "requested" && age > 4
+  const overdue = b.status === "requested" && age > REPLY_TARGET_HOURS
 
   return (
+    <div id={`booking-${b.id}`} className={focused ? "scroll-mt-24 rounded-lg ring-2 ring-ring" : "scroll-mt-24"}>
     <SectionCard>
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
@@ -282,13 +331,13 @@ function BookingCard({
               <p className="w-full text-meta font-semibold text-foreground">
                 Completed — collect {formatPrice(b.amountCents, b.currency)}
               </p>
-              <Action busy={busy} tone="money" label="Mark paid"
-                onClick={() => onAct(b.id, "Payment recorded", () => markBookingPaid(b.id))} />
+              <Action busy={busy} tone="money" label="Mark paid" onClick={onStartPaid} />
             </>
           )}
         </div>
       )}
     </SectionCard>
+    </div>
   )
 }
 

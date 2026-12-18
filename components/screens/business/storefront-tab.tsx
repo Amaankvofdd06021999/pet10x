@@ -180,18 +180,28 @@ export function StorefrontTab({ business, onSaved }: { business: MyBusiness; onS
             </Field>
           </div>
 
+          {/* The button is the way in; the raw numbers are behind "Set location
+              manually" for anyone who needs to type or correct them. */}
           <Field label="Coordinates (drives distance & nearby search)">
-            <div className="flex gap-2">
-              <TextInput value={f.latitude} onChange={(v) => setF((p) => ({ ...p, latitude: v }))} placeholder="Latitude" />
-              <TextInput value={f.longitude} onChange={(v) => setF((p) => ({ ...p, longitude: v }))} placeholder="Longitude" />
-            </div>
+            <Button variant="secondary" size="sm" onClick={useGps} loading={gps}>
+              {!gps && <Navigation className="h-4 w-4" />} Use current location
+            </Button>
+            <p className="mt-1.5 text-meta text-foreground">
+              {f.latitude && f.longitude ? `Location set: ${f.latitude}, ${f.longitude}` : "No location set yet."}
+            </p>
             <p className="mt-1.5 text-meta text-muted-foreground">
               Residents outside your {f.radiusKm || "—"}{" "}
               km service radius can filter you out, so keep both accurate.
             </p>
-            <Button variant="secondary" size="sm" className="mt-2" onClick={useGps} loading={gps}>
-              {!gps && <Navigation className="h-4 w-4" />} Use current location
-            </Button>
+            <details className="mt-2">
+              <summary className="flex min-h-11 cursor-pointer items-center text-meta font-semibold text-foreground">
+                Set location manually
+              </summary>
+              <div className="flex gap-2">
+                <TextInput value={f.latitude} onChange={(v) => setF((p) => ({ ...p, latitude: v }))} placeholder="Latitude" />
+                <TextInput value={f.longitude} onChange={(v) => setF((p) => ({ ...p, longitude: v }))} placeholder="Longitude" />
+              </div>
+            </details>
           </Field>
         </div>
       </SectionCard>

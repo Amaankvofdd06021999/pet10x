@@ -1,9 +1,11 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { profileCompleteness, formatPrice, type MyBusiness } from "@/lib/data/business"
-import { useOwnerBookings, useBusinessServices, useBusinessReviews } from "@/lib/data/bookings"
+import { useBusinessServices, useBusinessReviews, type OwnerBooking } from "@/lib/data/bookings"
+import { dashboardTasks, type DashboardTask } from "@/lib/data/business-bookings"
+import { visibleNeedsYou } from "@/lib/needs-you"
 import { earningsSummary } from "@/lib/data/fees"
 import { StatStrip, StatTile } from "@/components/ui/stat-tile"
 import { SectionCard } from "@/components/ui/section-card"
@@ -13,12 +15,18 @@ import { BadgeCheck, AlertTriangle, Inbox, DollarSign, MessageSquare, ChevronRig
 
 export function DashboardTab({
   business,
+  bookingsQuery,
   onOpenTab,
+  onOpenBooking,
 }: {
   business: MyBusiness
+  /** Read once by the console, so this, the Bookings tab and its badge agree. */
+  bookingsQuery: { data: OwnerBooking[]; isLoading: boolean }
   onOpenTab: (t: "bookings" | "storefront" | "earnings" | "reviews") => void
+  /** Opens the Bookings tab at this exact booking. */
+  onOpenBooking: (id: string) => void
 }) {
-  const { data: bookings, isLoading } = useOwnerBookings(business.id)
+  const { data: bookings, isLoading } = bookingsQuery
   const { data: services } = useBusinessServices(business.id)
   const { data: reviews } = useBusinessReviews(business.id)
 
@@ -36,58 +44,91 @@ export function DashboardTab({
   const booked30d = bookings
     .filter((b) => new Date(b.createdAt).getTime() > Date.now() - 30 * 86_400_000 && b.status !== "declined" && b.status !== "cancelled")
     .reduce((s, b) => s + b.amount, 0)
-  const awaitingPayment = bookings.filter((b) => b.status === "completed")
   // A business prices in one currency; CAD is the column default.
   const currency = bookings[0]?.currency ?? "cad"
-  const unreplied = reviews.filter((r) => !r.ownerReply)
+  // Five rows at most, oldest-overdue request first; the rest behind "View all".
+  const tasks = dashboardTasks(bookings, reviews)
+  const [showAll, setShowAll] = useState(false)
+  const { shown, hidden } = visibleNeedsYou(
+    tasks.map((t) => ({ id: t.id, label: t.title, priority: t.priority })),
+    showAll ? tasks.length : undefined,
+  )
+  const byId = new Map(tasks.map((t) => [t.id, t]))
+  const openTask = (t: DashboardTask) => (t.bookingId ? onOpenBooking(t.bookingId) : onOpenTab("reviews"))
 
   if (isLoading) return <Spinner />
 
   return (
+    <div className="space-y-9">
+      {/* Q1: Am I visible? Until Pet10x verifies the business this is the
+          message that matters most, so it comes first. */}
+      {!business.isVerified && (
+        <div className="flex items-start gap-3 rounded-lg border border-border bg-card p-5">
+          <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-warning-foreground" />
+          <div className="min-w-0 flex-1">
+            <p className="text-body font-semibold text-foreground">Not yet visible to customers</p>
+            <p className="text-meta text-muted-foreground">
+              Your listing is hidden until Pet10x verifies your business.
+            </p>
+            <div className="mt-2 max-w-xs">
+              <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                <div className="h-full rounded-full bg-foreground" style={{ width: `${completeness.pct}%` }} />
+              </div>
+              <div className="mt-1 flex justify-between text-caption text-muted-foreground">
+                <span>Profile {completeness.pct}% complete</span>
+                <span>
+                  {completeness.done} / {completeness.total}
+                </span>
+              </div>
+            </div>
+            {completeness.missing.length > 0 && (
+              <Button variant="link" size="sm" className="mt-2" onClick={() => onOpenTab("storefront")}>
+                Next: {completeness.missing.filter((m) => m !== "Pet10x verification")[0] ?? "awaiting Pet10x review"}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
     <div className="grid gap-9 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-10">
       <div className="min-w-0 space-y-9">
       {/* Needs you now */}
       <SectionCard title="Needs you now">
-        {requests.length === 0 && awaitingPayment.length === 0 && unreplied.length === 0 ? (
+        {tasks.length === 0 ? (
           <p className="py-3 text-meta text-muted-foreground">You&apos;re all caught up.</p>
         ) : (
           <div className="divide-y divide-border">
-            {requests.map((b) => {
-              const hrs = (Date.now() - new Date(b.createdAt).getTime()) / 3_600_000
+            {shown.map(({ id }) => {
+              const t = byId.get(id)!
               return (
                 <Row
-                  key={b.id}
-                  tone={hrs > 4 ? "critical" : "warning"}
-                  icon={<Inbox className="h-5 w-5" />}
-                  title={`Booking request — ${b.petName ?? "pet"}, ${b.serviceName ?? "service"}`}
-                  sub={`${b.customerName} · requested ${hrs < 1 ? "just now" : `${Math.floor(hrs)}h ago`}`}
-                  meta={hrs > 4 ? "Overdue" : "SLA 4h"}
-                  onClick={() => onOpenTab("bookings")}
+                  key={t.id}
+                  tone={t.tone}
+                  icon={
+                    t.kind === "request" ? (
+                      <Inbox className="h-5 w-5" />
+                    ) : t.kind === "payment" ? (
+                      <DollarSign className="h-5 w-5" />
+                    ) : (
+                      <MessageSquare className="h-5 w-5" />
+                    )
+                  }
+                  title={t.title}
+                  sub={t.sub}
+                  meta={t.meta}
+                  onClick={() => openTask(t)}
                 />
               )
             })}
-            {awaitingPayment.map((b) => (
-              <Row
-                key={b.id}
-                tone="warning"
-                icon={<DollarSign className="h-5 w-5" />}
-                title={`Completed — collect ${formatPrice(b.amountCents, b.currency)}`}
-                sub={`${b.serviceName ?? "Service"} for ${b.customerName}`}
-                meta="Mark paid"
-                onClick={() => onOpenTab("bookings")}
-              />
-            ))}
-            {unreplied.map((r) => (
-              <Row
-                key={r.id}
-                tone="good"
-                icon={<MessageSquare className="h-5 w-5" />}
-                title={`New ${r.rating}★ review from ${r.authorName}`}
-                sub={r.comment ?? "Reply to build trust with future customers"}
-                meta="Reply"
-                onClick={() => onOpenTab("reviews")}
-              />
-            ))}
+            {hidden > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowAll(true)}
+                className="flex min-h-11 w-full items-center justify-between py-3 text-left text-meta font-semibold text-foreground outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                View all {tasks.length}
+                <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+              </button>
+            )}
           </div>
         )}
       </SectionCard>
@@ -161,8 +202,8 @@ export function DashboardTab({
           </div>
         </SectionCard>
       )}
-      {/* Q1: Am I visible? */}
-      {business.isVerified ? (
+      {/* Q1: Am I visible? Once verified, the answer moves down here. */}
+      {business.isVerified && (
         <div className="flex items-start gap-3 rounded-lg border border-border bg-card p-5">
           <BadgeCheck className="mt-0.5 h-5 w-5 flex-shrink-0 text-success" />
           <div>
@@ -173,35 +214,10 @@ export function DashboardTab({
             </p>
           </div>
         </div>
-      ) : (
-        <div className="flex items-start gap-3 rounded-lg border border-border bg-card p-5">
-          <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-warning-foreground" />
-          <div className="min-w-0 flex-1">
-            <p className="text-body font-semibold text-foreground">Not yet visible to customers</p>
-            <p className="text-meta text-muted-foreground">
-              Your listing is hidden until Pet10x verifies your business.
-            </p>
-            <div className="mt-2 max-w-xs">
-              <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                <div className="h-full rounded-full bg-foreground" style={{ width: `${completeness.pct}%` }} />
-              </div>
-              <div className="mt-1 flex justify-between text-caption text-muted-foreground">
-                <span>Profile {completeness.pct}% complete</span>
-                <span>
-                  {completeness.done} / {completeness.total}
-                </span>
-              </div>
-            </div>
-            {completeness.missing.length > 0 && (
-              <Button variant="link" size="sm" className="mt-2" onClick={() => onOpenTab("storefront")}>
-                Next: {completeness.missing.filter((m) => m !== "Pet10x verification")[0] ?? "awaiting Pet10x review"}
-              </Button>
-            )}
-          </div>
-        </div>
       )}
 
       </div>
+    </div>
     </div>
   )
 }

@@ -13,7 +13,8 @@ import { AuthProvider, useAuth } from "@/lib/auth-context"
 import { PersonaSwitcher } from "@/components/persona-switcher"
 import { canAccessRoute } from "@/lib/rbac"
 import { Toaster } from "@/components/ui/sonner"
-import { StrataProvider, BuildingSwitcher } from "@/components/screens/strata/portal-context"
+import { StrataProvider, BuildingSwitcher, useStrata } from "@/components/screens/strata/portal-context"
+import { queueBadge } from "@/lib/data/strata-scope"
 import { PortfolioOverviewScreen } from "@/components/screens/strata/overview-screen"
 import { WorkQueueScreen } from "@/components/screens/strata/queue-screen"
 import { BuildingsScreen } from "@/components/screens/strata/buildings-screen"
@@ -57,7 +58,7 @@ function Gate() {
         <Lock className="h-10 w-10 text-muted-foreground" />
         <p className="text-body font-semibold text-foreground">Not authorized</p>
         <p className="max-w-xs text-meta text-muted-foreground">
-          The strata portal is for building managers. Ask your Pet10x admin if you should have access.
+          The strata portal is for strata councils and managers. Ask your Pet10x admin if you should have access.
         </p>
         <div className="mt-2 flex gap-2">
           <Button asChild variant="secondary">
@@ -155,16 +156,28 @@ function StrataLogin() {
 
 function Portal() {
   const { user, signOut } = useAuth()
+  const { queue, selectedBuildingId } = useStrata()
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("overview")
+  // The building open on the Buildings tab, so an Overview row can open it too.
+  const [openBuildingId, setOpenBuildingId] = useState<string | null>(null)
+  const items = TABS.map((t) => ({
+    ...t,
+    badge: t.id === "queue" ? queueBadge(queue.items, selectedBuildingId, queue) : undefined,
+  }))
 
   return (
     <PortalShell
       area="Strata"
-      items={[...TABS]}
+      items={items}
       phoneTabs={["overview", "queue", "buildings", "reports"]}
       active={tab}
-      onSelect={(id) => setTab(id as typeof tab)}
-      user={{ name: user?.name, detail: "Strata manager", avatar: user?.avatar }}
+      onSelect={(id) => {
+        if (id === "buildings") setOpenBuildingId(null)
+        setTab(id as typeof tab)
+      }}
+      // Council members use the portal as well as managers, so it names the
+      // portal rather than calling everyone a manager.
+      user={{ name: user?.name, detail: "Strata", avatar: user?.avatar }}
       onSignOut={signOut}
       // Same reason as /admin: a separate shell needs its own way back.
       navFooter={<PersonaSwitcher className="mb-3 w-full" />}
@@ -172,9 +185,17 @@ function Portal() {
       title={TABS.find((t) => t.id === tab)?.label}
       actions={<BuildingSwitcher />}
     >
-      {tab === "overview" && <PortfolioOverviewScreen onOpenTab={setTab} />}
+      {tab === "overview" && (
+        <PortfolioOverviewScreen
+          onOpenTab={setTab}
+          onOpenBuilding={(id) => {
+            setOpenBuildingId(id)
+            setTab("buildings")
+          }}
+        />
+      )}
       {tab === "queue" && <WorkQueueScreen />}
-      {tab === "buildings" && <BuildingsScreen />}
+      {tab === "buildings" && <BuildingsScreen openId={openBuildingId} onOpen={setOpenBuildingId} />}
       {tab === "bylaws" && <BylawsScreen />}
       {tab === "reports" && <ReportsScreen />}
       {tab === "team" && <TeamScreen />}
