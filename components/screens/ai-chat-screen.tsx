@@ -2,40 +2,51 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import Image from "next/image"
-import { ArrowUp, Square, SquarePen } from "lucide-react"
+import { ArrowUp, ChevronRight, Loader2, Square, SquarePen } from "lucide-react"
 import { toast } from "sonner"
 import { NavBackButton } from "@/components/nav-back-button"
 import { MessageBubble } from "@/components/ai/message-bubble"
 import { PetContextSwitcher } from "@/components/ai/pet-context-switcher"
 import { ConsentDialog } from "@/components/ai/consent-dialog"
 import { PhotoAttachButton, PhotoAttachPreview, type PendingImage } from "@/components/ai/photo-attach"
-import { usePets } from "@/lib/data"
+import { usePets, usePetVaccinations } from "@/lib/data"
 import {
   loadConversation,
   sendChatMessage,
   uploadChatImages,
   useAiConsent,
+  useAiConversations,
   type ChatTurn,
 } from "@/lib/ai/client"
+import type { AiConversation } from "@/lib/ai/types"
+import { askStarters } from "@/lib/ask-starters"
+import { shortDate } from "@/lib/dates"
 
-const STARTERS = [
-  "What should I watch for as my pet gets older?",
-  "Is this food a good choice for my pet?",
-  "How often should my pet see a vet?",
-  "What are early signs of dental disease?",
-]
+/** How many past threads the empty state lists under "Recent". */
+const RECENT_MAX = 5
 
 interface AiChatScreenProps {
   onBack: () => void
   /** Pre-selects the pet when entered from a pet's own screen. */
   petId?: string
   /** Resumes an existing thread. */
-  conversationId?: string
+  threadId?: string
+  /** Opens a past thread from "Recent". Without it the thread opens in place. */
+  onOpenThread?: (threadId: string) => void
+  /** False when Ask was opened as a tab: a tab has nowhere to go back to. */
+  showBack?: boolean
 }
 
-export function AiChatScreen({ onBack, petId, conversationId: initialConversationId }: AiChatScreenProps) {
+export function AiChatScreen({
+  onBack,
+  petId,
+  threadId: initialConversationId,
+  onOpenThread,
+  showBack = true,
+}: AiChatScreenProps) {
   const { data: pets } = usePets()
   const consent = useAiConsent()
+  const { data: threads, isLoading: threadsLoading, refetch: refetchThreads } = useAiConversations()
 
   const [turns, setTurns] = useState<ChatTurn[]>([])
   const [input, setInput] = useState("")
@@ -44,6 +55,8 @@ export function AiChatScreen({ onBack, petId, conversationId: initialConversatio
   const [conversationId, setConversationId] = useState<string | null>(initialConversationId ?? null)
   const [isSending, setSending] = useState(false)
   const [showConsent, setShowConsent] = useState(false)
+  // A past thread is loading: say so rather than flash the empty state.
+  const [resuming, setResuming] = useState(!!initialConversationId)
 
   const abortRef = useRef<AbortController | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -74,15 +87,19 @@ export function AiChatScreen({ onBack, petId, conversationId: initialConversatio
     if (!consent.isLoading && !consent.hasConsented) setShowConsent(true)
   }, [consent.isLoading, consent.hasConsented])
 
-  // Resume a thread.
-  useEffect(() => {
-    if (!initialConversationId) return
-    let cancelled = false
-    void loadConversation(initialConversationId).then((result) => {
-      if (cancelled || !result) return
+  // Resume a thread. `resuming` is set by the caller: it starts true when a
+  // thread is passed in.
+  const applyThread = useCallback(
+    (id: string, result: Awaited<ReturnType<typeof loadConversation>>) => {
+      setResuming(false)
+      if (!result) {
+        toast.error("Couldn't open that conversation. Try again.")
+        return
+      }
       // A resumed thread carries its own pet — including none, for a thread
       // that was asked generally.
       didDefaultPet.current = true
+      setConversationId(id)
       setSelectedPetId(result.conversation.petId)
       setTurns(
         result.messages.map((m) => ({
@@ -94,11 +111,26 @@ export function AiChatScreen({ onBack, petId, conversationId: initialConversatio
           triageLevel: m.triageLevel,
         })),
       )
+    },
+    [],
+  )
+
+  useEffect(() => {
+    if (!initialConversationId) return
+    let cancelled = false
+    void loadConversation(initialConversationId).then((result) => {
+      if (!cancelled) applyThread(initialConversationId, result)
     })
     return () => {
       cancelled = true
     }
-  }, [initialConversationId])
+  }, [initialConversationId, applyThread])
+
+  const openThread = (id: string) => {
+    if (onOpenThread) return onOpenThread(id)
+    setResuming(true)
+    void loadConversation(id).then((result) => applyThread(id, result))
+  }
 
   // Pin to the newest turn as tokens arrive.
   useEffect(() => {
@@ -237,14 +269,27 @@ export function AiChatScreen({ onBack, petId, conversationId: initialConversatio
     [input, images, isSending, consent.hasConsented, selectedPetId, conversationId, pets, updateLastAssistant],
   )
 
+  /* The thread just left is not gone: it is the first row under "Recent". */
   const handleNewThread = () => {
     abortRef.current?.abort()
     setTurns([])
     setConversationId(null)
     setInput("")
+    refetchThreads()
   }
 
   const selectedPet = pets.find((p) => p.id === selectedPetId) ?? null
+  const { data: vaccinations } = usePetVaccinations(selectedPet?.id)
+  const starters = askStarters(
+    selectedPet
+      ? {
+          name: selectedPet.name,
+          species: selectedPet.species,
+          dob: selectedPet.dob,
+          vaccinations: vaccinations.filter((v) => v.petId === selectedPet.id),
+        }
+      : null,
+  )
 
   return (
     /**
@@ -260,7 +305,9 @@ export function AiChatScreen({ onBack, petId, conversationId: initialConversatio
     <div className="flex h-dvh flex-col bg-background pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
       <header className="sticky top-0 z-40 bg-background pt-safe">
         <div className="relative mx-auto flex min-h-16 w-full max-w-2xl items-center justify-between px-4">
-          <NavBackButton onClick={onBack} />
+          {/* Opened as a tab, Ask has nowhere to go back to. The spacer keeps
+              New conversation where it always is. */}
+          {showBack ? <NavBackButton onClick={onBack} /> : <span className="h-11 w-11" aria-hidden="true" />}
           <h1 className="sr-only">Ask Pet10x</h1>
           <div className="pointer-events-none absolute inset-x-0 flex justify-center px-16 [&>*]:pointer-events-auto">
             {pets.length > 1 ? (
@@ -281,8 +328,19 @@ export function AiChatScreen({ onBack, petId, conversationId: initialConversatio
       </header>
 
       <div ref={scrollRef} className="ios-scroll flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4 pt-2">
-        {turns.length === 0 ? (
-          <EmptyState petName={selectedPet?.name ?? null} onPick={(q) => void handleSend(q)} disabled={isSending} />
+        {resuming && turns.length === 0 ? (
+          <div className="flex flex-1 items-center justify-center" aria-busy="true">
+            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Opening the conversation" />
+          </div>
+        ) : turns.length === 0 ? (
+          <EmptyState
+            petName={selectedPet?.name ?? null}
+            starters={starters}
+            onPick={(q) => void handleSend(q)}
+            disabled={isSending}
+            recent={threadsLoading ? [] : threads.slice(0, RECENT_MAX)}
+            onOpenThread={openThread}
+          />
         ) : (
           <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
             {turns.map((turn) => (
@@ -374,12 +432,18 @@ export function AiChatScreen({ onBack, petId, conversationId: initialConversatio
 
 function EmptyState({
   petName,
+  starters,
   onPick,
   disabled,
+  recent,
+  onOpenThread,
 }: {
   petName: string | null
+  starters: string[]
   onPick: (question: string) => void
   disabled: boolean
+  recent: AiConversation[]
+  onOpenThread: (id: string) => void
 }) {
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
@@ -400,7 +464,7 @@ function EmptyState({
       </div>
 
       <div className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-2 md:px-0">
-        {STARTERS.map((starter) => (
+        {starters.map((starter) => (
           <button
             key={starter}
             onClick={() => onPick(starter)}
@@ -411,6 +475,33 @@ function EmptyState({
           </button>
         ))}
       </div>
+
+      {/* Past conversations, so "New conversation" never loses one for good. */}
+      {recent.length > 0 && (
+        <section aria-label="Recent" className="mt-6">
+          <h2 className="mb-2 text-meta font-semibold text-muted-foreground">Recent</h2>
+          <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+            {recent.map((thread) => (
+              <li key={thread.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpenThread(thread.id)}
+                  disabled={disabled}
+                  className="flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-body text-foreground">
+                      {thread.title?.trim() || "Untitled conversation"}
+                    </span>
+                    <span className="block text-meta text-muted-foreground">{shortDate(thread.updatedAt)}</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }

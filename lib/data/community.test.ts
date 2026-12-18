@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   attendancePercent,
+  canPostLostFound,
   categoryClass,
   formatEventDate,
   formatReward,
@@ -302,5 +303,31 @@ describe("lostFoundSharePayload", () => {
 
   it("passes through the same text lostFoundShareText produces", () => {
     expect(lostFoundSharePayload(FULL).text).toBe(lostFoundShareText(FULL))
+  })
+})
+
+/* ------------------------------------------------------------------ */
+
+describe("canPostLostFound", () => {
+  /* Whoever finds a stray rarely knows its name. Where it was found is what
+   * the owner needs. */
+  it("lets a found pet be posted with no name when the place is given", () => {
+    expect(canPostLostFound({ kind: "found", name: "", lastSeen: "By the side gate" })).toBe(true)
+    expect(canPostLostFound({ kind: "found", name: "   ", lastSeen: "Lobby" })).toBe(true)
+  })
+
+  it("still lets a found pet be posted by name alone", () => {
+    expect(canPostLostFound({ kind: "found", name: "Biscuit", lastSeen: "" })).toBe(true)
+  })
+
+  it("refuses a found report with neither a name nor a place", () => {
+    expect(canPostLostFound({ kind: "found", name: "", lastSeen: "" })).toBe(false)
+    expect(canPostLostFound({ kind: "found", name: " ", lastSeen: "  " })).toBe(false)
+  })
+
+  it("still needs a name for a lost pet", () => {
+    expect(canPostLostFound({ kind: "lost", name: "", lastSeen: "Park" })).toBe(false)
+    expect(canPostLostFound({ kind: "lost", name: "  ", lastSeen: "Park" })).toBe(false)
+    expect(canPostLostFound({ kind: "lost", name: "Bruno", lastSeen: "" })).toBe(true)
   })
 })

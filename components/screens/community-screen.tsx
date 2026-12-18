@@ -23,6 +23,7 @@ import {
   reportLostFound,
   resolveLostFound,
   attendancePercent,
+  canPostLostFound,
   formatEventDate,
   lostFoundSharePayload,
   POST_CATEGORIES,
@@ -57,6 +58,9 @@ import { SegmentedTabs } from "@/components/ui/segmented-tabs"
 import Image from "next/image"
 import { canOptimize } from "@/lib/image-src"
 import { DialogLayer, DialogTitle } from "@/components/ui/dialog"
+import { LoadError } from "@/components/ui/load-error"
+import { SkeletonRows } from "@/components/ui/skeleton"
+import { undoable } from "@/components/undoable"
 
 type FeedTab = "feed" | "lost" | "events"
 
@@ -234,8 +238,20 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
   const managesThis = scope?.manages === true
 
   const { data: posts, isLoading: postsLoading, refetch: refetchPosts } = useCommunityPosts()
-  const { data: lostFound, refetch: refetchLostFound } = useLostFound()
-  const { data: events, refetch: refetchEvents } = useEvents()
+  const {
+    data: lostFound,
+    isLoading: lostFoundLoading,
+    error: lostFoundError,
+    refetch: refetchLostFound,
+  } = useLostFound()
+  const { data: events, isLoading: eventsLoading, error: eventsError, refetch: refetchEvents } = useEvents()
+
+  /* Lost pets are the most urgent thing in Community, so the ones still
+     missing sit at the top of the Feed, and the tab carries a count. No count
+     at all until the list has loaded cleanly — never a "0" that is really a
+     failure. */
+  const lostNow = useMemo(() => lostFound.filter((i) => i.type === "lost"), [lostFound])
+  const lostFoundCount = !lostFoundLoading && !lostFoundError && lostFound.length > 0 ? lostFound.length : undefined
 
   const [activeTab, setActiveTab] = useState<FeedTab>(
     initialTab === "lost" || initialTab === "events" ? initialTab : "feed",
@@ -252,6 +268,8 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
   const [commentsFor, setCommentsFor] = useState<string | null>(null)
   const [comments, setComments] = useState<PostComment[]>([])
   const [commentsLoading, setCommentsLoading] = useState(false)
+  /* Comments taken out of view while their Undo window runs. */
+  const [hiddenComments, setHiddenComments] = useState<string[]>([])
   const [newComment, setNewComment] = useState("")
   const [commenting, setCommenting] = useState(false)
 
@@ -357,11 +375,19 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
     refetchPosts()
   }
 
-  const handleDeleteComment = async (id: string) => {
-    const { error } = await deletePostComment(id)
-    if (error) return toast.error("Couldn't remove that comment", { description: error })
-    if (commentsFor) setComments(await fetchPostComments(commentsFor))
-    refetchPosts()
+  /* The comment leaves the list at once and is only deleted when the Undo
+     window runs out, so a mis-tap costs nothing. Closing the sheet inside the
+     window still deletes it. */
+  const handleDeleteComment = (id: string) => {
+    undoable("Comment removed", {
+      hide: () => setHiddenComments((h) => [...h, id]),
+      restore: () => setHiddenComments((h) => h.filter((x) => x !== id)),
+      commit: async () => {
+        const result = await deletePostComment(id)
+        if (!result.error) refetchPosts()
+        return result.error ? { error: `Couldn't remove that comment. ${result.error}` } : result
+      },
+    })
   }
 
   const handlePin = async (post: CommunityPost) => {
@@ -401,13 +427,17 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
     toast.success("Announced to the building")
   }
 
+  const visibleComments = comments.filter((c) => !hiddenComments.includes(c.id))
+
+  const lfReady = canPostLostFound({ kind: lfKind, name: lfName, lastSeen: lfLastSeen })
+
   const handleReportLostFound = async () => {
-    if (!lfName.trim()) return
+    if (!lfReady) return
     setLfBusy(true)
     const cents = lfReward.trim() ? Math.round(Number(lfReward) * 100) : null
     const { error } = await reportLostFound({
       kind: lfKind,
-      petName: lfName.trim(),
+      petName: lfName.trim() || undefined,
       species: lfSpecies,
       breed: lfBreed.trim() || undefined,
       color: lfColor.trim() || undefined,
@@ -500,14 +530,31 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
 
   const composerTitle = managesThis ? "Post an announcement" : "New post"
 
+  /* One create button, in the header, and it follows the tab. The tabs used to
+     add a second (and on Lost & Found a third) button for much the same thing. */
+  const openComposer = (category = "General") => {
+    setComposerCategory(category)
+    setComposerOpen(true)
+  }
+  const openLostFound = (kind: "lost" | "found") => {
+    setLfKind(kind)
+    setLfOpen(true)
+  }
+  const createAction =
+    activeTab === "lost"
+      ? { label: "Report lost or found", onClick: () => openLostFound("lost") }
+      : activeTab === "events"
+        ? { label: "Suggest an event", onClick: () => setEvOpen(true) }
+        : { label: "New post", onClick: () => openComposer() }
+
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <IOSNavBar
         title="Community"
         largeTitle={false}
         rightAction={
-          <Button variant="secondary" size="sm" onClick={() => setComposerOpen(true)}>
-            <Plus className="h-3.5 w-3.5" /> New post
+          <Button variant="secondary" size="sm" onClick={createAction.onClick}>
+            <Plus className="h-3.5 w-3.5" /> {createAction.label}
           </Button>
         }
       />
@@ -519,7 +566,7 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
           onChange={setActiveTab}
           tabs={[
             { id: "feed", label: "Feed" },
-            { id: "lost", label: "Lost & Found" },
+            { id: "lost", label: "Lost & Found", count: lostFoundCount },
             { id: "events", label: "Events" },
           ]}
         />
@@ -546,9 +593,55 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
         {/* Feed Tab */}
         {activeTab === "feed" && (
           <div className="max-w-2xl">
+            {!needle && lostNow.length > 0 && (
+              <section aria-label="Lost near you" className="mb-4">
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <h2 className="text-title text-foreground">Lost near you</h2>
+                  <Button variant="link" size="sm" onClick={() => setActiveTab("lost")}>
+                    See all
+                  </Button>
+                </div>
+                <ul className="flex flex-col gap-2">
+                  {lostNow.slice(0, 3).map((item) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("lost")}
+                        className="flex min-h-11 w-full items-center gap-3 rounded-lg card-interactive p-3 text-left"
+                      >
+                        <span className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-md bg-muted">
+                          {item.image ? (
+                            <Image
+                              src={item.image}
+                              alt=""
+                              fill
+                              sizes="48px"
+                              className="object-cover"
+                              unoptimized={!canOptimize(item.image)}
+                            />
+                          ) : (
+                            <span className="flex h-full w-full items-center justify-center">
+                              <span className="h-2 w-2 rounded-full bg-destructive" aria-hidden="true" />
+                            </span>
+                          )}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-body font-semibold text-foreground">
+                            {item.petName ?? "A pet"}
+                          </span>
+                          <span className="block truncate text-meta text-muted-foreground">
+                            {[item.lastSeen ? `Last seen: ${item.lastSeen}` : null, item.time].filter(Boolean).join(" · ")}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             {managesThis && (
               <button
-                onClick={() => setComposerOpen(true)}
+                onClick={() => openComposer("Building")}
                 className="mb-4 flex w-full items-center gap-3 rounded-lg card-interactive p-4 text-left"
               >
                 <Megaphone className="h-5 w-5 flex-shrink-0 text-foreground" />
@@ -570,7 +663,7 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
                     : "The community feed is quiet for now. Share an update, a tip, or a hello with your neighbours."
                 }
                 cta={needle ? undefined : "Be the first to share"}
-                onCta={needle ? undefined : () => setComposerOpen(true)}
+                onCta={needle ? undefined : () => openComposer()}
               />
             )}
             {shownPosts.map((post) => {
@@ -671,27 +764,13 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
         {/* Lost & Found Tab */}
         {activeTab === "lost" && (
           <div className="flex flex-col gap-4">
-            {/* Two ways into one report form, already set to the right kind. */}
-            <div role="group" aria-label="Report a lost or found pet" className="grid grid-cols-2 gap-3 sm:max-w-md">
-              <Button
-                onClick={() => {
-                  setLfKind("lost")
-                  setLfOpen(true)
-                }}
-              >
-                I lost a pet
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setLfKind("found")
-                  setLfOpen(true)
-                }}
-              >
-                I found a pet
-              </Button>
-            </div>
-            {shownLostFound.length === 0 && (
+            {/* Reporting starts from the header button, which follows the tab.
+                The form itself asks "I lost a pet" or "I found a pet". */}
+            {lostFoundLoading && <SkeletonRows rows={3} />}
+            {!lostFoundLoading && lostFoundError && (
+              <LoadError message={lostFoundError} onRetry={refetchLostFound} />
+            )}
+            {!lostFoundLoading && !lostFoundError && shownLostFound.length === 0 && (
               <EmptyState
                 icon={MapPin}
                 title={needle ? "Nothing matches that" : "Nothing lost or found"}
@@ -765,10 +844,9 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
         {/* Events Tab */}
         {activeTab === "events" && (
           <div className="max-w-2xl">
-            <Button variant="secondary" className="mb-2" onClick={() => setEvOpen(true)}>
-              <Plus className="h-4 w-4" /> Suggest an event
-            </Button>
-            {shownEvents.length === 0 && (
+            {eventsLoading && <SkeletonRows rows={3} />}
+            {!eventsLoading && eventsError && <LoadError message={eventsError} onRetry={refetchEvents} />}
+            {!eventsLoading && !eventsError && shownEvents.length === 0 && (
               <EmptyState
                 icon={CalendarDays}
                 title={needle ? "Nothing matches that" : "No upcoming events"}
@@ -848,22 +926,8 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
 
       {composerOpen && (
         <Sheet title={composerTitle} onClose={() => setComposerOpen(false)} busy={posting}>
-          <label className="block text-meta font-semibold text-foreground" htmlFor="post-category">
-            Category
-          </label>
-          <select
-            id="post-category"
-            value={composerCategory}
-            onChange={(e) => setComposerCategory(e.target.value)}
-            className={FIELD}
-          >
-            {POST_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="post-content">
+          {/* The words first, then what kind of post it is. */}
+          <label className="block text-meta font-semibold text-foreground" htmlFor="post-content">
             What&apos;s happening?
           </label>
           <textarea
@@ -880,6 +944,21 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
             maxLength={5000}
             className={`${FIELD} resize-none`}
           />
+          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="post-category">
+            Category
+          </label>
+          <select
+            id="post-category"
+            value={composerCategory}
+            onChange={(e) => setComposerCategory(e.target.value)}
+            className={FIELD}
+          >
+            {POST_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
           <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="post-photo">
             Photo (optional)
           </label>
@@ -925,10 +1004,30 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
               </button>
             ))}
           </div>
-          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="lf-name">
-            Pet name
+          {/* What a neighbour needs first: a picture, then where, then what
+              kind of animal. The name comes after — whoever finds a stray
+              rarely knows it — and the rest waits under "More details". */}
+          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="lf-photo">
+            Photo (optional)
           </label>
-          <input id="lf-name" value={lfName} onChange={(e) => setLfName(e.target.value)} maxLength={80} className={FIELD} />
+          <input
+            id="lf-photo"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+            onChange={(e) => setLfImage(e.target.files?.[0] ?? null)}
+            className="mt-1 w-full text-meta text-muted-foreground"
+          />
+          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="lf-seen">
+            {lfKind === "lost" ? "Last seen" : "Where you found them"}
+          </label>
+          <textarea
+            id="lf-seen"
+            value={lfLastSeen}
+            onChange={(e) => setLfLastSeen(e.target.value)}
+            maxLength={500}
+            rows={2}
+            className={`${FIELD} resize-none`}
+          />
           <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="lf-species">
             Species
           </label>
@@ -944,51 +1043,41 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
               </option>
             ))}
           </select>
-          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="lf-breed">
-            Breed
+          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="lf-name">
+            {lfKind === "lost" ? "Pet name" : "Name, if known"}
           </label>
-          <input id="lf-breed" value={lfBreed} onChange={(e) => setLfBreed(e.target.value)} maxLength={80} className={FIELD} />
-          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="lf-color">
-            Colour
-          </label>
-          <input id="lf-color" value={lfColor} onChange={(e) => setLfColor(e.target.value)} maxLength={40} className={FIELD} />
-          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="lf-seen">
-            {lfKind === "lost" ? "Last seen" : "Where you found them"}
-          </label>
-          <textarea
-            id="lf-seen"
-            value={lfLastSeen}
-            onChange={(e) => setLfLastSeen(e.target.value)}
-            maxLength={500}
-            rows={2}
-            className={`${FIELD} resize-none`}
-          />
-          {lfKind === "lost" && (
-            <>
-              <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="lf-reward">
-                Reward in dollars (optional)
+          <input id="lf-name" value={lfName} onChange={(e) => setLfName(e.target.value)} maxLength={80} className={FIELD} />
+          <details className="mt-4 rounded-md border border-border px-3.5 py-2">
+            <summary className="flex min-h-11 cursor-pointer items-center text-meta font-semibold text-foreground">
+              More details
+            </summary>
+            <div className="pb-2">
+              <label className="mt-2 block text-meta font-semibold text-foreground" htmlFor="lf-breed">
+                Breed
               </label>
-              <input
-                id="lf-reward"
-                type="number"
-                min="0"
-                step="1"
-                value={lfReward}
-                onChange={(e) => setLfReward(e.target.value)}
-                className={FIELD}
-              />
-            </>
-          )}
-          <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="lf-photo">
-            Photo (optional)
-          </label>
-          <input
-            id="lf-photo"
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
-            onChange={(e) => setLfImage(e.target.files?.[0] ?? null)}
-            className="mt-1 w-full text-meta text-muted-foreground"
-          />
+              <input id="lf-breed" value={lfBreed} onChange={(e) => setLfBreed(e.target.value)} maxLength={80} className={FIELD} />
+              <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="lf-color">
+                Colour
+              </label>
+              <input id="lf-color" value={lfColor} onChange={(e) => setLfColor(e.target.value)} maxLength={40} className={FIELD} />
+              {lfKind === "lost" && (
+                <>
+                  <label className="mt-4 block text-meta font-semibold text-foreground" htmlFor="lf-reward">
+                    Reward in dollars (optional)
+                  </label>
+                  <input
+                    id="lf-reward"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={lfReward}
+                    onChange={(e) => setLfReward(e.target.value)}
+                    className={FIELD}
+                  />
+                </>
+              )}
+            </div>
+          </details>
           <p className="mt-4 text-meta text-muted-foreground">
             Everyone in your building gets a notification. You can post up to three reports a day.
           </p>
@@ -996,7 +1085,7 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
             <Button variant="secondary" onClick={() => setLfOpen(false)} disabled={lfBusy} className="flex-1">
               Cancel
             </Button>
-            <Button onClick={handleReportLostFound} disabled={lfBusy || !lfName.trim()} className="flex-1">
+            <Button onClick={handleReportLostFound} disabled={lfBusy || !lfReady} className="flex-1">
               {lfBusy && <Loader2 className="h-4 w-4 animate-spin" />} Post report
             </Button>
           </div>
@@ -1091,8 +1180,15 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
           overlayClassName="flex items-end justify-center bg-black/40 sm:items-center sm:px-6"
           className="flex max-h-[70vh] w-full max-w-sm flex-col rounded-t-lg bg-card sm:rounded-lg"
         >
-              <div className="border-b border-border p-4">
+              <div className="flex items-center justify-between border-b border-border py-2 pl-4 pr-2">
                 <DialogTitle className="text-title font-semibold leading-normal text-foreground">Comments</DialogTitle>
+                <button
+                  onClick={() => setCommentsFor(null)}
+                  className="flex min-h-11 min-w-11 items-center justify-center rounded-full hover:bg-muted"
+                  aria-label="Close"
+                >
+                  <X className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+                </button>
               </div>
               <div className="ios-scroll flex-1 overflow-y-auto p-4">
                 {commentsLoading && (
@@ -1100,13 +1196,13 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
                     <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                   </div>
                 )}
-                {!commentsLoading && comments.length === 0 && (
+                {!commentsLoading && visibleComments.length === 0 && (
                   <p className="py-6 text-center text-meta text-muted-foreground">
                     No comments yet — say something!
                   </p>
                 )}
                 <div className="flex flex-col gap-4">
-                  {comments.map((c) => (
+                  {visibleComments.map((c) => (
                     <div key={c.id} className="flex gap-2.5">
                       <InitialAvatar name={c.author} src={c.avatar} size={32} />
                       <div className="min-w-0 flex-1">
@@ -1116,7 +1212,7 @@ function CommunityScreenBody({ initialTab }: { initialTab?: string }) {
                           {(c.authorId === user?.id || managesThis) && (
                             <button
                               onClick={() => handleDeleteComment(c.id)}
-                              className="ml-auto flex-shrink-0 p-0.5"
+                              className="-my-3 -mr-2 ml-auto flex min-h-11 min-w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-muted"
                               aria-label={`Remove ${c.author}'s comment`}
                             >
                               <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />

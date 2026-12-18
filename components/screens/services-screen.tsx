@@ -2,11 +2,12 @@
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useState } from "react"
 import { BusinessImage } from "@/components/business-image"
 import { IOSNavBar } from "@/components/ios-nav-bar"
 import { useNearbyBusinesses, useMyLocation, captureDeviceLocation } from "@/lib/data/business"
 import { toast } from "sonner"
+import { SERVICE_CHIPS, matchesServiceChip, type ServiceChip } from "@/lib/service-chips"
 import { Search, Star, MapPin, Navigation, Loader2, Store, CalendarCheck, Check } from "lucide-react"
 
 export function ServicesScreen({ onNavigate }: { onNavigate?: (screen: string, id?: string) => void }) {
@@ -16,6 +17,7 @@ export function ServicesScreen({ onNavigate }: { onNavigate?: (screen: string, i
   const [gps, setGps] = useState(false)
   const [maxKm, setMaxKm] = useState<number | null>(null)
   const [onlyServing, setOnlyServing] = useState(false)
+  const [chip, setChip] = useState<ServiceChip>("all")
 
   const matchesSearch = (b: (typeof businesses)[number]) =>
     search === "" ||
@@ -26,54 +28,48 @@ export function ServicesScreen({ onNavigate }: { onNavigate?: (screen: string, i
 
   const filtered = businesses.filter((b) => {
     if (!matchesSearch(b)) return false
+    if (!matchesServiceChip(chip, b)) return false
     // Unknown distance is never hidden — we just can't prove it's far away.
     if (maxKm != null && b.distanceKm != null && b.distanceKm > maxKm) return false
     if (onlyServing && b.servesMe === false) return false
     return true
   })
-  const hiddenByFilters = businesses.filter(matchesSearch).length - filtered.length
+  const hiddenByFilters =
+    businesses.filter((b) => matchesSearch(b) && matchesServiceChip(chip, b)).length - filtered.length
 
   /**
-   * `silent` is for the automatic ask on open: declining is a normal choice,
-   * not an error worth shouting about, and the page works fine without it.
-   * The manual button stays chatty because the owner explicitly asked.
+   * Only ever asked for by a tap — "Use my location", "Update", or a distance.
+   * It used to fire on open, so the page greeted people with a browser prompt
+   * before they had said what they were looking for. Declining still leaves
+   * every business listed, just without distances. Returns whether a fix came.
    */
-  const requestLocation = useCallback(
-    async (silent = false) => {
-      setGps(true)
-      const { origin: fix, error } = await captureDeviceLocation()
-      setGps(false)
-      if (!fix) {
-        if (!silent) toast.error("Couldn't get your location", { description: error ?? undefined })
-        // Re-read the permission so a fresh denial flips the card's copy from
-        // "turn on location" to "it's blocked, here's how to unblock it".
-        refetchLoc()
-        return
-      }
-      if (error) toast.error("Located, but couldn't save it", { description: error })
-      else if (!silent) toast.success("Location updated")
+  const requestLocation = useCallback(async () => {
+    setGps(true)
+    const { origin: fix, error } = await captureDeviceLocation()
+    setGps(false)
+    if (!fix) {
+      toast.error("Couldn't get your location", { description: error ?? undefined })
+      // Re-read the permission so a fresh denial flips the card's copy from
+      // "turn on location" to "it's blocked, here's how to unblock it".
       refetchLoc()
-      refetch()
-    },
-    [refetchLoc, refetch],
-  )
+      return false
+    }
+    if (error) toast.error("Located, but couldn't save it", { description: error })
+    else toast.success("Location updated")
+    refetchLoc()
+    refetch()
+    return true
+  }, [refetchLoc, refetch])
 
-  /**
-   * Ask on open rather than making the owner find a button — the whole screen
-   * is about what's nearby, so the prompt belongs at the start of the journey.
-   *
-   * Fires at most once per mount, and only when the browser has genuinely
-   * never been asked: a previous grant needs no prompt, and a previous denial
-   * cannot be re-prompted from script. Denying leaves every business listed,
-   * just without distances, so nothing is gated behind allowing it.
-   */
-  const askedForLocation = useRef(false)
-  useEffect(() => {
-    if (askedForLocation.current || locLoading) return
-    askedForLocation.current = true
-    if (origin) return
-    if (permission === "prompt" || permission === "unknown") void requestLocation(true)
-  }, [locLoading, origin, permission, requestLocation])
+  /* A distance means "near me", so picking one with no location yet is the
+     moment to ask for it. */
+  const pickDistance = async (km: number | null) => {
+    if (km !== null && !origin) {
+      const ok = await requestLocation()
+      if (!ok) return
+    }
+    setMaxKm(km)
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -119,6 +115,26 @@ export function ServicesScreen({ onNavigate }: { onNavigate?: (screen: string, i
           </div>
         </div>
 
+        {/* What kind of service, one tap. Filters by the business's type. */}
+        <div role="group" aria-label="Type of service" className="no-scrollbar flex gap-2 overflow-x-auto px-4 pb-4">
+          {SERVICE_CHIPS.map((c) => {
+            const on = chip === c.id
+            return (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setChip(c.id)}
+                className={`inline-flex min-h-11 flex-shrink-0 items-center rounded-full border px-4 text-meta font-semibold transition-colors ${
+                  on ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground hover:border-foreground"
+                }`}
+              >
+                {c.label}
+              </button>
+            )
+          })}
+        </div>
+
         {!origin && !locLoading && (
           <div className="mx-4 mb-5 flex items-start gap-3 rounded-lg border border-border bg-card p-4">
             <MapPin className="mt-0.5 h-5 w-5 flex-shrink-0 text-foreground" />
@@ -147,7 +163,10 @@ export function ServicesScreen({ onNavigate }: { onNavigate?: (screen: string, i
             identical chips in one row, so a lit distance chip plus a lit toggle
             read as a filter letting you choose two. They are now visually and
             semantically distinct — a segmented control and a switch-style pill. */}
-        {origin && (
+        {/* Shown before a location exists too: picking a distance is how
+            "near me" is asked for. "Serves my area" needs a location to mean
+            anything, so it waits for one. */}
+        {!locLoading && (
           <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4 pb-5">
             <div
               role="radiogroup"
@@ -161,7 +180,8 @@ export function ServicesScreen({ onNavigate }: { onNavigate?: (screen: string, i
                     key={km ?? "any"}
                     role="radio"
                     aria-checked={active}
-                    onClick={() => setMaxKm(km)}
+                    onClick={() => void pickDistance(km)}
+                    disabled={gps}
                     className={`whitespace-nowrap rounded-full px-3 py-1.5 text-meta font-semibold transition-colors ${
                       active
                         ? "bg-foreground text-background"
@@ -174,6 +194,7 @@ export function ServicesScreen({ onNavigate }: { onNavigate?: (screen: string, i
               })}
             </div>
 
+            {origin && (
             <button
               aria-pressed={onlyServing}
               onClick={() => setOnlyServing((v) => !v)}
@@ -186,6 +207,7 @@ export function ServicesScreen({ onNavigate }: { onNavigate?: (screen: string, i
               <Check className={`h-3.5 w-3.5 transition-opacity ${onlyServing ? "opacity-100" : "opacity-30"}`} />
               Serves my area
             </button>
+            )}
           </div>
         )}
 
@@ -211,10 +233,20 @@ export function ServicesScreen({ onNavigate }: { onNavigate?: (screen: string, i
                     onClick={() => {
                       setMaxKm(null)
                       setOnlyServing(false)
+                      setChip("all")
                     }}
                     className="mt-3"
                   >
                     Clear filters
+                  </Button>
+                </>
+              ) : chip !== "all" ? (
+                <>
+                  <p className="mt-2 text-body font-semibold text-foreground">
+                    {`No ${SERVICE_CHIPS.find((c) => c.id === chip)?.label.toLowerCase() ?? "matching"} services yet`}
+                  </p>
+                  <Button variant="secondary" size="sm" onClick={() => setChip("all")} className="mt-3">
+                    Show all services
                   </Button>
                 </>
               ) : (

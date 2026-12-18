@@ -1,10 +1,13 @@
 "use client"
 
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useRef, useState } from "react"
 import { useAuth } from "@/lib/auth-context"
 import { usePets, useUnreadNotificationCount, useMyBuildingLink, useMemorialPets } from "@/lib/data"
 import { exportMyData, deleteMyAccount, updateMyProfile } from "@/lib/data/account"
+import { useMyCases } from "@/lib/data/live"
+import { isTerminal } from "@/lib/data/violations"
 import { userError } from "@/lib/user-error"
 import { toast } from "sonner"
 import { InitialAvatar } from "@/components/initial-avatar"
@@ -20,6 +23,7 @@ import {
   Bell,
   Building2,
   CalendarCheck,
+  ChevronRight,
   Download,
   Trash2,
   Loader2,
@@ -112,9 +116,15 @@ interface MenuItem {
  */
 const MENU_SECTIONS: { title: string; items: MenuItem[] }[] = [
   {
-    /* Pet Profiles and Documents & Records are the two tiles above. */
-    title: "My Pets",
-    items: [{ icon: Stethoscope, label: "My vets & sharing" }],
+    /* Pet Profiles and Documents & Records are the two tiles above.
+       Shown to everyone: My Bookings used to sit under Building, which is
+       hidden until a building approves you, so a standalone owner's bookings
+       had no way in from here. (This section was "My Pets".) */
+    title: "Pet care",
+    items: [
+      { icon: CalendarCheck, label: "My Bookings" },
+      { icon: Stethoscope, label: "My vets & sharing" },
+    ],
   },
   {
     title: "Building",
@@ -122,7 +132,6 @@ const MENU_SECTIONS: { title: string; items: MenuItem[] }[] = [
       { icon: Building2, label: "Building Rules" },
       { icon: Scale, label: "Violations & Fines" },
       { icon: Accessibility, label: "Accommodation Requests" },
-      { icon: CalendarCheck, label: "My Bookings" },
     ],
   },
   {
@@ -140,7 +149,11 @@ interface ProfileScreenProps {
 export function ProfileScreen({ onNavigate }: ProfileScreenProps) {
   const { user, signOut, updateLocalUser, viewAs } = useAuth()
   const { data: pets } = usePets()
-  const { data: buildingLink } = useMyBuildingLink()
+  const { data: buildingLink, isLoading: linkLoading } = useMyBuildingLink()
+  const cases = useMyCases()
+  /* Open bylaw cases, badged on their row. No badge while loading or after a
+     failed read — never a "0" that is really a failure. */
+  const openCases = cases.isLoading || cases.error ? 0 : cases.data.filter((c) => !isTerminal(c.stage)).length
   const { data: memorial } = useMemorialPets()
   const unreadCount = useUnreadNotificationCount()
   const [busy, setBusy] = useState<"export" | "delete" | null>(null)
@@ -264,6 +277,27 @@ export function ProfileScreen({ onNavigate }: ProfileScreenProps) {
         {/* Renders itself only for accounts granted more than one persona. */}
         <PersonaSwitcher className="mb-4 w-full md:hidden" />
 
+        {/* Joining a building is the next step for anyone not in one, so it
+            leads the page. The code is always enterable here; the address
+            match below still names a building that is on Pet10x. */}
+        {!linkLoading && buildingLink === null && (
+          <section aria-label="Join your building" className="mb-6 rounded-lg border border-border bg-card p-5">
+            <div className="flex items-start gap-3">
+              <Building2 className="mt-0.5 h-5 w-5 flex-shrink-0 text-foreground" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <h2 className="text-title text-foreground">Join your building</h2>
+                <p className="mt-0.5 text-meta text-muted-foreground">
+                  If your building uses Pet10x, your manager can give you a building code. Entering it links you and
+                  your pets to the building.
+                </p>
+                <Button size="sm" onClick={() => onNavigate?.("link-building")} className="mt-3">
+                  Enter a building code
+                </Button>
+              </div>
+            </div>
+          </section>
+        )}
+
         <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start lg:gap-14">
           <div className="flex min-w-0 flex-col gap-4">
             <button
@@ -335,7 +369,15 @@ export function ProfileScreen({ onNavigate }: ProfileScreenProps) {
                     key={item.label}
                     icon={item.icon}
                     label={item.label}
-                    detail={item.unbuilt ? "Not available yet" : item.detail}
+                    detail={
+                      item.unbuilt ? (
+                        "Not available yet"
+                      ) : item.label === "Violations & Fines" && openCases > 0 ? (
+                        <Badge variant="warning">{`${openCases} open`}</Badge>
+                      ) : (
+                        item.detail
+                      )
+                    }
                     disabled={item.unbuilt}
                     chevron={!item.unbuilt}
                     onClick={() => handleItem(item.label)}
@@ -352,24 +394,37 @@ export function ProfileScreen({ onNavigate }: ProfileScreenProps) {
                 disabled={busy !== null}
                 onClick={handleExport}
               />
-              <MenuRow icon={Trash2} label="Delete account" disabled={busy !== null} onClick={() => setConfirmDelete(true)} />
+              {/* MenuRow's look, in the destructive colour: this one cannot be
+                  undone, and should not read like the row above it. */}
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                disabled={busy !== null}
+                className="flex min-h-14 w-full items-center gap-4 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+              >
+                <Trash2 className="h-5 w-5 flex-shrink-0 text-destructive" aria-hidden="true" />
+                <span className="min-w-0 flex-1 text-body text-destructive">Delete account</span>
+                <ChevronRight className="h-5 w-5 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
+              </button>
             </MenuSection>
 
             <HelpLegalSection />
-
-            {/* Its own section rather than a row in Support, because everything
-                in Support is about Pet10x and this one leaves the app. */}
-            <section>
-              <h2 className="mb-3 text-title text-foreground">Give back</h2>
-              <DonateSpcaCard />
-            </section>
 
             <div>
               <Button variant="secondary" onClick={signOut} className="w-full sm:w-auto sm:px-10">
                 Sign Out
               </Button>
-              <p className="mt-5 text-caption text-muted-foreground">Pet10x v1.0.0 &middot; Park10x Services Inc.</p>
             </div>
+
+            {/* Its own section rather than a row in Support, because everything
+                in Support is about Pet10x and this one leaves the app. Last, after
+                the account settings rather than in the middle of them. */}
+            <section>
+              <h2 className="mb-3 text-title text-foreground">Give back</h2>
+              <DonateSpcaCard />
+            </section>
+
+            <p className="text-caption text-muted-foreground">Pet10x v1.0.0 &middot; Park10x Services Inc.</p>
           </div>
         </div>
 

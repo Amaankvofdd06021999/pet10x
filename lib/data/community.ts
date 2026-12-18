@@ -249,3 +249,26 @@ export function lostFoundSharePayload(item: LostFoundShareInput): LostFoundShare
     text: lostFoundShareText(item),
   }
 }
+
+/**
+ * Whether a lost-or-found report has enough in it to post.
+ *
+ * A LOST report needs the pet's name: it is what the owner knows and what
+ * neighbours will call out. A FOUND report needs the name OR the place it was
+ * found, because whoever finds a stray rarely knows its name — and the Post
+ * button used to stay disabled until they made one up. `report_lost_found`
+ * already stores a blank name as null.
+ */
+export function canPostLostFound({
+  kind,
+  name,
+  lastSeen,
+}: {
+  kind: LostFoundType
+  name: string
+  lastSeen: string
+}): boolean {
+  const hasName = name.trim().length > 0
+  if (kind === "lost") return hasName
+  return hasName || lastSeen.trim().length > 0
+}
