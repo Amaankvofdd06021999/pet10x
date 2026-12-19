@@ -119,7 +119,7 @@ export const FALLBACK_TYPE: BusinessType = {
   declaredModules: ["clients", "bookings", "invoices", "storefront", "team"],
   subjectLabel: "Pet",
   subjectPlural: "Pets",
-  clientLabel: "Customer",
+  clientLabel: "Client",
   mayRequestRecords: false,
 }
 

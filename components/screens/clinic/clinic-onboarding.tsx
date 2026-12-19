@@ -19,7 +19,7 @@ import { ErrorText } from "@/components/ui/error-text"
 const MODULE_BLURB: Record<string, string> = {
   schedule: "A multi-provider appointment calendar",
   bookings: "Job requests and a booking queue",
-  clients: "Customers and their animals",
+  clients: "Clients and their animals",
   medical: "Vaccinations, visits and clinical history",
   grooming: "Coat, style and grooming notes",
   boarding: "Runs, stays and feeding plans",
@@ -240,7 +240,7 @@ export function RegisterPractice({
                 {(types.data.find((t) => t.code === kind)?.modules ?? []).map((m) => (
                   <li key={m}>{MODULE_BLURB[m] ?? m.replace(/_/g, " ")}</li>
                 ))}
-                <li>Everything works whether or not your customers use Pet10x</li>
+                <li>Everything works whether or not your clients use Pet10x</li>
               </ul>
               <p className="mt-4 text-body font-semibold text-foreground">After verification</p>
               <ul className="mt-1 list-disc pl-4 text-meta text-muted-foreground">

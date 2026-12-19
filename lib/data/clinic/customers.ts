@@ -225,7 +225,7 @@ export function useClinicPatient(patientId: string | null): LiveResult<ClinicPat
         isDeceased: r.is_deceased,
         isLinked: r.pet_id !== null,
         customerId: r.customer_id,
-        customerName: r.clinic_customers ? fullName(r.clinic_customers) : "Customer",
+        customerName: r.clinic_customers ? fullName(r.clinic_customers) : "Client",
         customerPhone: r.clinic_customers?.phone ?? null,
         petId: r.pet_id,
         sex: r.sex,
@@ -274,7 +274,7 @@ export function useClinicPatients(businessId: string | null, search: string): Li
         isDeceased: r.is_deceased,
         isLinked: r.pet_id !== null,
         customerId: r.customer_id,
-        customerName: r.clinic_customers ? fullName(r.clinic_customers) : "Customer",
+        customerName: r.clinic_customers ? fullName(r.clinic_customers) : "Client",
         customerPhone: r.clinic_customers?.phone ?? null,
         petId: r.pet_id,
         sex: r.sex,
@@ -326,7 +326,7 @@ export async function createCustomerWithPatient(
     })
     .select("id")
     .single()
-  if (cErr || !cust) return { error: dbErrorMessage(cErr, "Couldn't create the customer. Try again.") }
+  if (cErr || !cust) return { error: dbErrorMessage(cErr, "Couldn't create the client. Try again.") }
 
   if (!input.petName?.trim()) return { error: null, customerId: cust.id }
 
@@ -341,7 +341,7 @@ export async function createCustomerWithPatient(
     })
     .select("id")
     .single()
-  if (pErr) return { error: dbErrorMessage(pErr, "The customer is saved, but the pet couldn't be added. Add it from their page."), customerId: cust.id }
+  if (pErr) return { error: dbErrorMessage(pErr, "The client is saved, but the pet couldn't be added. Add it from their page."), customerId: cust.id }
   return { error: null, customerId: cust.id, patientId: pat?.id }
 }
 
@@ -384,7 +384,7 @@ export async function archiveCustomer(id: string, archived = true): Promise<{ er
   const db = getSupabaseBrowserClient()
   if (!db) return { error: "Not configured." }
   const { error } = await db.from("clinic_customers").update({ is_active: !archived }).eq("id", id)
-  return { error: error ? dbErrorMessage(error, "Couldn't archive the customer. Try again.") : null }
+  return { error: error ? dbErrorMessage(error, "Couldn't archive the client. Try again.") : null }
 }
 
 export async function updatePatient(
@@ -404,7 +404,7 @@ export async function updateCustomer(
   const db = getSupabaseBrowserClient()
   if (!db) return { error: "Not configured." }
   const { error } = await db.from("clinic_customers").update(patch).eq("id", id)
-  return { error: error ? dbErrorMessage(error, "Couldn't save the customer. Try again.") : null }
+  return { error: error ? dbErrorMessage(error, "Couldn't save the client. Try again.") : null }
 }
 
 /* --------------------------- shared records ----------------------------- */
@@ -500,7 +500,7 @@ export async function requestPetDetails(
   if (!out.ok) {
     const code = out.error
     if (code === "already_shared") return { error: "This owner is already sharing with you." }
-    if (code === "email_required") return { error: "Add an email to the customer first, so we know who to ask." }
+    if (code === "email_required") return { error: "Add an email to the client first, so we know who to ask." }
     if (code === "not_permitted_for_type") return { error: "This kind of business cannot request pet records." }
     return { error: sentenceFor(code) }
   }

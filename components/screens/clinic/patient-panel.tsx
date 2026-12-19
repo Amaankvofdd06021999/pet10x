@@ -978,7 +978,7 @@ function RequestDetailsButton({ patientId, label }: { patientId: string; label: 
                     setSent(
                       res.delivered
                         ? "Asked the owner to confirm this pet is theirs."
-                        : "Recorded. If this customer joins Pet10x with that address, they will be asked.",
+                        : "Recorded. If this client joins Pet10x with that address, they will be asked.",
                     )
                   else setSent("Sent. It is waiting in the owner's app.")
                 }}

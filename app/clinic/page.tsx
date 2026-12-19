@@ -66,7 +66,7 @@ const MODULE_TABS: Array<{
 }> = [
   { id: "today", label: "Today", icon: LayoutDashboard, module: null },
   { id: "calendar", label: "Calendar", icon: CalendarDays, module: "schedule", altModule: "bookings", altLabel: "Bookings" },
-  { id: "customers", label: "Customers", icon: Users, module: "clients" },
+  { id: "customers", label: "Clients", icon: Users, module: "clients" },
   { id: "reminders", label: "Reminders", icon: Bell, module: "reminders" },
   { id: "shop", label: "Shop", icon: ShoppingBag, module: "shop" },
   { id: "billing", label: "Billing", icon: Receipt, module: "invoices" },
@@ -156,12 +156,12 @@ function Console() {
           ? badgeCount(counts.data.inbound)
           : undefined,
     // A dog walker books jobs, not consultations, so the tab says so.
+    // The Clients tab says "Clients" for every business type, whatever the
+    // type's client_label in the database says.
     label:
       t.altModule && !has(t.module as ModuleKey) && has(t.altModule) && t.altLabel
         ? t.altLabel
-        : t.id === "customers"
-          ? `${type.clientLabel}s`
-          : t.label,
+        : t.label,
   }))
 
   // If the active tab is not in this type's console, fall back to Today.

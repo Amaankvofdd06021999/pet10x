@@ -332,7 +332,7 @@ function EmergencyPullModal({
             <p className="flex items-start gap-2.5 rounded-lg border border-border bg-card p-3 text-meta text-foreground">
               <KeyRound className="mt-0.5 h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
               That looks like a desk code. A desk code is the owner sharing the record themselves, so it needs
-              no emergency access: redeem it under Customers, then Desk code.
+              no emergency access: redeem it under Clients, then Desk code.
             </p>
           )}
 
@@ -365,7 +365,7 @@ function EmergencyPullModal({
                               ? [m.customerName, m.customerPhone, m.microchip ? `chip ${m.microchip}` : null]
                                   .filter(Boolean)
                                   .join(" · ")
-                              : "Not on Pet10x, so there is no record to open. Its chart is under Customers."}
+                              : "Not on Pet10x, so there is no record to open. Its chart is under Clients."}
                           </span>
                         </span>
                         <LinkedBadge linked={Boolean(m.petId)} />

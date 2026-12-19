@@ -313,7 +313,7 @@ function RuleModal({
               <option value="vaccination_due">A vaccination coming due</option>
               <option value="visit_follow_up">A follow-up a visit asked for</option>
               <option value="annual_check">Annual check</option>
-              <option value="lapsed_customer">A customer who has not been in</option>
+              <option value="lapsed_customer">A client who has not been in</option>
             </NativeSelect>
           )}
         </Field>
